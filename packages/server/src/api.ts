@@ -1,3 +1,4 @@
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Orchestrator } from "./orchestrator.js";
@@ -7,6 +8,17 @@ export interface ApiDeps {
   orchestrator: Orchestrator;
   taskManager: TaskMarkdownManager;
   tasksDir: string;
+}
+
+/**
+ * Map a triage decision error to the appropriate HTTP response.
+ */
+function handleTriageError(c: Context, err: unknown) {
+  const message = err instanceof Error ? err.message : "Unknown error";
+  if (message.includes("No pending decision")) {
+    return c.json({ error: message, status: 404 }, 404);
+  }
+  return c.json({ error: message, status: 400 }, 400);
 }
 
 /**
@@ -61,11 +73,7 @@ export function createApp(deps: ApiDeps): Hono {
       await deps.orchestrator.handleTriageDecision(id, "approve");
       return c.json({ ok: true });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      if (message.includes("No pending decision")) {
-        return c.json({ error: message, status: 404 }, 404);
-      }
-      return c.json({ error: message, status: 400 }, 400);
+      return handleTriageError(c, err);
     }
   });
 
@@ -76,11 +84,7 @@ export function createApp(deps: ApiDeps): Hono {
       await deps.orchestrator.handleTriageDecision(id, "reject");
       return c.json({ ok: true });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      if (message.includes("No pending decision")) {
-        return c.json({ error: message, status: 404 }, 404);
-      }
-      return c.json({ error: message, status: 400 }, 400);
+      return handleTriageError(c, err);
     }
   });
 
@@ -91,11 +95,7 @@ export function createApp(deps: ApiDeps): Hono {
       await deps.orchestrator.handleTriageDecision(id, "hold");
       return c.json({ ok: true });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      if (message.includes("No pending decision")) {
-        return c.json({ error: message, status: 404 }, 404);
-      }
-      return c.json({ error: message, status: 400 }, 400);
+      return handleTriageError(c, err);
     }
   });
 

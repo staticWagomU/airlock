@@ -8,6 +8,7 @@ import {
   taskMarkdownSchema,
 } from "@symphony/shared";
 import * as yaml from "js-yaml";
+import { splitFrontMatter } from "./workflow-loader.js";
 
 /**
  * Manages task markdown files with YAML frontmatter.
@@ -19,6 +20,9 @@ export class TaskMarkdownManager {
   async readTask(filePath: string): Promise<TaskMarkdown> {
     const content = await readFile(filePath, "utf-8");
     const { frontMatter } = splitFrontMatter(content);
+    if (frontMatter === null) {
+      throw new Error("Invalid frontmatter format: missing --- delimiters");
+    }
     const data = yaml.load(frontMatter) as Record<string, unknown>;
     return taskMarkdownSchema.parse(data);
   }
@@ -115,21 +119,4 @@ export class TaskMarkdownManager {
     await this.writeTask(filePath, task, entry.description);
     return task;
   }
-}
-
-/**
- * Split a markdown file content into frontmatter and body.
- */
-function splitFrontMatter(content: string): {
-  frontMatter: string;
-  body: string;
-} {
-  const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-  if (!match) {
-    throw new Error("Invalid frontmatter format: missing --- delimiters");
-  }
-  return {
-    frontMatter: match[1],
-    body: match[2].trim(),
-  };
 }

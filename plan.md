@@ -10,7 +10,7 @@ SPEC.md inspired fork として、inbox.txt トラッカー + トリアージ層
 型定義・バリデーション・プロトコル定義を `packages/shared/src/` に集約する。
 server / ui 双方がこのパッケージを正本として参照する。
 
-- [ ] 1.1 TaskState 型 + zod スキーマ
+- [x] 1.1 TaskState 型 + zod スキーマ
   - ファイル: `packages/shared/src/task-state.ts`
   - 状態遷移モデル: `pending_triage` → `awaiting_decision` → `unclaimed` → `claimed` → `running` → `review` → `done`
   - terminal states: `done`, `cancelled`
@@ -19,7 +19,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - 状態遷移バリデーション関数: `isValidTransition(from, to): boolean`
   - テスト: `packages/shared/src/__tests__/task-state.test.ts`
 
-- [ ] 1.2 InboxEntry 型 + パーサー
+- [x] 1.2 InboxEntry 型 + パーサー
   - ファイル: `packages/shared/src/inbox-entry.ts`
   - inbox.txt の1行をパースした構造体
   - フィールド: `description`, `repo?`, `host?`, `mode? ("ai" | "human")`, `tags: string[]`
@@ -28,14 +28,14 @@ server / ui 双方がこのパッケージを正本として参照する。
   - `inboxEntrySchema` (zod object)
   - テスト: `packages/shared/src/__tests__/inbox-entry.test.ts`
 
-- [ ] 1.3 TaskMarkdown 型 + zod スキーマ
+- [x] 1.3 TaskMarkdown 型 + zod スキーマ
   - ファイル: `packages/shared/src/task-markdown.ts`
   - task markdown の frontmatter に対応する型
   - フィールド: `id`, `source_line`, `state: TaskState`, `mode: "ai" | "human"`, `repo`, `host`, `agent`, `priority`, `created_at`, `updated_at`, `workspace`, `branch`, `blocked_by: string[]`, `retry_count`, `lease_token: string | null`
   - `taskMarkdownSchema` (zod object)
   - テスト: `packages/shared/src/__tests__/task-markdown.test.ts`
 
-- [ ] 1.4 AgentRunner インターフェース
+- [x] 1.4 AgentRunner インターフェース
   - ファイル: `packages/shared/src/agent-runner.ts`
   - `AgentSession` 型: `{ sessionId, threadId, turnId, workspacePath, taskId }`
   - `AgentEvent` 型: `{ type, timestamp, payload }` (union: log, status-change, token-usage, error)
@@ -49,7 +49,7 @@ server / ui 双方がこのパッケージを正本として参照する。
     - `getTokenUsage(session: AgentSession): Promise<TokenUsage>`
   - テスト: 型のみのため、コンパイルチェックで十分
 
-- [ ] 1.5 WorkflowConfig 型 + zod スキーマ
+- [x] 1.5 WorkflowConfig 型 + zod スキーマ
   - ファイル: `packages/shared/src/workflow-config.ts`
   - WORKFLOW.md frontmatter に対応するスキーマ
   - `tracker`: `{ kind: string, active_states: string[], terminal_states: string[] }`
@@ -61,7 +61,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - `WorkflowDefinition` 型: `{ config: WorkflowConfig, prompt_template: string }`
   - テスト: `packages/shared/src/__tests__/workflow-config.test.ts`
 
-- [ ] 1.6 WebSocket イベント型
+- [x] 1.6 WebSocket イベント型
   - ファイル: `packages/shared/src/ws-events.ts`
   - サーバー → クライアント:
     - `TaskStatusUpdate`: `{ type: "task-status-update", taskId, oldState, newState, timestamp }`
@@ -72,7 +72,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - `ServerEvent` union type + 各 zod スキーマ
   - テスト: `packages/shared/src/__tests__/ws-events.test.ts`
 
-- [ ] 1.7 REST API 型（リクエスト / レスポンス）
+- [x] 1.7 REST API 型（リクエスト / レスポンス）
   - ファイル: `packages/shared/src/api-types.ts`
   - `GET /api/v1/state` → `RuntimeSnapshot` (レスポンス)
   - `GET /api/v1/tasks` → `TaskListResponse`: `{ tasks: TaskMarkdown[] }`
@@ -83,7 +83,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - 各リクエスト/レスポンスの zod スキーマ
   - テスト: `packages/shared/src/__tests__/api-types.test.ts`
 
-- [ ] 1.8 RuntimeSnapshot 型（ダッシュボード用）
+- [x] 1.8 RuntimeSnapshot 型（ダッシュボード用）
   - ファイル: `packages/shared/src/runtime-snapshot.ts`
   - SPEC.md の Orchestrator Runtime State を参考に構成
   - `RuntimeSnapshot`:
@@ -103,7 +103,7 @@ server / ui 双方がこのパッケージを正本として参照する。
 
 コアロジックを `packages/server/src/` に実装する。TDD でテストを先に書く。
 
-- [ ] 2.1 InboxParser
+- [x] 2.1 InboxParser
   - ファイル: `packages/server/src/inbox-parser.ts`
   - inbox.txt 全体を読み込み、行ごとに `parseInboxLine()` (shared) を適用
   - 空行・コメント行（`#` 始まり）のスキップ
@@ -112,7 +112,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - `markLineAsProcessed(content: string, lineIndex: number): string`
   - テスト: `packages/server/src/__tests__/inbox-parser.test.ts`
 
-- [ ] 2.2 TaskMarkdownManager
+- [x] 2.2 TaskMarkdownManager
   - ファイル: `packages/server/src/task-markdown-manager.ts`
   - task markdown ファイルの読み書き（YAML frontmatter + body）
   - `readTask(filePath: string): Promise<TaskMarkdown>`
@@ -124,7 +124,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - ID 生成: nanoid (short ID)
   - テスト: `packages/server/src/__tests__/task-markdown-manager.test.ts`
 
-- [ ] 2.3 WorkflowLoader（WORKFLOW.md パース + 動的リロード）
+- [x] 2.3 WorkflowLoader（WORKFLOW.md パース + 動的リロード）
   - ファイル: `packages/server/src/workflow-loader.ts`
   - WORKFLOW.md を読み込み、YAML frontmatter と Markdown body を分離
   - frontmatter を `workflowConfigSchema` でバリデーション
@@ -136,7 +136,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - preflight validation: 起動時にスキーマ検証 + テンプレート構文チェック
   - テスト: `packages/server/src/__tests__/workflow-loader.test.ts`
 
-- [ ] 2.4 WorkspaceManager
+- [x] 2.4 WorkspaceManager
   - ファイル: `packages/server/src/workspace-manager.ts`
   - workspace ディレクトリの作成・管理
   - `createWorkspace(task: TaskMarkdown): Promise<{ path: string, branch: string }>`
@@ -148,7 +148,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - `runHook(hookScript: string, cwd: string, timeoutMs: number): Promise<void>`
   - テスト: `packages/server/src/__tests__/workspace-manager.test.ts`
 
-- [ ] 2.5 AmbientMonitor（chokidar）
+- [x] 2.5 AmbientMonitor（chokidar）
   - ファイル: `packages/server/src/ambient-monitor.ts`
   - inbox.txt のファイル変更を chokidar で監視
   - `AmbientMonitor` クラス:
@@ -160,7 +160,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - debounce: 短時間の連続変更をまとめる（300ms）
   - テスト: `packages/server/src/__tests__/ambient-monitor.test.ts`
 
-- [ ] 2.6 TriageEngine（モック）
+- [x] 2.6 TriageEngine（モック）
   - ファイル: `packages/server/src/triage-engine.ts`
   - InboxEntry を受け取り、AI/人間の分類を提案
   - `TriageResult` 型: `{ entry: InboxEntry, suggestion: "ai" | "human", confidence: "high" | "medium" | "low", reason: string }`
@@ -170,7 +170,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - TODO コメント: 将来的に LLM API を呼び出す実装に差し替え
   - テスト: `packages/server/src/__tests__/triage-engine.test.ts`
 
-- [ ] 2.7 Orchestrator（ステートマシン + ポーリングループ）
+- [x] 2.7 Orchestrator（ステートマシン + ポーリングループ）
   - ファイル: `packages/server/src/orchestrator.ts`
   - SPEC.md のポーリングループを参考に実装
   - ポーリングサイクル: `reconcile` → `validate` → `fetch` → `sort` → `dispatch` → `notify`
@@ -186,7 +186,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - イベント発行: WebSocket イベントの emit
   - テスト: `packages/server/src/__tests__/orchestrator.test.ts`
 
-- [ ] 2.8 AgentRunner（モック実装）
+- [x] 2.8 AgentRunner（モック実装）
   - ファイル: `packages/server/src/agent-runner-mock.ts`
   - `AgentRunner` インターフェースのモック実装
   - `MockAgentRunner implements AgentRunner`:
@@ -198,7 +198,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - TODO コメント: `ClaudeCodeRunner`, `CodexRunner` の実装場所を示す
   - テスト: `packages/server/src/__tests__/agent-runner-mock.test.ts`
 
-- [ ] 2.9 Hono REST API
+- [x] 2.9 Hono REST API
   - ファイル: `packages/server/src/api.ts`
   - Hono アプリケーション定義
   - エンドポイント:
@@ -212,7 +212,7 @@ server / ui 双方がこのパッケージを正本として参照する。
   - エラーハンドリング: 統一エラーレスポンス形式
   - テスト: `packages/server/src/__tests__/api.test.ts`
 
-- [ ] 2.10 WebSocket サーバー
+- [x] 2.10 WebSocket サーバー
   - ファイル: `packages/server/src/ws-server.ts`
   - `ws` ライブラリで WebSocket サーバーを構築
   - `WsServer` クラス:
@@ -229,7 +229,7 @@ server / ui 双方がこのパッケージを正本として参照する。
 React コンポーネントを `packages/ui/src/` に、Web アプリのエントリポイントを `packages/web-app/` に配置する。
 persona.md のデザイン方針（sizu.me 基調 70% + nani.now 補助 20% + prizm.pw 点描 10%）に準拠する。
 
-- [ ] 3.1 共有 React コンポーネント（Dashboard, TriageView, TaskList）
+- [x] 3.1 共有 React コンポーネント（Dashboard, TriageView, TaskList）
   - ディレクトリ: `packages/ui/src/`
   - `Dashboard.tsx`: 全体サマリー（「問題なし」or「要対応 N件」）、実行中タスク数、Progressive Disclosure
   - `TriageView.tsx`: トリアージカード一覧、ピル型ボタン（[A] 承認 / [R] 却下 / [P] 保留）、Space で詳細展開
@@ -241,7 +241,7 @@ persona.md のデザイン方針（sizu.me 基調 70% + nani.now 補助 20% + pr
   - Vim ライクキーボードショートカット: `useKeyboardNavigation` フック
   - テスト: `packages/ui/src/__tests__/` 以下に各コンポーネントのテスト
 
-- [ ] 3.2 web-app エントリポイント（Vite + React）
+- [x] 3.2 web-app エントリポイント（Vite + React）
   - ディレクトリ: `packages/web-app/`
   - `packages/web-app/index.html`: エントリ HTML
   - `packages/web-app/src/main.tsx`: React マウント
@@ -250,7 +250,7 @@ persona.md のデザイン方針（sizu.me 基調 70% + nani.now 補助 20% + pr
   - `packages/web-app/tailwind.config.ts`: Tailwind 設定（packages/ui のテーマを継承）
   - レスポンシブ対応: MacBook（サイドバー付き）/ スマホ（シングルカラム）
 
-- [ ] 3.3 WebSocket クライアント + zustand ストア
+- [x] 3.3 WebSocket クライアント + zustand ストア
   - ファイル: `packages/ui/src/store.ts`
   - zustand ストア:
     - `tasks: TaskMarkdown[]`
@@ -265,7 +265,7 @@ persona.md のデザイン方針（sizu.me 基調 70% + nani.now 補助 20% + pr
 
 ## Step 4: electron-app（最小構成）
 
-- [ ] 4.1 Electron wrapper（placeholder）
+- [x] 4.1 Electron wrapper（placeholder）
   - ディレクトリ: `packages/electron-app/`
   - `packages/electron-app/src/main.ts`: Electron メインプロセス（TODO: Tray, グローバルショートカット, ネイティブ通知）
   - `packages/electron-app/src/preload.ts`: preload スクリプト（placeholder）
