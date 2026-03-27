@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Symphony</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background: #FFFFFF;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    .loading {
+      text-align: center;
+    }
+
+    .loading p {
+      margin: 0.5em 0;
+      color: #9CA3AF;
+    }
+
+    .loading .hint {
+      font-size: 0.85em;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="loading">
+      <p>Symphony を読み込み中...</p>
+      <!-- 本番ではバンドルされた web-app がここに展開される -->
+      <!-- 開発時は BrowserWindow が http://localhost:5173 を直接読み込む -->
+    </div>
+  </div>
+</body>
+</html>
