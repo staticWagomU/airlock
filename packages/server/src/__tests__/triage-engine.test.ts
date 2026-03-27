@@ -1,5 +1,7 @@
 import type { InboxEntry } from "@symphony/shared";
 import { describe, expect, it } from "vitest";
+import type { LLMTriageClient, LLMTriageContext, LLMTriageResponse } from "../llm-triage-client.js";
+import { MockLLMTriageClient } from "../llm-triage-client.js";
 import { TriageEngine } from "../triage-engine.js";
 
 describe("TriageEngine", () => {
@@ -111,5 +113,112 @@ describe("TriageEngine", () => {
     expect(result.suggestion).toBe("human");
     expect(result.confidence).toBe("high");
     expect(result.reason).toBe("Explicit @human tag");
+  });
+});
+
+describe("TriageEngine with LLM client", () => {
+  it("uses LLM client for analysis when no explicit tags", async () => {
+    const llmClient = new MockLLMTriageClient();
+    const engine = new TriageEngine(llmClient);
+
+    const entry: InboxEntry = {
+      description: "fix bug in authentication module",
+      raw: "fix bug in authentication module",
+    };
+
+    const result = await engine.analyze(entry);
+
+    // Without LLM client this would fall through to rule-based "human/low"
+    // because there's no repo and no explicit tag.
+    // With MockLLMTriageClient, "fix bug" is a strong AI keyword so it should
+    // return an AI suggestion with an LLM-derived reason.
+    expect(result.suggestion).toBe("ai");
+    expect(result.reason).toContain("LLM analysis");
+    expect(result.entry).toBe(entry);
+  });
+
+  it("uses explicit @ai tag even when LLM client is provided", async () => {
+    const llmClient = new MockLLMTriageClient();
+    const engine = new TriageEngine(llmClient);
+
+    const entry: InboxEntry = {
+      description: "discuss the architecture design with team",
+      mode: "ai",
+      raw: "discuss the architecture design with team @ai",
+    };
+
+    const result = await engine.analyze(entry);
+
+    // Explicit @ai tag should take priority even though the description
+    // contains human-related keywords that MockLLMTriageClient would pick up.
+    expect(result.suggestion).toBe("ai");
+    expect(result.confidence).toBe("high");
+    expect(result.reason).toBe("Explicit @ai tag");
+  });
+
+  it("falls back to rules when LLM client throws error", async () => {
+    const failingClient: LLMTriageClient = {
+      async analyze(
+        _description: string,
+        _context: LLMTriageContext,
+      ): Promise<LLMTriageResponse> {
+        throw new Error("LLM service unavailable");
+      },
+    };
+    const engine = new TriageEngine(failingClient);
+
+    // Entry WITH repo but no explicit tags — rule-based should return
+    // "ai" / "medium" / "Has specific repo target"
+    const entryWithRepo: InboxEntry = {
+      description: "Add tests for the API",
+      repo: "backend",
+      raw: "Add tests for the API @repo:backend",
+    };
+
+    const resultWithRepo = await engine.analyze(entryWithRepo);
+    expect(resultWithRepo.suggestion).toBe("ai");
+    expect(resultWithRepo.confidence).toBe("medium");
+    expect(resultWithRepo.reason).toBe("Has specific repo target");
+
+    // Entry WITHOUT repo and no explicit tags — rule-based should return
+    // "human" / "low" / "Unclear task, human review recommended"
+    const entryWithoutRepo: InboxEntry = {
+      description: "Do something vague",
+      raw: "Do something vague",
+    };
+
+    const resultWithoutRepo = await engine.analyze(entryWithoutRepo);
+    expect(resultWithoutRepo.suggestion).toBe("human");
+    expect(resultWithoutRepo.confidence).toBe("low");
+    expect(resultWithoutRepo.reason).toBe(
+      "Unclear task, human review recommended",
+    );
+  });
+});
+
+describe("MockLLMTriageClient", () => {
+  const client = new MockLLMTriageClient();
+
+  it("suggests AI for coding-related descriptions", async () => {
+    const result = await client.analyze(
+      "fix bug in the authentication login module",
+      {},
+    );
+
+    // "fix bug" is an exact substring match in AI_STRONG_KEYWORDS
+    expect(result.suggestion).toBe("ai");
+    expect(result.confidence).not.toBe("low");
+    expect(result.reason).toContain("LLM analysis");
+  });
+
+  it("suggests human for discussion-related descriptions", async () => {
+    const result = await client.analyze(
+      "discuss the architecture design with team",
+      {},
+    );
+
+    // "discuss" and "architecture decision" are HUMAN_STRONG_KEYWORDS
+    expect(result.suggestion).toBe("human");
+    expect(result.reason).toContain("LLM analysis");
   });
 });
