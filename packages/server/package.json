@@ -18,18 +18,18 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "hono": "^4.7.0",
     "@hono/node-server": "^1.14.0",
+    "@symphony/shared": "workspace:*",
     "chokidar": "^4.0.0",
-    "liquidjs": "^10.21.0",
+    "hono": "^4.7.0",
     "js-yaml": "^4.1.0",
-    "ws": "^8.18.0",
-    "@symphony/shared": "workspace:*"
+    "liquidjs": "^10.21.0",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
-    "vitest": "^3.1.0",
+    "@types/js-yaml": "^4.0.9",
     "@types/ws": "^8.18.0",
-    "@types/js-yaml": "^4.0.9"
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
   }
 }

@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { markLineAsProcessed, parseInbox } from "../inbox-parser.js";
+
+describe("parseInbox", () => {
+  it("should parse valid lines into InboxEntry objects", () => {
+    const content = "Fix the login bug @repo:my-app @ai\nUpdate docs @human";
+    const entries = parseInbox(content);
+
+    expect(entries).toHaveLength(2);
+    expect(entries[0].description).toBe("Fix the login bug");
+    expect(entries[0].repo).toBe("my-app");
+    expect(entries[0].mode).toBe("ai");
+    expect(entries[1].mode).toBe("human");
+  });
+
+  it("should skip empty lines and comment lines", () => {
+    const content = [
+      "# This is a comment",
+      "",
+      "Real task @ai",
+      "  ",
+      "# Another comment",
+      "Another task",
+    ].join("\n");
+
+    const entries = parseInbox(content);
+    expect(entries).toHaveLength(2);
+    expect(entries[0].description).toBe("Real task");
+    expect(entries[1].description).toBe("Another task");
+  });
+
+  it("should skip processed lines (checkmark or x prefix)", () => {
+    const content = [
+      "\u2713 Already done task",
+      "x Rejected task",
+      "Active task @repo:foo",
+    ].join("\n");
+
+    const entries = parseInbox(content);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].description).toBe("Active task");
+    expect(entries[0].repo).toBe("foo");
+  });
+
+  it("should return empty array for empty content", () => {
+    expect(parseInbox("")).toHaveLength(0);
+    expect(parseInbox("  \n  \n")).toHaveLength(0);
+  });
+
+  it("should parse tags correctly from raw line", () => {
+    const content = "Deploy service @repo:backend @on:prod-server @ai";
+    const entries = parseInbox(content);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].repo).toBe("backend");
+    expect(entries[0].host).toBe("prod-server");
+    expect(entries[0].mode).toBe("ai");
+  });
+});
+
+describe("markLineAsProcessed", () => {
+  it("should prefix the specified line with a checkmark", () => {
+    const content = "line0\nline1\nline2";
+    const result = markLineAsProcessed(content, 1);
+    expect(result).toBe("line0\n\u2713 line1\nline2");
+  });
+
+  it("should handle the first line", () => {
+    const content = "first line\nsecond line";
+    const result = markLineAsProcessed(content, 0);
+    expect(result).toBe("\u2713 first line\nsecond line");
+  });
+
+  it("should handle the last line", () => {
+    const content = "first\nsecond\nthird";
+    const result = markLineAsProcessed(content, 2);
+    expect(result).toBe("first\nsecond\n\u2713 third");
+  });
+
+  it("should throw RangeError for out-of-range index", () => {
+    const content = "line0\nline1";
+    expect(() => markLineAsProcessed(content, 5)).toThrow(RangeError);
+    expect(() => markLineAsProcessed(content, -1)).toThrow(RangeError);
+  });
+});
