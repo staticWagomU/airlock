@@ -12,6 +12,7 @@ import {
   type SpawnFn,
 } from "./cli-process.js";
 
+// TODO: Extract base SessionState interface to @symphony/shared to reduce duplication with codex-runner.ts
 /**
  * Internal session state tracked by ClaudeCodeRunner.
  */
@@ -43,6 +44,7 @@ export interface ClaudeCodeRunnerOptions {
  * as a subprocess and streams its output as AgentEvent items.
  */
 export class ClaudeCodeRunner implements AgentRunner {
+  // TODO: Implement session cleanup to prevent memory leak in long-running servers
   private sessions: Map<string, SessionState> = new Map();
   private readonly cliPath: string;
   private readonly timeoutMs: number | undefined;

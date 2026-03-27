@@ -101,7 +101,7 @@ describe("ClaudeCodeRunner", () => {
 
     // Verify spawnFn was called with the correct arguments
     expect(spawnFn).toHaveBeenCalledTimes(1);
-    const [cmd, args, opts] = spawnFn.mock.calls[0];
+    const [cmd, args, opts] = vi.mocked(spawnFn).mock.calls[0];
     expect(cmd).toBe("claude");
     expect(args).toEqual([
       "--print",
@@ -322,7 +322,7 @@ describe("ClaudeCodeRunner", () => {
     const gen = runner.run(session, "test");
     await gen.next();
 
-    const [cmd] = spawnFn.mock.calls[0];
+    const [cmd] = vi.mocked(spawnFn).mock.calls[0];
     expect(cmd).toBe("/usr/local/bin/claude-custom");
 
     // Cleanup

@@ -101,6 +101,7 @@ interface SessionState {
  * for development. Replace with a real client for production use.
  */
 export class CodexRunner implements AgentRunner {
+  // TODO: Implement session cleanup to prevent memory leak in long-running servers
   private sessions: Map<string, SessionState> = new Map();
   private readonly client: OpenAIClient;
   private readonly model: string;
