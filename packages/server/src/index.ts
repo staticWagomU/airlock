@@ -9,6 +9,7 @@ import { Orchestrator } from "./orchestrator.js";
 import { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { TriageEngine } from "./triage-engine.js";
 import { loadWorkflow } from "./workflow-loader.js";
+import { WorkflowWatcher } from "./workflow-watcher.js";
 import { WorkspaceManager } from "./workspace-manager.js";
 import { WsServer } from "./ws-server.js";
 
@@ -27,6 +28,11 @@ export {
   renderPrompt,
   splitFrontMatter,
 } from "./workflow-loader.js";
+export { WorkflowWatcher } from "./workflow-watcher.js";
+export type {
+  WorkflowReloadCallback,
+  WorkflowErrorCallback,
+} from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
 
@@ -43,6 +49,7 @@ export function createServer(config: {
 
   let orchestrator: Orchestrator;
   let monitor: AmbientMonitor;
+  let workflowWatcher: WorkflowWatcher;
   let wsServer: WsServer;
   let httpServer: ReturnType<typeof createNodeServer>;
 
@@ -67,6 +74,19 @@ export function createServer(config: {
         agentRunner,
         config: workflow.config,
         tasksDir: config.tasksDir,
+      });
+
+      // Create WorkflowWatcher for dynamic reload
+      workflowWatcher = new WorkflowWatcher(config.workflowPath);
+      workflowWatcher.onReload((newWorkflow) => {
+        orchestrator.updateConfig(newWorkflow.config);
+        // TODO: Update WorkspaceManager hooks if changed
+      });
+      workflowWatcher.onError((error) => {
+        console.error(
+          "WORKFLOW.md reload failed (keeping previous config):",
+          error.message,
+        );
       });
 
       wsServer = new WsServer();
@@ -106,11 +126,13 @@ export function createServer(config: {
       });
 
       monitor.start();
+      workflowWatcher.start();
       orchestrator.start();
     },
 
     async stop() {
       orchestrator?.stop();
+      await workflowWatcher?.stop();
       await monitor?.stop();
       wsServer?.close();
       await new Promise<void>((resolve) => {

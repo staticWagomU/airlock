@@ -147,6 +147,27 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
+   * Hot-reload configuration from WORKFLOW.md.
+   * Restarts polling loop if interval changed.
+   * Updates max concurrent agents and retry backoff.
+   */
+  updateConfig(newConfig: WorkflowConfig): void {
+    const oldIntervalMs = this.deps.config.polling.interval_ms;
+
+    // Update stored config
+    this.deps.config = newConfig;
+
+    // Restart polling loop if interval changed
+    if (oldIntervalMs !== newConfig.polling.interval_ms && this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = setInterval(
+        () => this.tick().catch(() => {}),
+        newConfig.polling.interval_ms,
+      );
+    }
+  }
+
+  /**
    * Immediately execute a polling cycle.
    */
   async refresh(): Promise<void> {
