@@ -41,6 +41,13 @@ export class MockAgentRunner implements AgentRunner {
     session: AgentSession,
     _prompt: string,
   ): AsyncIterableIterator<AgentEvent> {
+    const state = this.sessions.get(session.sessionId);
+    if (!state) {
+      throw new Error(
+        `Session not found: ${session.sessionId}. Call initialize() first.`,
+      );
+    }
+
     const now = () => new Date().toISOString();
 
     // Yield a log event
@@ -60,17 +67,25 @@ export class MockAgentRunner implements AgentRunner {
       payload: { status: "completed" },
     };
 
-    const state = this.sessions.get(session.sessionId);
-    if (state) {
-      state.status = "completed";
+    const runState = this.sessions.get(session.sessionId);
+    if (runState) {
+      runState.status = "completed";
     }
   }
 
   async cancel(session: AgentSession): Promise<void> {
     const state = this.sessions.get(session.sessionId);
-    if (state) {
-      state.status = "failed";
+    if (!state) {
+      throw new Error(
+        `Session not found: ${session.sessionId}. Cannot cancel.`,
+      );
     }
+    if (state.status === "completed") {
+      throw new Error(
+        `Session ${session.sessionId} is already completed. Cannot cancel.`,
+      );
+    }
+    state.status = "failed";
   }
 
   async getStatus(session: AgentSession): Promise<AgentStatus> {

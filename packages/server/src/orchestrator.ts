@@ -39,6 +39,7 @@ export class Orchestrator extends EventEmitter {
   private running: Map<string, RunningEntry> = new Map();
   private claimed: Set<string> = new Set();
   private retryAttempts: Map<string, RetryEntry> = new Map();
+  private retryHistory: Map<string, number> = new Map();
   private _pendingTriage: InboxEntry[] = [];
   private awaitingDecision: Map<string, TriageResult> = new Map();
   private tokenTotals: TokenUsage = { input: 0, output: 0, total: 0 };
@@ -214,14 +215,15 @@ export class Orchestrator extends EventEmitter {
         this.running.delete(taskId);
         this.claimed.delete(taskId);
 
-        const retryEntry = this.retryAttempts.get(taskId);
-        const attempt = retryEntry ? retryEntry.attempt + 1 : 1;
+        const previousAttempt = this.retryHistory.get(taskId) ?? 0;
+        const attempt = previousAttempt + 1;
         const delay = Math.min(
           10000 * 2 ** (attempt - 1),
           this.deps.config.agent.max_retry_backoff_ms,
         );
         const dueAt = new Date(Date.now() + delay).toISOString();
 
+        this.retryHistory.set(taskId, attempt);
         this.retryAttempts.set(taskId, {
           taskId,
           attempt,

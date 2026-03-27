@@ -1,5 +1,5 @@
 import { exec as execCb } from "node:child_process";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { TaskMarkdown, WorkflowConfig } from "@symphony/shared";
@@ -29,6 +29,20 @@ export class WorkspaceManager {
     const workspacePath = join(this.root, repoDir, `task-${task.id}`);
 
     this.assertWithinRoot(workspacePath);
+
+    let alreadyExists = false;
+    try {
+      const s = await stat(workspacePath);
+      if (s.isDirectory()) {
+        alreadyExists = true;
+      }
+    } catch {
+      // Directory does not exist yet — will be created
+    }
+
+    if (alreadyExists) {
+      return { path: workspacePath, created: false };
+    }
 
     await mkdir(workspacePath, { recursive: true });
 

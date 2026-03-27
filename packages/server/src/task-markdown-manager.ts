@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type InboxEntry,
+  isValidTransition,
   type TaskMarkdown,
   type TaskState,
   taskMarkdownSchema,
@@ -47,6 +48,13 @@ export class TaskMarkdownManager {
    */
   async updateTaskState(filePath: string, newState: TaskState): Promise<void> {
     const task = await this.readTask(filePath);
+
+    if (!isValidTransition(task.state, newState)) {
+      throw new Error(
+        `Invalid state transition: "${task.state}" -> "${newState}"`,
+      );
+    }
+
     task.state = newState;
     task.updated_at = new Date().toISOString();
 

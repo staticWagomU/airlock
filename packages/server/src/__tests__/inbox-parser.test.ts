@@ -83,3 +83,56 @@ describe("markLineAsProcessed", () => {
     expect(() => markLineAsProcessed(content, -1)).toThrow(RangeError);
   });
 });
+
+describe("parseInbox edge cases", () => {
+  it("should return empty array for empty string input", () => {
+    const entries = parseInbox("");
+    expect(entries).toEqual([]);
+  });
+
+  it("should return empty array when all lines are comments", () => {
+    const entries = parseInbox("# comment\n# another");
+    expect(entries).toEqual([]);
+  });
+
+  it("should skip processed and cancelled lines, keeping only active ones", () => {
+    const content = "✓ done task\nfix bug @repo:app\nx cancelled";
+    const entries = parseInbox(content);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].description).toBe("fix bug");
+    expect(entries[0].repo).toBe("app");
+  });
+
+  it("should handle Unicode characters in description and repo", () => {
+    const content = "日本語タスク @repo:テスト";
+    const entries = parseInbox(content);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].description).toBe("日本語タスク");
+    expect(entries[0].repo).toBe("テスト");
+  });
+
+  it("should trim trailing whitespace from lines before parsing", () => {
+    const content = "fix bug @repo:app   ";
+    const entries = parseInbox(content);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].description).toBe("fix bug");
+    expect(entries[0].repo).toBe("app");
+  });
+});
+
+describe("markLineAsProcessed edge cases", () => {
+  it("should throw RangeError for index equal to lines.length", () => {
+    const content = "line0\nline1";
+    expect(() => markLineAsProcessed(content, 2)).toThrow(RangeError);
+  });
+
+  it("should throw RangeError for very large index", () => {
+    const content = "single line";
+    expect(() => markLineAsProcessed(content, 999)).toThrow(RangeError);
+  });
+
+  it("should throw RangeError for negative index", () => {
+    const content = "line0\nline1\nline2";
+    expect(() => markLineAsProcessed(content, -100)).toThrow(RangeError);
+  });
+});

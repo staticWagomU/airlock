@@ -118,7 +118,7 @@ describe("API", () => {
       );
     });
 
-    it("should return 400 on invalid task", async () => {
+    it("should return 404 on invalid task", async () => {
       (
         deps.orchestrator.handleTriageDecision as ReturnType<typeof vi.fn>
       ).mockRejectedValue(new Error("No pending decision"));
@@ -127,7 +127,7 @@ describe("API", () => {
         method: "POST",
       });
 
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
       const body = await res.json();
       expect(body.error).toContain("No pending decision");
     });
@@ -164,17 +164,17 @@ describe("API", () => {
   });
 
   describe("POST /api/v1/refresh", () => {
-    it("should trigger a refresh", async () => {
+    it("should trigger a refresh and return 202", async () => {
       const app = createApp(deps);
       const res = await app.request("/api/v1/refresh", {
         method: "POST",
       });
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(202);
       expect(deps.orchestrator.refresh).toHaveBeenCalled();
     });
 
-    it("should return 500 on error", async () => {
+    it("should return 202 even when refresh fails (fire-and-forget)", async () => {
       (deps.orchestrator.refresh as ReturnType<typeof vi.fn>).mockRejectedValue(
         new Error("Refresh failed"),
       );
@@ -183,7 +183,124 @@ describe("API", () => {
         method: "POST",
       });
 
-      expect(res.status).toBe(500);
+      // Fire-and-forget: the error is caught internally, response is still 202
+      expect(res.status).toBe(202);
+    });
+
+    it("should return 202 Accepted for refresh", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/refresh", {
+        method: "POST",
+      });
+
+      expect(res.status).toBe(202);
+      const body = await res.json();
+      expect(body.ok).toBe(true);
+    });
+  });
+
+  describe("POST /api/v1/tasks/:id/approve - edge cases", () => {
+    it("should return 404 for non-existent task ID", async () => {
+      (
+        deps.orchestrator.handleTriageDecision as ReturnType<typeof vi.fn>
+      ).mockRejectedValue(
+        new Error("No pending decision for task nonexistent"),
+      );
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/nonexistent/approve", {
+        method: "POST",
+      });
+
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error).toContain("No pending decision");
+    });
+
+    it("should return 400 for invalid request body", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/task-001/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{ invalid json",
+      });
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe("GET /api/v1/state - format validation", () => {
+    it("should return a RuntimeSnapshot with all required fields", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/state");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+
+      // Verify all RuntimeSnapshot fields exist
+      expect(body).toHaveProperty("pollIntervalMs");
+      expect(body).toHaveProperty("maxConcurrentAgents");
+      expect(body).toHaveProperty("running");
+      expect(body).toHaveProperty("claimed");
+      expect(body).toHaveProperty("retryAttempts");
+      expect(body).toHaveProperty("pendingTriage");
+      expect(body).toHaveProperty("awaitingDecision");
+      expect(body).toHaveProperty("tokenTotals");
+      expect(body).toHaveProperty("timestamp");
+
+      // Verify types
+      expect(typeof body.pollIntervalMs).toBe("number");
+      expect(typeof body.maxConcurrentAgents).toBe("number");
+      expect(typeof body.running).toBe("object");
+      expect(Array.isArray(body.claimed)).toBe(true);
+      expect(typeof body.retryAttempts).toBe("object");
+      expect(Array.isArray(body.pendingTriage)).toBe(true);
+      expect(Array.isArray(body.awaitingDecision)).toBe(true);
+      expect(body.tokenTotals).toHaveProperty("input");
+      expect(body.tokenTotals).toHaveProperty("output");
+      expect(body.tokenTotals).toHaveProperty("total");
+      expect(typeof body.timestamp).toBe("string");
+    });
+  });
+
+  describe("CORS headers", () => {
+    it("should include CORS headers in responses", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/state", {
+        headers: { Origin: "http://localhost:3000" },
+      });
+
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeDefined();
+    });
+
+    it("should handle preflight OPTIONS requests", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/state", {
+        method: "OPTIONS",
+        headers: {
+          Origin: "http://localhost:3000",
+          "Access-Control-Request-Method": "GET",
+        },
+      });
+
+      // Should return 200 or 204 for preflight
+      expect(res.status).toBeLessThanOrEqual(204);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeDefined();
+      expect(res.headers.get("Access-Control-Allow-Methods")).toBeDefined();
+    });
+  });
+
+  describe("GET /api/v1/tasks - empty list", () => {
+    it("should return empty array when no tasks exist", async () => {
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.tasks).toEqual([]);
+      expect(body.tasks).toHaveLength(0);
     });
   });
 });

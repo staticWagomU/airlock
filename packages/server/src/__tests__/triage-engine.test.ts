@@ -70,4 +70,46 @@ describe("TriageEngine", () => {
     expect(result.suggestion).toBe("ai");
     expect(result.confidence).toBe("high");
   });
+
+  it("should recommend human for empty description", async () => {
+    const entry: InboxEntry = {
+      description: "",
+      raw: "@ai",
+      mode: "ai",
+    };
+
+    const result = await engine.analyze(entry);
+    expect(result.suggestion).toBe("human");
+    expect(result.confidence).toBe("low");
+    expect(result.reason.toLowerCase()).toContain("empty");
+  });
+
+  it("should prioritize @human over @ai when both are present (last explicit tag wins)", async () => {
+    // When InboxEntry has mode set, it is already resolved.
+    // But if somehow both conceptually exist, explicit @human takes priority.
+    const entry: InboxEntry = {
+      description: "ambiguous task",
+      mode: "human",
+      repo: "my-repo",
+      raw: "ambiguous task @repo:my-repo @ai @human",
+    };
+
+    const result = await engine.analyze(entry);
+    expect(result.suggestion).toBe("human");
+    expect(result.confidence).toBe("high");
+  });
+
+  it("should prioritize explicit @human tag over repo-based ai suggestion", async () => {
+    const entry: InboxEntry = {
+      description: "Deploy the app",
+      mode: "human",
+      repo: "production",
+      raw: "Deploy the app @repo:production @human",
+    };
+
+    const result = await engine.analyze(entry);
+    expect(result.suggestion).toBe("human");
+    expect(result.confidence).toBe("high");
+    expect(result.reason).toBe("Explicit @human tag");
+  });
 });

@@ -382,5 +382,534 @@ describe("Orchestrator", () => {
       const snapshot = orchestrator.getSnapshot();
       expect(snapshot.tokenTotals.total).toBeGreaterThanOrEqual(0);
     });
+
+    it("should remove done/cancelled tasks from running map (terminal state cleanup)", async () => {
+      const task: TaskMarkdown = {
+        id: "task-terminal",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      await orchestrator.refresh();
+
+      // Verify task is running
+      let snapshot = orchestrator.getSnapshot();
+      expect(Object.keys(snapshot.running)).toContain("task-terminal");
+
+      // Mark as completed
+      (
+        deps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("completed");
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      await orchestrator.refresh();
+
+      snapshot = orchestrator.getSnapshot();
+      expect(Object.keys(snapshot.running)).not.toContain("task-terminal");
+      expect(snapshot.claimed).not.toContain("task-terminal");
+    });
+  });
+
+  describe("max concurrent agents", () => {
+    it("should not dispatch new tasks when max_concurrent_agents is reached", async () => {
+      // Set max to 2
+      const configWith2 = {
+        ...defaultConfig,
+        agent: { ...defaultConfig.agent, max_concurrent_agents: 2 },
+      };
+      const localDeps = { ...deps, config: configWith2 };
+
+      const tasks: TaskMarkdown[] = Array.from({ length: 5 }, (_, i) => ({
+        id: `task-max-${i}`,
+        source_line: "Test",
+        state: "unclaimed" as const,
+        mode: "ai" as const,
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      }));
+
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue(tasks);
+
+      const orchestrator = new Orchestrator(localDeps);
+      await orchestrator.refresh();
+
+      const snapshot = orchestrator.getSnapshot();
+      // running map should have exactly 2 entries (max_concurrent_agents)
+      expect(Object.keys(snapshot.running).length).toBe(2);
+      // agentRunner.initialize should have been called exactly 2 times
+      expect(localDeps.agentRunner.initialize).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("retry backoff calculation", () => {
+    it("should compute delay = min(10000 * 2^(attempt-1), max_retry_backoff_ms)", async () => {
+      const task: TaskMarkdown = {
+        id: "task-retry",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      await orchestrator.refresh();
+
+      // First failure: attempt=1, delay=min(10000*2^0, 60000)=10000
+      (
+        deps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("failed");
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      const beforeFail = Date.now();
+      await orchestrator.refresh();
+
+      let snapshot = orchestrator.getSnapshot();
+      const retryEntry1 = snapshot.retryAttempts["task-retry"];
+      expect(retryEntry1).toBeDefined();
+      expect(retryEntry1.attempt).toBe(1);
+      // dueAt should be approximately now + 10000ms
+      const dueAt1 = new Date(retryEntry1.dueAt).getTime();
+      expect(dueAt1).toBeGreaterThanOrEqual(beforeFail + 10000 - 100);
+      expect(dueAt1).toBeLessThanOrEqual(beforeFail + 10000 + 1000);
+
+      // Wait for retry to become due (simulate by advancing time) -
+      // Instead, manually set the dueAt to the past via another failure cycle.
+      // Re-dispatch the task and fail again for attempt=2
+      // First, let the retry become due by making it past
+      // We need to clear the retry and re-dispatch
+      // Simulate: clear retry queue by refreshing after dueAt passes
+      // For testing purposes, we mock Date.now to make retry due immediately
+      const originalDateNow = Date.now;
+      Date.now = () => dueAt1 + 1; // time travel past dueAt
+
+      // Re-add the task as unclaimed after retry clears
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+      (
+        deps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("running");
+
+      await orchestrator.refresh();
+
+      // Now the task should be running again, fail it for attempt=2
+      (
+        deps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("failed");
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      const beforeFail2 = originalDateNow();
+      Date.now = originalDateNow; // restore for dueAt calculation
+      await orchestrator.refresh();
+
+      snapshot = orchestrator.getSnapshot();
+      const retryEntry2 = snapshot.retryAttempts["task-retry"];
+      expect(retryEntry2).toBeDefined();
+      expect(retryEntry2.attempt).toBe(2);
+      // delay=min(10000*2^1, 60000)=20000
+      const dueAt2 = new Date(retryEntry2.dueAt).getTime();
+      expect(dueAt2).toBeGreaterThanOrEqual(beforeFail2 + 20000 - 1000);
+      expect(dueAt2).toBeLessThanOrEqual(beforeFail2 + 20000 + 1000);
+    });
+
+    it("should cap retry backoff at max_retry_backoff_ms", async () => {
+      // Use a small max_retry_backoff_ms so we can easily test the cap
+      const configSmallBackoff = {
+        ...defaultConfig,
+        agent: { ...defaultConfig.agent, max_retry_backoff_ms: 15000 },
+      };
+      const localDeps = { ...deps, config: configSmallBackoff };
+
+      const task: TaskMarkdown = {
+        id: "task-cap",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const orchestrator = new Orchestrator(localDeps);
+      await orchestrator.refresh();
+
+      // Fail the task
+      (
+        localDeps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("failed");
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      await orchestrator.refresh();
+
+      // attempt=1, delay=min(10000*1, 15000)=10000
+      let snapshot = orchestrator.getSnapshot();
+      expect(snapshot.retryAttempts["task-cap"].attempt).toBe(1);
+
+      // Now simulate second failure to get attempt=2, delay=min(10000*2, 15000)=15000 (capped)
+      const dueAt1 = new Date(
+        snapshot.retryAttempts["task-cap"].dueAt,
+      ).getTime();
+      const originalDateNow = Date.now;
+      Date.now = () => dueAt1 + 1;
+
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+      (
+        localDeps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("running");
+      await orchestrator.refresh();
+
+      (
+        localDeps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("failed");
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      Date.now = originalDateNow;
+      const beforeFail2 = Date.now();
+      await orchestrator.refresh();
+
+      snapshot = orchestrator.getSnapshot();
+      const retryEntry2 = snapshot.retryAttempts["task-cap"];
+      expect(retryEntry2.attempt).toBe(2);
+      // delay=min(10000*2^1, 15000)=min(20000, 15000)=15000
+      const dueAt2 = new Date(retryEntry2.dueAt).getTime();
+      expect(dueAt2).toBeGreaterThanOrEqual(beforeFail2 + 15000 - 1000);
+      expect(dueAt2).toBeLessThanOrEqual(beforeFail2 + 15000 + 1000);
+    });
+  });
+
+  describe("handleTriageDecision for non-existent task", () => {
+    it("should throw an error for a non-existent task ID", async () => {
+      const orchestrator = new Orchestrator(deps);
+      await expect(
+        orchestrator.handleTriageDecision("does-not-exist", "approve"),
+      ).rejects.toThrow("No pending decision for task does-not-exist");
+    });
+
+    it("should throw an error for reject on non-existent task ID", async () => {
+      const orchestrator = new Orchestrator(deps);
+      await expect(
+        orchestrator.handleTriageDecision("ghost-task", "reject"),
+      ).rejects.toThrow("No pending decision for task ghost-task");
+    });
+
+    it("should throw an error for hold on non-existent task ID", async () => {
+      const orchestrator = new Orchestrator(deps);
+      await expect(
+        orchestrator.handleTriageDecision("phantom", "hold"),
+      ).rejects.toThrow("No pending decision for task phantom");
+    });
+  });
+
+  describe("stop() prevents further ticks", () => {
+    it("should not execute tick after stop is called", async () => {
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      // Start and immediately stop
+      orchestrator.start();
+      orchestrator.stop();
+
+      // Add entries that would trigger triage
+      const entry: InboxEntry = {
+        description: "After stop",
+        mode: "ai",
+        raw: "After stop @ai",
+      };
+      (
+        monitor as unknown as {
+          _triggerEntries: (entries: InboxEntry[]) => void;
+        }
+      )._triggerEntries([entry]);
+
+      // Wait longer than the polling interval
+      await new Promise((r) => setTimeout(r, 300));
+
+      // The pending triage should not have been processed by the poll
+      // (entries are added to _pendingTriage, but tick was never called after stop)
+      const snapshot = orchestrator.getSnapshot();
+      // pendingTriage should still have the entry since no tick ran
+      expect(snapshot.pendingTriage.length).toBe(1);
+    });
+  });
+
+  describe("event emission on state transitions", () => {
+    it("should emit task-status-update with correct states when dispatching", async () => {
+      const task: TaskMarkdown = {
+        id: "task-evt",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+
+      // Should emit unclaimed -> claimed and claimed -> running
+      const statusUpdates = events.filter(
+        (e) => e.type === "task-status-update",
+      ) as Array<{
+        type: "task-status-update";
+        taskId: string;
+        oldState: string;
+        newState: string;
+      }>;
+
+      const claimedEvent = statusUpdates.find(
+        (e) => e.taskId === "task-evt" && e.newState === "claimed",
+      );
+      expect(claimedEvent).toBeDefined();
+      expect(claimedEvent?.oldState).toBe("unclaimed");
+
+      const runningEvent = statusUpdates.find(
+        (e) => e.taskId === "task-evt" && e.newState === "running",
+      );
+      expect(runningEvent).toBeDefined();
+      expect(runningEvent?.oldState).toBe("claimed");
+    });
+
+    it("should emit task-status-update when task completes (running -> done)", async () => {
+      const task: TaskMarkdown = {
+        id: "task-done-evt",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+
+      // Complete the task
+      (
+        deps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("completed");
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      await orchestrator.refresh();
+
+      const doneEvent = events.find(
+        (e) =>
+          e.type === "task-status-update" &&
+          (e as { newState: string }).newState === "done",
+      );
+      expect(doneEvent).toBeDefined();
+      expect((doneEvent as { oldState: string }).oldState).toBe("running");
+    });
+
+    it("should emit task-status-update when task fails (running -> retry_queued)", async () => {
+      const task: TaskMarkdown = {
+        id: "task-fail-evt",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+
+      // Fail the task
+      (
+        deps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("failed");
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      await orchestrator.refresh();
+
+      const retryEvent = events.find(
+        (e) =>
+          e.type === "task-status-update" &&
+          (e as { newState: string }).newState === "retry_queued",
+      );
+      expect(retryEvent).toBeDefined();
+      expect((retryEvent as { oldState: string }).oldState).toBe("running");
+    });
+
+    it("should emit needs-decision when triage processes entries", async () => {
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      const entry: InboxEntry = {
+        description: "Triage me",
+        mode: "ai",
+        raw: "Triage me @ai",
+      };
+
+      (
+        monitor as unknown as {
+          _triggerEntries: (entries: InboxEntry[]) => void;
+        }
+      )._triggerEntries([entry]);
+
+      await orchestrator.refresh();
+
+      const needsDecision = events.filter((e) => e.type === "needs-decision");
+      expect(needsDecision.length).toBe(1);
+      expect(
+        (needsDecision[0] as { suggestion: string }).suggestion,
+      ).toBeDefined();
+      expect((needsDecision[0] as { taskId: string }).taskId).toBeDefined();
+    });
+
+    it("should emit escalation when agent initialization fails", async () => {
+      const task: TaskMarkdown = {
+        id: "task-escalate",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+      (
+        deps.agentRunner.initialize as ReturnType<typeof vi.fn>
+      ).mockRejectedValue(new Error("Init failed"));
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+
+      const escalation = events.find((e) => e.type === "escalation");
+      expect(escalation).toBeDefined();
+      expect((escalation as { taskId: string }).taskId).toBe("task-escalate");
+    });
   });
 });

@@ -13,12 +13,15 @@ const liquid = new Liquid();
  * Split content into YAML frontmatter and Markdown body.
  */
 export function splitFrontMatter(content: string): {
-  frontMatter: string;
+  frontMatter: string | null;
   body: string;
 } {
   const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!match) {
-    throw new Error("Invalid frontmatter format: missing --- delimiters");
+    return {
+      frontMatter: null,
+      body: content.trim(),
+    };
   }
   return {
     frontMatter: match[1],
@@ -34,8 +37,14 @@ export async function loadWorkflow(
 ): Promise<WorkflowDefinition> {
   const content = await readFile(filePath, "utf-8");
   const { frontMatter, body } = splitFrontMatter(content);
-  const rawConfig = yaml.load(frontMatter) as Record<string, unknown>;
-  const config: WorkflowConfig = workflowConfigSchema.parse(rawConfig);
+
+  let config: WorkflowConfig;
+  if (frontMatter === null) {
+    config = workflowConfigSchema.parse({ tracker: {} });
+  } else {
+    const rawConfig = yaml.load(frontMatter) as Record<string, unknown>;
+    config = workflowConfigSchema.parse(rawConfig);
+  }
 
   return {
     config,

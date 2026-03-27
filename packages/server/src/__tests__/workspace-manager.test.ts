@@ -122,5 +122,79 @@ describe("WorkspaceManager", () => {
         "Path safety violation",
       );
     });
+
+    it("should reject deep path traversal attack", async () => {
+      const manager = new WorkspaceManager({ root: tempDir });
+      const task = makeTask({ repo: "../../../etc" });
+
+      await expect(manager.createWorkspace(task)).rejects.toThrow(
+        "Path safety violation",
+      );
+    });
+
+    it("should safely normalize task IDs with special characters", async () => {
+      const manager = new WorkspaceManager({ root: tempDir });
+      const task = makeTask({ id: "task with spaces & special!@#" });
+
+      const result = await manager.createWorkspace(task);
+      expect(result.created).toBe(true);
+
+      const resolved = join(
+        tempDir,
+        "my-app",
+        "task-task with spaces & special!@#",
+      );
+      expect(result.path).toBe(resolved);
+
+      // Path must still be within root
+      expect(result.path.startsWith(tempDir)).toBe(true);
+    });
+  });
+
+  describe("edge cases", () => {
+    it("should return created: false when workspace already exists", async () => {
+      const manager = new WorkspaceManager({ root: tempDir });
+      const task = makeTask();
+
+      const first = await manager.createWorkspace(task);
+      expect(first.created).toBe(true);
+
+      const second = await manager.createWorkspace(task);
+      expect(second.created).toBe(false);
+      expect(second.path).toBe(first.path);
+    });
+
+    it("should throw timeout error when hook exceeds timeout_ms via createWorkspace", async () => {
+      const manager = new WorkspaceManager({
+        root: tempDir,
+        hooks: {
+          after_create: "sleep 10",
+          timeout_ms: 100,
+        },
+      });
+      const task = makeTask();
+
+      await expect(manager.createWorkspace(task)).rejects.toThrow();
+    });
+
+    it("should throw error when hook script exits with non-zero code", async () => {
+      const manager = new WorkspaceManager({
+        root: tempDir,
+        hooks: {
+          after_create: "exit 1",
+          timeout_ms: 5000,
+        },
+      });
+      const task = makeTask();
+
+      await expect(manager.createWorkspace(task)).rejects.toThrow();
+    });
+
+    it("should safely complete when removing non-existent workspace path", async () => {
+      const manager = new WorkspaceManager({ root: tempDir });
+      const task = makeTask({ id: "does-not-exist-at-all" });
+
+      await expect(manager.removeWorkspace(task)).resolves.not.toThrow();
+    });
   });
 });

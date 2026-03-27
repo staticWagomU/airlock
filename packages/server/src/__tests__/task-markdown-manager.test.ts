@@ -1,7 +1,8 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { InboxEntry, TaskMarkdown } from "@symphony/shared";
+import { isValidTransition } from "@symphony/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TaskMarkdownManager } from "../task-markdown-manager.js";
 
@@ -78,10 +79,11 @@ describe("TaskMarkdownManager", () => {
       const filePath = join(tempDir, "task-update.md");
       await manager.writeTask(filePath, sampleTask, "Body text");
 
-      await manager.updateTaskState(filePath, "unclaimed");
+      // pending_triage -> awaiting_decision is a valid transition
+      await manager.updateTaskState(filePath, "awaiting_decision");
 
       const readBack = await manager.readTask(filePath);
-      expect(readBack.state).toBe("unclaimed");
+      expect(readBack.state).toBe("awaiting_decision");
     });
 
     it("should update the updated_at timestamp", async () => {
@@ -91,7 +93,8 @@ describe("TaskMarkdownManager", () => {
 
       // Small delay to ensure timestamp difference
       await new Promise((r) => setTimeout(r, 10));
-      await manager.updateTaskState(filePath, "claimed");
+      // pending_triage -> awaiting_decision is a valid transition
+      await manager.updateTaskState(filePath, "awaiting_decision");
 
       const afterUpdate = await manager.readTask(filePath);
       expect(new Date(afterUpdate.updated_at).getTime()).toBeGreaterThanOrEqual(
@@ -178,6 +181,76 @@ describe("TaskMarkdownManager", () => {
       const filePath = join(tempDir, `task-${task.id}.md`);
       const readBack = await manager.readTask(filePath);
       expect(readBack.id).toBe(task.id);
+    });
+  });
+
+  describe("readTask edge cases", () => {
+    it("should throw error for nonexistent file", async () => {
+      const nonexistent = join(tempDir, "nonexistent.md");
+      await expect(manager.readTask(nonexistent)).rejects.toThrow();
+    });
+
+    it("should throw error for file without frontmatter", async () => {
+      const filePath = join(tempDir, "no-frontmatter.md");
+      await writeFile(filePath, "Just a body without frontmatter\n", "utf-8");
+      await expect(manager.readTask(filePath)).rejects.toThrow(
+        "Invalid frontmatter format",
+      );
+    });
+  });
+
+  describe("updateTaskState edge cases", () => {
+    it("should reject invalid state transitions using isValidTransition", async () => {
+      const filePath = join(tempDir, "task-transition.md");
+      await manager.writeTask(filePath, sampleTask, "Body");
+
+      // sampleTask.state is "pending_triage" - only valid transition is "awaiting_decision"
+      // "done" is not a valid transition from "pending_triage"
+      expect(isValidTransition("pending_triage", "done")).toBe(false);
+
+      await expect(manager.updateTaskState(filePath, "done")).rejects.toThrow();
+    });
+  });
+
+  describe("listTasks edge cases", () => {
+    it("should return empty array for empty directory", async () => {
+      const emptyDir = join(tempDir, "empty");
+      await mkdir(emptyDir);
+      const tasks = await manager.listTasks(emptyDir);
+      expect(tasks).toEqual([]);
+    });
+
+    it("should skip .md files whose frontmatter does not match task schema", async () => {
+      // Write a valid task
+      await manager.writeTask(
+        join(tempDir, "task-good.md"),
+        sampleTask,
+        "Good task",
+      );
+      // Write an .md file with valid frontmatter but not matching task schema
+      await writeFile(
+        join(tempDir, "not-a-task.md"),
+        "---\ntitle: Just a note\nauthor: someone\n---\nSome content\n",
+        "utf-8",
+      );
+      const tasks = await manager.listTasks(tempDir);
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].id).toBe(sampleTask.id);
+    });
+  });
+
+  describe("createTaskFromInboxEntry edge cases", () => {
+    it("should generate unique IDs for multiple tasks from the same entry", async () => {
+      const entry: InboxEntry = {
+        description: "Duplicate test",
+        repo: "repo",
+        mode: "ai",
+        raw: "Duplicate test @repo:repo @ai",
+      };
+
+      const task1 = await manager.createTaskFromInboxEntry(entry, tempDir);
+      const task2 = await manager.createTaskFromInboxEntry(entry, tempDir);
+      expect(task1.id).not.toBe(task2.id);
     });
   });
 });

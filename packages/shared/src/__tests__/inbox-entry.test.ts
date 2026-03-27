@@ -65,6 +65,39 @@ describe("InboxEntry", () => {
       const result = parseInboxLine(line);
       expect(result.raw).toBe(line);
     });
+
+    it("should handle tags-only line by returning empty description", () => {
+      const result = parseInboxLine("@repo:app @ai");
+      expect(result.repo).toBe("app");
+      expect(result.mode).toBe("ai");
+      expect(result.description).toBe("");
+    });
+
+    it("should use the last repo tag when duplicates exist", () => {
+      const result = parseInboxLine("task @repo:a @repo:b");
+      expect(result.repo).toBe("b");
+      expect(result.description).toBe("task");
+    });
+
+    it("should ignore tags with empty values", () => {
+      const result = parseInboxLine("task @repo: @on:");
+      expect(result.repo).toBeUndefined();
+      expect(result.host).toBeUndefined();
+      expect(result.description).toBe("task");
+    });
+
+    it("should split tag value at space boundary", () => {
+      const result = parseInboxLine("task @repo:my app");
+      expect(result.repo).toBe("my");
+      expect(result.description).toBe("task app");
+    });
+
+    it("should parse uppercase tags case-insensitively", () => {
+      const result = parseInboxLine("task @REPO:app @AI");
+      expect(result.repo).toBe("app");
+      expect(result.mode).toBe("ai");
+      expect(result.description).toBe("task");
+    });
   });
 
   describe("inboxEntrySchema", () => {

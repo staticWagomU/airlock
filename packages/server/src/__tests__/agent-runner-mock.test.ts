@@ -109,4 +109,55 @@ describe("MockAgentRunner", () => {
       expect(usage).toEqual({ input: 100, output: 50, total: 150 });
     });
   });
+
+  describe("edge cases", () => {
+    it("should throw when running with an uninitialized session", async () => {
+      const runner = new MockAgentRunner();
+      const fakeSession = {
+        sessionId: "nonexistent",
+        threadId: "t",
+        turnId: "u",
+        workspacePath: "/tmp",
+        taskId: "fake",
+      };
+
+      await expect(async () => {
+        for await (const _ of runner.run(fakeSession, "prompt")) {
+          // consume
+        }
+      }).rejects.toThrow();
+    });
+
+    it("should throw or no-op when cancelling an already completed session", async () => {
+      const runner = new MockAgentRunner();
+      const session = await runner.initialize("/tmp/workspace", makeTask());
+
+      // Run to completion
+      for await (const _ of runner.run(session, "prompt")) {
+        // consume
+      }
+      expect(await runner.getStatus(session)).toBe("completed");
+
+      // Cancel after completion should throw
+      await expect(runner.cancel(session)).rejects.toThrow();
+    });
+
+    it("should return failed status after cancel", async () => {
+      const runner = new MockAgentRunner();
+      const session = await runner.initialize("/tmp/workspace", makeTask());
+
+      await runner.cancel(session);
+      const status = await runner.getStatus(session);
+      expect(status).toBe("failed");
+    });
+
+    it("should create separate session IDs for two initializations with same params", async () => {
+      const runner = new MockAgentRunner();
+      const task = makeTask();
+      const session1 = await runner.initialize("/tmp/workspace", task);
+      const session2 = await runner.initialize("/tmp/workspace", task);
+
+      expect(session1.sessionId).not.toBe(session2.sessionId);
+    });
+  });
 });

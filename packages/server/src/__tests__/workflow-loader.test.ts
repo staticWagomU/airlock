@@ -30,10 +30,10 @@ describe("splitFrontMatter", () => {
     expect(result.body).toBe("");
   });
 
-  it("should throw for content without frontmatter", () => {
-    expect(() => splitFrontMatter("No frontmatter here")).toThrow(
-      "Invalid frontmatter format",
-    );
+  it("should return null frontMatter for content without frontmatter delimiters", () => {
+    const result = splitFrontMatter("No frontmatter here");
+    expect(result.frontMatter).toBeNull();
+    expect(result.body).toBe("No frontmatter here");
   });
 });
 
@@ -114,6 +114,61 @@ describe("loadWorkflow", () => {
   });
 });
 
+describe("loadWorkflow edge cases", () => {
+  let tempDir: string;
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "symphony-wf-edge-"));
+  });
+
+  afterEach(async () => {
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("should throw when file does not exist", async () => {
+    const filePath = join(tempDir, "nonexistent.md");
+    await expect(loadWorkflow(filePath)).rejects.toThrow();
+  });
+
+  it("should return WorkflowDefinition with defaults when frontmatter is absent", async () => {
+    const content = "Just a body with no frontmatter delimiters.";
+    const filePath = join(tempDir, "no-frontmatter.md");
+    await writeFile(filePath, content);
+
+    const result = await loadWorkflow(filePath);
+    expect(result.config.polling.interval_ms).toBe(5000);
+    expect(result.config.agent.max_concurrent_agents).toBe(10);
+    expect(result.promptTemplate).toBe(
+      "Just a body with no frontmatter delimiters.",
+    );
+  });
+
+  it("should throw on invalid YAML in frontmatter", async () => {
+    const content = "---\ninvalid: [yaml: broken\n---\nBody";
+    const filePath = join(tempDir, "bad-yaml.md");
+    await writeFile(filePath, content);
+
+    await expect(loadWorkflow(filePath)).rejects.toThrow();
+  });
+
+  it("should reject negative polling.interval_ms via zod validation", async () => {
+    const content = [
+      "---",
+      "tracker:",
+      "  kind: inbox",
+      "polling:",
+      "  interval_ms: -1",
+      "---",
+      "Prompt",
+    ].join("\n");
+
+    const filePath = join(tempDir, "negative-interval.md");
+    await writeFile(filePath, content);
+
+    await expect(loadWorkflow(filePath)).rejects.toThrow();
+  });
+});
+
 describe("renderPrompt", () => {
   it("should render Liquid template with variables", async () => {
     const template = "Hello {{ name }}, you have {{ count }} tasks.";
@@ -143,5 +198,15 @@ describe("renderPrompt", () => {
       message: "Fix bug",
     });
     expect(result).toBe("URGENT: Fix bug");
+  });
+
+  it("should return empty string for empty template", async () => {
+    const result = await renderPrompt("", {});
+    expect(result).toBe("");
+  });
+
+  it("should throw on Liquid syntax errors", async () => {
+    const template = "{% if %}broken{% endif %}";
+    await expect(renderPrompt(template, {})).rejects.toThrow();
   });
 });

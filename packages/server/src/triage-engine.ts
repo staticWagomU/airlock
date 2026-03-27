@@ -11,6 +11,16 @@ export class TriageEngine {
    * Analyze an inbox entry and return a triage suggestion.
    */
   async analyze(entry: InboxEntry): Promise<TriageResult> {
+    // Empty description: human review needed
+    if (!entry.description || entry.description.trim() === "") {
+      return {
+        entry,
+        suggestion: "human",
+        confidence: "low",
+        reason: "Empty description, human review recommended",
+      };
+    }
+
     // Explicit @ai tag
     if (entry.mode === "ai") {
       return {
