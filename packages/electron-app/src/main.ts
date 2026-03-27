@@ -9,17 +9,21 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  BrowserWindow,
+  Tray,
   app,
-  type BrowserWindow as BrowserWindowType,
   globalShortcut,
   ipcMain,
   Menu,
   Notification,
   nativeImage,
-  type Tray as TrayType,
 } from "electron";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 // ---------------------------------------------------------------------------
 // Config
@@ -91,7 +95,7 @@ function loadWindowState(): WindowState {
   return { ...DEFAULT_WINDOW_STATE };
 }
 
-function saveWindowState(win: BrowserWindowType): void {
+function saveWindowState(win: BrowserWindow): void {
   try {
     const state: WindowState = {
       isMaximized: win.isMaximized(),
@@ -118,9 +122,10 @@ function saveWindowState(win: BrowserWindowType): void {
 // Globals
 // ---------------------------------------------------------------------------
 
-let mainWindow: BrowserWindowType | null = null;
-let tray: TrayType | null = null;
+let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
 let currentTriageCount = 0;
+let isQuitting = false;
 const config: ElectronAppConfig = { ...DEFAULT_CONFIG };
 
 // ---------------------------------------------------------------------------
@@ -185,9 +190,6 @@ function buildTrayContextMenu(): Electron.Menu {
 function setupTray(): void {
   if (!config.enableTray) return;
 
-  // 動的 import を避けるため、require 経由で Tray を取得
-  const { Tray } = require("electron") as typeof import("electron");
-
   const icon = createTrayIcon();
   tray = new Tray(icon);
   tray.setToolTip(buildTrayTooltip(0));
@@ -216,8 +218,6 @@ function updateTray(count: number): void {
 // ---------------------------------------------------------------------------
 
 function createWindow(): void {
-  const { BrowserWindow } = require("electron") as typeof import("electron");
-
   const windowState = loadWindowState();
 
   mainWindow = new BrowserWindow({
@@ -247,7 +247,8 @@ function createWindow(): void {
       saveWindowState(mainWindow);
 
       // macOS ではトレイ常駐のため、閉じるではなく隠す
-      if (config.enableTray) {
+      // ただし app.quit() 経由の場合は終了を許可する
+      if (!isQuitting && config.enableTray) {
         event.preventDefault();
         mainWindow.hide();
         return;
@@ -265,7 +266,7 @@ function createWindow(): void {
   loadContent(mainWindow);
 }
 
-async function loadContent(win: BrowserWindowType): Promise<void> {
+async function loadContent(win: BrowserWindow): Promise<void> {
   const devUrl = "http://localhost:5173";
 
   try {
@@ -438,6 +439,10 @@ if (!gotTheLock) {
   app.on("second-instance", () => {
     // 2つ目のインスタンスが起動された場合、既存ウィンドウをフォーカス
     showAndFocusWindow();
+  });
+
+  app.on("before-quit", () => {
+    isQuitting = true;
   });
 
   app.whenReady().then(() => {

@@ -35,6 +35,14 @@ export type {
 } from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
+export { ClaudeCodeRunner } from "./claude-code-runner.js";
+export type { ClaudeCodeRunnerOptions } from "./claude-code-runner.js";
+export { spawnCliProcess } from "./cli-process.js";
+export type { CliProcess, CliProcessOptions, CliOutputEvent, CliExitResult, SpawnFn } from "./cli-process.js";
+export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
+export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
+export { MockLLMTriageClient, OpenAITriageClient } from "./llm-triage-client.js";
+export type { LLMTriageClient, LLMTriageResponse, LLMTriageContext } from "./llm-triage-client.js";
 
 /**
  * Create and start the Symphony server.
@@ -78,9 +86,13 @@ export function createServer(config: {
 
       // Create WorkflowWatcher for dynamic reload
       workflowWatcher = new WorkflowWatcher(config.workflowPath);
+      workflowWatcher.setInitialWorkflow(workflow);
       workflowWatcher.onReload((newWorkflow) => {
         orchestrator.updateConfig(newWorkflow.config);
-        // TODO: Update WorkspaceManager hooks if changed
+        workspaceManager.updateConfig({
+          root: newWorkflow.config.workspace.root,
+          hooks: newWorkflow.config.hooks,
+        });
       });
       workflowWatcher.onError((error) => {
         console.error(

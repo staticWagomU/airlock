@@ -40,6 +40,15 @@ export class WorkflowWatcher {
   }
 
   /**
+   * Seed the initial workflow so that currentWorkflow is never null
+   * after startup. This ensures a last-known-good config exists
+   * even if the first file change is invalid.
+   */
+  setInitialWorkflow(workflow: WorkflowDefinition): void {
+    this.currentWorkflow = workflow;
+  }
+
+  /**
    * Start watching the WORKFLOW.md file.
    */
   start(): void {

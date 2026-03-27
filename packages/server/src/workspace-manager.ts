@@ -10,10 +10,19 @@ const exec = promisify(execCb);
  * Manages workspace directories for tasks.
  */
 export class WorkspaceManager {
-  private readonly root: string;
-  private readonly hooks?: WorkflowConfig["hooks"];
+  private root: string;
+  private hooks?: WorkflowConfig["hooks"];
 
   constructor(config: { root: string; hooks?: WorkflowConfig["hooks"] }) {
+    this.root = resolve(config.root);
+    this.hooks = config.hooks;
+  }
+
+  /**
+   * Update the workspace root and hooks configuration.
+   * Called when WORKFLOW.md is reloaded to propagate new settings.
+   */
+  updateConfig(config: { root: string; hooks?: WorkflowConfig["hooks"] }): void {
     this.root = resolve(config.root);
     this.hooks = config.hooks;
   }
@@ -85,6 +94,8 @@ export class WorkspaceManager {
     cwd: string,
     timeoutMs: number,
   ): Promise<{ stdout: string; stderr: string }> {
+    // NOTE: hookScript is user-configured in WORKFLOW.md and intentionally executed as shell commands.
+    // If hooks ever accept untrusted input, replace exec() with execFile() to prevent injection.
     const { stdout, stderr } = await exec(hookScript, {
       cwd,
       timeout: timeoutMs,
