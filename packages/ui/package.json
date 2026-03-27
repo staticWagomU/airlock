@@ -18,13 +18,18 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "react": "^19.1.0",
-    "@symphony/shared": "workspace:*"
+    "@symphony/shared": "workspace:*",
+    "react": "^19.1.0"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
-    "vitest": "^3.1.0",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
     "@types/react": "^19.1.0",
-    "@vitejs/plugin-react": "^4.4.0"
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.4.0",
+    "jsdom": "^29.0.1",
+    "react-dom": "^19.2.4",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
   }
 }
