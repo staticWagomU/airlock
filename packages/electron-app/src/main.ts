@@ -12,14 +12,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  BrowserWindow,
-  Tray,
   app,
+  BrowserWindow,
   globalShortcut,
   ipcMain,
   Menu,
   Notification,
   nativeImage,
+  Tray,
 } from "electron";
 
 const __filename = fileURLToPath(import.meta.url);

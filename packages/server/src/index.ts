@@ -15,13 +15,46 @@ import { WsServer } from "./ws-server.js";
 
 export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
-export { BaseAgentRunner } from "./base-agent-runner.js";
 export type { ApiDeps } from "./api.js";
 export { createApp } from "./api.js";
+export { BaseAgentRunner } from "./base-agent-runner.js";
+export type { RunnableAgentTool } from "./built-in-tools.js";
+export { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
+export type { ClaudeCodeRunnerOptions } from "./claude-code-runner.js";
+export { ClaudeCodeRunner } from "./claude-code-runner.js";
+export type {
+  CliExitResult,
+  CliOutputEvent,
+  CliProcess,
+  CliProcessOptions,
+  SpawnFn,
+} from "./cli-process.js";
+export { spawnCliProcess } from "./cli-process.js";
+export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
+export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
+export { ContextCompressor } from "./context-compressor.js";
 // Re-export all modules
 export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
+export type {
+  LLMTriageClient,
+  LLMTriageContext,
+  LLMTriageResponse,
+} from "./llm-triage-client.js";
+export {
+  MockLLMTriageClient,
+  OpenAITriageClient,
+} from "./llm-triage-client.js";
+export type { MCPConnection, MCPTransport } from "./mcp-manager.js";
+export { MCPManager, MockMCPTransport } from "./mcp-manager.js";
 export type { OrchestratorDeps } from "./orchestrator.js";
 export { Orchestrator } from "./orchestrator.js";
+export { PromptBuilder } from "./prompt-builder.js";
+export { SqliteMemoryStore } from "./sqlite-memory-store.js";
+export type {
+  AgentExecutor,
+  SubAgentManagerConfig,
+} from "./sub-agent-manager.js";
+export { SubAgentManager } from "./sub-agent-manager.js";
 export { TaskMarkdownManager } from "./task-markdown-manager.js";
 export { TriageEngine } from "./triage-engine.js";
 export {
@@ -29,22 +62,13 @@ export {
   renderPrompt,
   splitFrontMatter,
 } from "./workflow-loader.js";
-export { WorkflowWatcher } from "./workflow-watcher.js";
 export type {
-  WorkflowReloadCallback,
   WorkflowErrorCallback,
+  WorkflowReloadCallback,
 } from "./workflow-watcher.js";
+export { WorkflowWatcher } from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
-export { ClaudeCodeRunner } from "./claude-code-runner.js";
-export type { ClaudeCodeRunnerOptions } from "./claude-code-runner.js";
-export { spawnCliProcess } from "./cli-process.js";
-export type { CliProcess, CliProcessOptions, CliOutputEvent, CliExitResult, SpawnFn } from "./cli-process.js";
-export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
-export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
-export { MockLLMTriageClient, OpenAITriageClient } from "./llm-triage-client.js";
-export type { LLMTriageClient, LLMTriageResponse, LLMTriageContext } from "./llm-triage-client.js";
-export { SqliteMemoryStore } from "./sqlite-memory-store.js";
 
 /**
  * Create and start the Symphony server.
