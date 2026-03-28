@@ -1,7 +1,14 @@
 import type { InboxEntry } from "@symphony/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LLMTriageClient, LLMTriageContext, LLMTriageResponse } from "../llm-triage-client.js";
-import { MockLLMTriageClient, OpenAITriageClient } from "../llm-triage-client.js";
+import type {
+  LLMTriageClient,
+  LLMTriageContext,
+  LLMTriageResponse,
+} from "../llm-triage-client.js";
+import {
+  MockLLMTriageClient,
+  OpenAITriageClient,
+} from "../llm-triage-client.js";
 import { TriageEngine } from "../triage-engine.js";
 
 describe("TriageEngine", () => {
@@ -275,9 +282,9 @@ describe("OpenAITriageClient", () => {
     } as unknown as Response);
 
     const client = new OpenAITriageClient("test-api-key");
-    await expect(
-      client.analyze("some task", {}),
-    ).rejects.toThrow("OpenAI API error: 429 Too Many Requests");
+    await expect(client.analyze("some task", {})).rejects.toThrow(
+      "OpenAI API error: 429 Too Many Requests",
+    );
   });
 
   it("throws on invalid JSON from model", async () => {
@@ -299,9 +306,7 @@ describe("OpenAITriageClient", () => {
     );
 
     const client = new OpenAITriageClient("test-api-key");
-    await expect(
-      client.analyze("some task", {}),
-    ).rejects.toThrow();
+    await expect(client.analyze("some task", {})).rejects.toThrow();
   });
 
   it("throws on schema validation failure", async () => {
@@ -327,9 +332,7 @@ describe("OpenAITriageClient", () => {
     );
 
     const client = new OpenAITriageClient("test-api-key");
-    await expect(
-      client.analyze("some task", {}),
-    ).rejects.toThrow();
+    await expect(client.analyze("some task", {})).rejects.toThrow();
   });
 
   it("uses custom model when provided", async () => {

@@ -1,5 +1,5 @@
-import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 
 /**
  * Options for spawning a CLI subprocess.
@@ -73,7 +73,11 @@ type SpawnReturn = ReturnType<typeof spawn>;
 export type SpawnFn = (
   command: string,
   args: string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv; stdio: ["pipe", "pipe", "pipe"] },
+  options: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+    stdio: ["pipe", "pipe", "pipe"];
+  },
 ) => SpawnReturn;
 
 /**
@@ -164,20 +168,24 @@ export function spawnCliProcess(
   }
 
   // Handle process exit
-  emitterOn.call(child, "close", (code: number | null, signal: string | null) => {
-    isRunning = false;
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-      timeoutId = null;
-    }
+  emitterOn.call(
+    child,
+    "close",
+    (code: number | null, signal: string | null) => {
+      isRunning = false;
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
 
-    exitResult = { code, signal };
-    finishOutput();
+      exitResult = { code, signal };
+      finishOutput();
 
-    if (exitResolve) {
-      exitResolve(exitResult);
-    }
-  });
+      if (exitResolve) {
+        exitResolve(exitResult);
+      }
+    },
+  );
 
   // Handle spawn errors (e.g., command not found)
   emitterOn.call(child, "error", (_err: Error) => {

@@ -2,13 +2,12 @@ import type {
   AgentEvent,
   AgentSession,
   BaseSessionState,
-  TaskMarkdown,
 } from "@symphony/shared";
 import { BaseAgentRunner } from "./base-agent-runner.js";
 import {
-  spawnCliProcess,
   type CliProcess,
   type SpawnFn,
+  spawnCliProcess,
 } from "./cli-process.js";
 import { claudeStreamEventSchema } from "./schemas/claude-cli-stream.js";
 
@@ -230,8 +229,7 @@ export class ClaudeCodeRunner extends BaseAgentRunner<ClaudeSessionState> {
     } catch (err: unknown) {
       state.status = "failed";
       state.completedAt = Date.now();
-      const message =
-        err instanceof Error ? err.message : String(err);
+      const message = err instanceof Error ? err.message : String(err);
 
       yield {
         type: "error",

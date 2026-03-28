@@ -1,5 +1,5 @@
 import type { WorkflowDefinition } from "@symphony/shared";
-import { watch, type FSWatcher } from "chokidar";
+import { type FSWatcher, watch } from "chokidar";
 import { loadWorkflow } from "./workflow-loader.js";
 
 export type WorkflowReloadCallback = (workflow: WorkflowDefinition) => void;

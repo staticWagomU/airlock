@@ -3,16 +3,23 @@ import type {
   AgentRunner,
   AgentSession,
   InboxEntry,
+  MemoryStore,
   RetryEntry,
   RunningEntry,
   RuntimeSnapshot,
   ServerEvent,
+  SubAgentTask,
   TaskMarkdown,
   TokenUsage,
   TriageResult,
   WorkflowConfig,
 } from "@symphony/shared";
 import type { AmbientMonitor } from "./ambient-monitor.js";
+import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
+import type { ContextCompressor } from "./context-compressor.js";
+import type { MCPManager } from "./mcp-manager.js";
+import type { PromptBuilder } from "./prompt-builder.js";
+import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import type { TriageEngine } from "./triage-engine.js";
 import type { WorkspaceManager } from "./workspace-manager.js";
@@ -25,6 +32,13 @@ export interface OrchestratorDeps {
   agentRunner: AgentRunner;
   config: WorkflowConfig;
   tasksDir: string;
+
+  // 新規追加（全て optional）
+  promptBuilder?: PromptBuilder;
+  subAgentManager?: SubAgentManager;
+  mcpManager?: MCPManager;
+  memoryStore?: MemoryStore;
+  contextCompressor?: ContextCompressor;
 }
 
 /**
@@ -54,6 +68,36 @@ export class Orchestrator extends EventEmitter {
         this._pendingTriage.push(entry);
       }
     });
+
+    // Register built-in tools with PromptBuilder
+    this.registerBuiltInTools();
+  }
+
+  /**
+   * Register built-in tools (memory, sub-agent, MCP) with the PromptBuilder.
+   */
+  private registerBuiltInTools(): void {
+    const { promptBuilder, memoryStore, subAgentManager, mcpManager } =
+      this.deps;
+    if (!promptBuilder) return;
+
+    if (memoryStore) {
+      for (const tool of createMemoryTools(memoryStore)) {
+        promptBuilder.addTool(tool);
+      }
+    }
+
+    if (subAgentManager) {
+      for (const tool of createSubAgentTools(subAgentManager)) {
+        promptBuilder.addTool(tool);
+      }
+    }
+
+    if (mcpManager) {
+      for (const tool of mcpManager.getTools()) {
+        promptBuilder.addTool(tool);
+      }
+    }
   }
 
   /**
@@ -80,9 +124,10 @@ export class Orchestrator extends EventEmitter {
 
   /**
    * Get a snapshot of the current runtime state.
+   * subAgents は SubAgentManager が設定されている場合のみ含まれる。
    */
-  getSnapshot(): RuntimeSnapshot {
-    return {
+  getSnapshot(): RuntimeSnapshot & { subAgents?: SubAgentTask[] } {
+    const snapshot: RuntimeSnapshot & { subAgents?: SubAgentTask[] } = {
       pollIntervalMs: this.deps.config.polling.interval_ms,
       maxConcurrentAgents: this.deps.config.agent.max_concurrent_agents,
       running: Object.fromEntries(this.running),
@@ -93,6 +138,12 @@ export class Orchestrator extends EventEmitter {
       tokenTotals: { ...this.tokenTotals },
       timestamp: new Date().toISOString(),
     };
+
+    if (this.deps.subAgentManager) {
+      snapshot.subAgents = this.deps.subAgentManager.list();
+    }
+
+    return snapshot;
   }
 
   /**
@@ -210,6 +261,9 @@ export class Orchestrator extends EventEmitter {
         this.running.delete(taskId);
         this.claimed.delete(taskId);
 
+        // Clean up sub-agents for this parent task
+        this.deps.subAgentManager?.cleanup(taskId);
+
         const usage = await this.deps.agentRunner.getTokenUsage(entry.session);
         this.tokenTotals.input += usage.input;
         this.tokenTotals.output += usage.output;
@@ -225,6 +279,9 @@ export class Orchestrator extends EventEmitter {
       } else if (status === "failed") {
         this.running.delete(taskId);
         this.claimed.delete(taskId);
+
+        // Clean up sub-agents for this parent task
+        this.deps.subAgentManager?.cleanup(taskId);
 
         const previousAttempt = this.retryHistory.get(taskId) ?? 0;
         const attempt = previousAttempt + 1;
@@ -333,8 +390,11 @@ export class Orchestrator extends EventEmitter {
           timestamp: new Date().toISOString(),
         });
 
+        // Build prompt using PromptBuilder if available
+        const prompt = await this.buildPrompt(task);
+
         // Start consuming the agent's event stream (fire and forget)
-        this.consumeAgentEvents(task.id, session).catch(() => {});
+        this.consumeAgentEvents(task.id, session, prompt).catch(() => {});
       } catch {
         this.claimed.delete(task.id);
         this.emitEvent({
@@ -349,13 +409,26 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
+   * Build a prompt for a task using PromptBuilder if available.
+   */
+  private async buildPrompt(task: TaskMarkdown): Promise<string> {
+    if (!this.deps.promptBuilder) return "";
+    const attempt = this.retryHistory.get(task.id) ?? 0;
+    // Use a simple default template; in production this would come from WorkflowDefinition
+    const template =
+      "Task: {{ task.source_line }}\nPriority: {{ task.priority }}{% if attempt %}\nAttempt: {{ attempt }}{% endif %}{% if memory %}\nMemory:\n{{ memory }}{% endif %}{% if available_tools.size > 0 %}\nTools: {{ available_tools | join: ', ' }}{% endif %}";
+    return this.deps.promptBuilder.build(task, template, attempt || undefined);
+  }
+
+  /**
    * Consume agent events from an async iterator.
    */
   private async consumeAgentEvents(
     taskId: string,
     session: AgentSession,
+    prompt: string,
   ): Promise<void> {
-    const iterator = this.deps.agentRunner.run(session, "");
+    const iterator = this.deps.agentRunner.run(session, prompt);
     for await (const event of iterator) {
       if (event.type === "log") {
         this.emitEvent({

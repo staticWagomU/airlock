@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events";
-import type { Readable, Writable } from "node:stream";
+import type { Writable } from "node:stream";
 import type { AgentEvent, TaskMarkdown } from "@symphony/shared";
 import { describe, expect, it, vi } from "vitest";
-import type { SpawnFn } from "../cli-process.js";
 import { ClaudeCodeRunner } from "../claude-code-runner.js";
+import type { SpawnFn } from "../cli-process.js";
 
 /**
  * Helper to create a minimal TaskMarkdown for testing.
@@ -148,7 +148,9 @@ describe("ClaudeCodeRunner", () => {
     const logEvents = events.filter((e) => e.type === "log");
     expect(logEvents.length).toBeGreaterThanOrEqual(2);
     // First log is the "Starting CLI" message
-    expect(logEvents[0].payload.message).toContain("[claude-code] Starting CLI");
+    expect(logEvents[0].payload.message).toContain(
+      "[claude-code] Starting CLI",
+    );
     // Second log should contain the parsed content
     expect(logEvents[1].payload.message).toBe("Hello from claude");
   });
@@ -178,10 +180,15 @@ describe("ClaudeCodeRunner", () => {
     }
 
     const stderrLogs = events.filter(
-      (e) => e.type === "log" && typeof e.payload.message === "string" && e.payload.message.includes("[claude-code:stderr]"),
+      (e) =>
+        e.type === "log" &&
+        typeof e.payload.message === "string" &&
+        e.payload.message.includes("[claude-code:stderr]"),
     );
     expect(stderrLogs.length).toBeGreaterThanOrEqual(1);
-    expect(stderrLogs[0].payload.message).toContain("Warning: something happened");
+    expect(stderrLogs[0].payload.message).toContain(
+      "Warning: something happened",
+    );
   });
 
   it("sets status to completed after successful run (exit code 0)", async () => {

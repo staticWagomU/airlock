@@ -109,6 +109,7 @@ function createMockAgentRunner(): AgentRunner {
     getTokenUsage: vi
       .fn()
       .mockResolvedValue({ input: 10, output: 5, total: 15 } as TokenUsage),
+    cleanup: vi.fn(),
   };
 }
 
@@ -663,6 +664,188 @@ describe("Orchestrator", () => {
       await expect(
         orchestrator.handleTriageDecision("phantom", "hold"),
       ).rejects.toThrow("No pending decision for task phantom");
+    });
+  });
+
+  describe("optional new dependencies", () => {
+    it("should work without any new optional dependencies (backward compatible)", () => {
+      const orchestrator = new Orchestrator(deps);
+      const snapshot = orchestrator.getSnapshot();
+
+      expect(snapshot.pollIntervalMs).toBe(100);
+      expect(snapshot.maxConcurrentAgents).toBe(2);
+      expect(snapshot.subAgents).toBeUndefined();
+    });
+
+    it("should include subAgents in snapshot when SubAgentManager is provided", () => {
+      const subAgentManager = {
+        spawn: vi.fn(),
+        getResult: vi.fn(),
+        list: vi.fn().mockReturnValue([]),
+        runningCount: vi.fn().mockReturnValue(0),
+        cleanup: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      const orchestrator = new Orchestrator({
+        ...deps,
+        subAgentManager: subAgentManager as never,
+      });
+      const snapshot = orchestrator.getSnapshot();
+
+      expect(snapshot.subAgents).toEqual([]);
+      expect(subAgentManager.list).toHaveBeenCalledTimes(1);
+    });
+
+    it("should register memory tools with PromptBuilder when both are provided", () => {
+      const mockPromptBuilder = {
+        build: vi.fn().mockResolvedValue("prompt"),
+        addTool: vi.fn(),
+        getTools: vi.fn().mockReturnValue([]),
+      };
+      const mockMemoryStore = {
+        save: vi.fn(),
+        get: vi.fn(),
+        delete: vi.fn(),
+        list: vi.fn().mockReturnValue([]),
+        toMarkdown: vi.fn().mockReturnValue(""),
+      };
+
+      new Orchestrator({
+        ...deps,
+        promptBuilder: mockPromptBuilder as never,
+        memoryStore: mockMemoryStore as never,
+      });
+
+      // createMemoryTools returns 4 tools, each should be registered
+      expect(mockPromptBuilder.addTool).toHaveBeenCalledTimes(4);
+    });
+
+    it("should register sub-agent tools with PromptBuilder when both are provided", () => {
+      const mockPromptBuilder = {
+        build: vi.fn().mockResolvedValue("prompt"),
+        addTool: vi.fn(),
+        getTools: vi.fn().mockReturnValue([]),
+      };
+      const mockSubAgentManager = {
+        spawn: vi.fn(),
+        getResult: vi.fn(),
+        list: vi.fn().mockReturnValue([]),
+        runningCount: vi.fn().mockReturnValue(0),
+        cleanup: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      new Orchestrator({
+        ...deps,
+        promptBuilder: mockPromptBuilder as never,
+        subAgentManager: mockSubAgentManager as never,
+      });
+
+      // createSubAgentTools returns 2 tools, each should be registered
+      expect(mockPromptBuilder.addTool).toHaveBeenCalledTimes(2);
+    });
+
+    it("should register MCP tools with PromptBuilder when both are provided", () => {
+      const mockPromptBuilder = {
+        build: vi.fn().mockResolvedValue("prompt"),
+        addTool: vi.fn(),
+        getTools: vi.fn().mockReturnValue([]),
+      };
+      const mockMcpManager = {
+        initialize: vi.fn(),
+        getTools: vi.fn().mockReturnValue([
+          {
+            name: "server1.tool1",
+            description: "t1",
+            parameters: {},
+            safe: true,
+          },
+        ]),
+        callTool: vi.fn(),
+        shutdown: vi.fn(),
+      };
+
+      new Orchestrator({
+        ...deps,
+        promptBuilder: mockPromptBuilder as never,
+        mcpManager: mockMcpManager as never,
+      });
+
+      // 1 MCP tool should be registered
+      expect(mockPromptBuilder.addTool).toHaveBeenCalledTimes(1);
+    });
+
+    it("should not register tools when PromptBuilder is not provided", () => {
+      const mockMemoryStore = {
+        save: vi.fn(),
+        get: vi.fn(),
+        delete: vi.fn(),
+        list: vi.fn().mockReturnValue([]),
+        toMarkdown: vi.fn().mockReturnValue(""),
+      };
+
+      // Should not throw when no promptBuilder but memoryStore is given
+      const orchestrator = new Orchestrator({
+        ...deps,
+        memoryStore: mockMemoryStore as never,
+      });
+      expect(orchestrator).toBeDefined();
+    });
+
+    it("should cleanup sub-agents when task completes", async () => {
+      const mockSubAgentManager = {
+        spawn: vi.fn(),
+        getResult: vi.fn(),
+        list: vi.fn().mockReturnValue([]),
+        runningCount: vi.fn().mockReturnValue(0),
+        cleanup: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      const task: TaskMarkdown = {
+        id: "task-sub-cleanup",
+        source_line: "Test",
+        state: "unclaimed",
+        mode: "ai",
+        repo: "test",
+        host: "",
+        agent: "",
+        priority: 0,
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        workspace: "",
+        branch: "",
+        blocked_by: [],
+        retry_count: 0,
+        lease_token: null,
+      };
+
+      const localDeps = {
+        ...deps,
+        subAgentManager: mockSubAgentManager as never,
+      };
+
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const orchestrator = new Orchestrator(localDeps);
+      await orchestrator.refresh();
+
+      // Now mark as completed
+      (
+        localDeps.agentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("completed");
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      await orchestrator.refresh();
+
+      expect(mockSubAgentManager.cleanup).toHaveBeenCalledWith(
+        "task-sub-cleanup",
+      );
     });
   });
 

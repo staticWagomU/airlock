@@ -16,8 +16,9 @@ import type {
  *
  * @typeParam S - Session state type (must extend BaseSessionState)
  */
-export abstract class BaseAgentRunner<S extends BaseSessionState = BaseSessionState>
-  implements AgentRunner
+export abstract class BaseAgentRunner<
+  S extends BaseSessionState = BaseSessionState,
+> implements AgentRunner
 {
   protected sessions: Map<string, S> = new Map();
   private gcTimer: ReturnType<typeof setInterval> | null = null;

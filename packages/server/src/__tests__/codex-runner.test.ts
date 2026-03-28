@@ -234,7 +234,10 @@ describe("CodexRunner", () => {
         },
         {
           type: "response.completed",
-          data: { id: "resp_x", usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } },
+          data: {
+            id: "resp_x",
+            usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+          },
         },
       ]);
 
@@ -260,7 +263,10 @@ describe("CodexRunner", () => {
         },
         {
           type: "response.completed",
-          data: { id: "resp_y", usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } },
+          data: {
+            id: "resp_y",
+            usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+          },
         },
       ]);
 
@@ -340,7 +346,10 @@ describe("CodexRunner", () => {
       const client = createCustomClient([
         {
           type: "response.completed",
-          data: { id: "resp_z", usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 } },
+          data: {
+            id: "resp_z",
+            usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+          },
         },
       ]);
 
@@ -365,7 +374,9 @@ describe("CodexRunner", () => {
         taskId: "fake",
       };
 
-      await expect(runner.cancel(fakeSession)).rejects.toThrow("Session not found");
+      await expect(runner.cancel(fakeSession)).rejects.toThrow(
+        "Session not found",
+      );
     });
   });
 

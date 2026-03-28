@@ -267,8 +267,7 @@ export class CodexRunner extends BaseAgentRunner<CodexSessionState> {
     } catch (err: unknown) {
       state.status = "failed";
       state.completedAt = Date.now();
-      const message =
-        err instanceof Error ? err.message : String(err);
+      const message = err instanceof Error ? err.message : String(err);
 
       yield {
         type: "error",

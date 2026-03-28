@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  claudeStreamEventSchema,
-  type ClaudeStreamEvent,
-} from "../schemas/claude-cli-stream.js";
+import { claudeStreamEventSchema } from "../schemas/claude-cli-stream.js";
 import {
   openAICompletedDataSchema,
   openAIDeltaDataSchema,
   openAIDoneDataSchema,
   openAIFailedDataSchema,
-  type OpenAICompletedData,
 } from "../schemas/openai-response.js";
 
 describe("claudeStreamEventSchema", () => {

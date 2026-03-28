@@ -22,7 +22,10 @@ export class WorkspaceManager {
    * Update the workspace root and hooks configuration.
    * Called when WORKFLOW.md is reloaded to propagate new settings.
    */
-  updateConfig(config: { root: string; hooks?: WorkflowConfig["hooks"] }): void {
+  updateConfig(config: {
+    root: string;
+    hooks?: WorkflowConfig["hooks"];
+  }): void {
     this.root = resolve(config.root);
     this.hooks = config.hooks;
   }

@@ -204,9 +204,27 @@ describe("SqliteMemoryStore", () => {
     });
 
     it("list() should filter by repo", () => {
-      store.save({ key: "r1", value: "v1", repo: "alpha", createdAt: 1000, updatedAt: 1000 });
-      store.save({ key: "r2", value: "v2", repo: "beta", createdAt: 2000, updatedAt: 2000 });
-      store.save({ key: "r3", value: "v3", repo: "alpha", createdAt: 3000, updatedAt: 3000 });
+      store.save({
+        key: "r1",
+        value: "v1",
+        repo: "alpha",
+        createdAt: 1000,
+        updatedAt: 1000,
+      });
+      store.save({
+        key: "r2",
+        value: "v2",
+        repo: "beta",
+        createdAt: 2000,
+        updatedAt: 2000,
+      });
+      store.save({
+        key: "r3",
+        value: "v3",
+        repo: "alpha",
+        createdAt: 3000,
+        updatedAt: 3000,
+      });
 
       const result = store.list({ repo: "alpha" });
 
@@ -215,10 +233,34 @@ describe("SqliteMemoryStore", () => {
     });
 
     it("list() should filter by tags (all tags must match)", () => {
-      store.save({ key: "t1", value: "v1", tags: ["a", "b", "c"], createdAt: 1000, updatedAt: 1000 });
-      store.save({ key: "t2", value: "v2", tags: ["a"], createdAt: 2000, updatedAt: 2000 });
-      store.save({ key: "t3", value: "v3", tags: ["a", "b"], createdAt: 3000, updatedAt: 3000 });
-      store.save({ key: "t4", value: "v4", tags: ["b", "c"], createdAt: 4000, updatedAt: 4000 });
+      store.save({
+        key: "t1",
+        value: "v1",
+        tags: ["a", "b", "c"],
+        createdAt: 1000,
+        updatedAt: 1000,
+      });
+      store.save({
+        key: "t2",
+        value: "v2",
+        tags: ["a"],
+        createdAt: 2000,
+        updatedAt: 2000,
+      });
+      store.save({
+        key: "t3",
+        value: "v3",
+        tags: ["a", "b"],
+        createdAt: 3000,
+        updatedAt: 3000,
+      });
+      store.save({
+        key: "t4",
+        value: "v4",
+        tags: ["b", "c"],
+        createdAt: 4000,
+        updatedAt: 4000,
+      });
 
       const result = store.list({ tags: ["a", "b"] });
 
@@ -229,10 +271,38 @@ describe("SqliteMemoryStore", () => {
     });
 
     it("list() should filter by repo and tags combined", () => {
-      store.save({ key: "c1", value: "v1", repo: "alpha", tags: ["x", "y"], createdAt: 1000, updatedAt: 1000 });
-      store.save({ key: "c2", value: "v2", repo: "beta", tags: ["x", "y"], createdAt: 2000, updatedAt: 2000 });
-      store.save({ key: "c3", value: "v3", repo: "alpha", tags: ["x"], createdAt: 3000, updatedAt: 3000 });
-      store.save({ key: "c4", value: "v4", repo: "alpha", tags: ["x", "y", "z"], createdAt: 4000, updatedAt: 4000 });
+      store.save({
+        key: "c1",
+        value: "v1",
+        repo: "alpha",
+        tags: ["x", "y"],
+        createdAt: 1000,
+        updatedAt: 1000,
+      });
+      store.save({
+        key: "c2",
+        value: "v2",
+        repo: "beta",
+        tags: ["x", "y"],
+        createdAt: 2000,
+        updatedAt: 2000,
+      });
+      store.save({
+        key: "c3",
+        value: "v3",
+        repo: "alpha",
+        tags: ["x"],
+        createdAt: 3000,
+        updatedAt: 3000,
+      });
+      store.save({
+        key: "c4",
+        value: "v4",
+        repo: "alpha",
+        tags: ["x", "y", "z"],
+        createdAt: 4000,
+        updatedAt: 4000,
+      });
 
       const result = store.list({ repo: "alpha", tags: ["x", "y"] });
 
@@ -243,8 +313,20 @@ describe("SqliteMemoryStore", () => {
     });
 
     it("list() should return empty array when no entries match filter", () => {
-      store.save({ key: "n1", value: "v1", repo: "alpha", createdAt: 1000, updatedAt: 1000 });
-      store.save({ key: "n2", value: "v2", repo: "beta", createdAt: 2000, updatedAt: 2000 });
+      store.save({
+        key: "n1",
+        value: "v1",
+        repo: "alpha",
+        createdAt: 1000,
+        updatedAt: 1000,
+      });
+      store.save({
+        key: "n2",
+        value: "v2",
+        repo: "beta",
+        createdAt: 2000,
+        updatedAt: 2000,
+      });
 
       const result = store.list({ repo: "gamma" });
 
@@ -292,14 +374,34 @@ describe("SqliteMemoryStore", () => {
       expect(result).toContain("Some important note");
       expect(result).toContain("- repo: my-repo");
       expect(result).toContain("- tags: tag1, tag2");
-      expect(result).toContain(`- updated: ${new Date(1700000000000).toISOString()}`);
+      expect(result).toContain(
+        `- updated: ${new Date(1700000000000).toISOString()}`,
+      );
       expect(result).toContain("---");
     });
 
     it("toMarkdown() should respect filter", () => {
-      store.save({ key: "md1", value: "val1", repo: "alpha", createdAt: 1000, updatedAt: 1000 });
-      store.save({ key: "md2", value: "val2", repo: "beta", createdAt: 2000, updatedAt: 2000 });
-      store.save({ key: "md3", value: "val3", repo: "alpha", createdAt: 3000, updatedAt: 3000 });
+      store.save({
+        key: "md1",
+        value: "val1",
+        repo: "alpha",
+        createdAt: 1000,
+        updatedAt: 1000,
+      });
+      store.save({
+        key: "md2",
+        value: "val2",
+        repo: "beta",
+        createdAt: 2000,
+        updatedAt: 2000,
+      });
+      store.save({
+        key: "md3",
+        value: "val3",
+        repo: "alpha",
+        createdAt: 3000,
+        updatedAt: 3000,
+      });
 
       const result = store.toMarkdown({ repo: "alpha" });
 
@@ -389,7 +491,10 @@ describe("SqliteMemoryStore", () => {
   describe("recordMetric()", () => {
     it("should record a metric without error", () => {
       expect(() =>
-        store.recordMetric("task_completed", { taskId: "task-1", duration: 5000 }),
+        store.recordMetric("task_completed", {
+          taskId: "task-1",
+          duration: 5000,
+        }),
       ).not.toThrow();
     });
 

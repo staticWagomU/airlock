@@ -2,8 +2,8 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { MemoryEntry, MemoryFilter, MemoryStore } from "@symphony/shared";
-import Database from "better-sqlite3";
 import type BetterSqlite3 from "better-sqlite3";
+import Database from "better-sqlite3";
 
 /**
  * Default path for the Symphony SQLite database.
@@ -105,7 +105,9 @@ export class SqliteMemoryStore implements MemoryStore {
   }
 
   list(filter?: MemoryFilter): MemoryEntry[] {
-    const stmt = this.db.prepare("SELECT * FROM memory ORDER BY updated_at DESC");
+    const stmt = this.db.prepare(
+      "SELECT * FROM memory ORDER BY updated_at DESC",
+    );
     const rows = stmt.all() as MemoryRow[];
 
     let entries = rows.map((row) => this.rowToEntry(row));
@@ -117,7 +119,7 @@ export class SqliteMemoryStore implements MemoryStore {
     if (filter?.tags && filter.tags.length > 0) {
       entries = entries.filter((e) => {
         if (!e.tags) return false;
-        return filter.tags!.every((tag: string) => e.tags!.includes(tag));
+        return filter.tags?.every((tag: string) => e.tags?.includes(tag));
       });
     }
 
@@ -219,11 +221,7 @@ export class SqliteMemoryStore implements MemoryStore {
       VALUES (?, ?, ?)
     `);
 
-    stmt.run(
-      eventType,
-      JSON.stringify(payload),
-      timestamp ?? Date.now(),
-    );
+    stmt.run(eventType, JSON.stringify(payload), timestamp ?? Date.now());
   }
 
   // ---------------------------------------------------------------------------

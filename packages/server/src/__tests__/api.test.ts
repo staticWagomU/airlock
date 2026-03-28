@@ -1,7 +1,14 @@
-import type { RuntimeSnapshot, TaskMarkdown } from "@symphony/shared";
+import type {
+  MemoryEntry,
+  MemoryStore,
+  RuntimeSnapshot,
+  SubAgentTask,
+  TaskMarkdown,
+} from "@symphony/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
 import type { Orchestrator } from "../orchestrator.js";
+import type { SubAgentManager } from "../sub-agent-manager.js";
 import type { TaskMarkdownManager } from "../task-markdown-manager.js";
 
 const sampleSnapshot: RuntimeSnapshot = {
@@ -301,6 +308,226 @@ describe("API", () => {
       const body = await res.json();
       expect(body.tasks).toEqual([]);
       expect(body.tasks).toHaveLength(0);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // SubAgent endpoints
+  // ---------------------------------------------------------------------------
+
+  describe("GET /api/v1/sub-agents", () => {
+    it("should return 404 when SubAgentManager not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/sub-agents");
+      expect(res.status).toBe(404);
+    });
+
+    it("should return sub-agents list", async () => {
+      const sampleSubAgent: SubAgentTask = {
+        id: "sa-1",
+        parentTaskId: "task-001",
+        prompt: "Fix linting",
+        status: "running",
+        startedAt: "2026-01-01T00:00:00.000Z",
+      };
+      const mockManager = {
+        list: vi.fn().mockReturnValue([sampleSubAgent]),
+        getResult: vi.fn(),
+      } as unknown as SubAgentManager;
+
+      const depsWithSub = { ...deps, subAgentManager: mockManager };
+      const app = createApp(depsWithSub);
+      const res = await app.request("/api/v1/sub-agents");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.subAgents).toHaveLength(1);
+      expect(body.subAgents[0].id).toBe("sa-1");
+    });
+  });
+
+  describe("GET /api/v1/sub-agents/:id", () => {
+    it("should return 404 when SubAgentManager not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/sub-agents/sa-1");
+      expect(res.status).toBe(404);
+    });
+
+    it("should return 404 for non-existent sub-agent", async () => {
+      const mockManager = {
+        list: vi.fn(),
+        getResult: vi.fn().mockReturnValue(undefined),
+      } as unknown as SubAgentManager;
+
+      const depsWithSub = { ...deps, subAgentManager: mockManager };
+      const app = createApp(depsWithSub);
+      const res = await app.request("/api/v1/sub-agents/sa-999");
+
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error).toContain("not found");
+    });
+
+    it("should return sub-agent result", async () => {
+      const sampleSubAgent: SubAgentTask = {
+        id: "sa-1",
+        parentTaskId: "task-001",
+        prompt: "Fix linting",
+        status: "completed",
+        result: "Done",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        completedAt: "2026-01-01T00:01:00.000Z",
+      };
+      const mockManager = {
+        list: vi.fn(),
+        getResult: vi.fn().mockReturnValue(sampleSubAgent),
+      } as unknown as SubAgentManager;
+
+      const depsWithSub = { ...deps, subAgentManager: mockManager };
+      const app = createApp(depsWithSub);
+      const res = await app.request("/api/v1/sub-agents/sa-1");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.id).toBe("sa-1");
+      expect(body.status).toBe("completed");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Memory endpoints
+  // ---------------------------------------------------------------------------
+
+  describe("GET /api/v1/memory", () => {
+    it("should return 404 when MemoryStore not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/memory");
+      expect(res.status).toBe(404);
+    });
+
+    it("should return memory entries list", async () => {
+      const sampleEntry: MemoryEntry = {
+        key: "test-key",
+        value: "test-value",
+        createdAt: 1704067200000,
+        updatedAt: 1704067200000,
+      };
+      const mockStore = {
+        list: vi.fn().mockReturnValue([sampleEntry]),
+        get: vi.fn(),
+        delete: vi.fn(),
+        save: vi.fn(),
+        toMarkdown: vi.fn(),
+      } as unknown as MemoryStore;
+
+      const depsWithMem = { ...deps, memoryStore: mockStore };
+      const app = createApp(depsWithMem);
+      const res = await app.request("/api/v1/memory");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.entries).toHaveLength(1);
+      expect(body.entries[0].key).toBe("test-key");
+    });
+  });
+
+  describe("GET /api/v1/memory/:key", () => {
+    it("should return 404 when MemoryStore not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/memory/test-key");
+      expect(res.status).toBe(404);
+    });
+
+    it("should return 404 for non-existent key", async () => {
+      const mockStore = {
+        list: vi.fn(),
+        get: vi.fn().mockReturnValue(undefined),
+        delete: vi.fn(),
+        save: vi.fn(),
+        toMarkdown: vi.fn(),
+      } as unknown as MemoryStore;
+
+      const depsWithMem = { ...deps, memoryStore: mockStore };
+      const app = createApp(depsWithMem);
+      const res = await app.request("/api/v1/memory/missing-key");
+
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error).toContain("not found");
+    });
+
+    it("should return memory entry by key", async () => {
+      const sampleEntry: MemoryEntry = {
+        key: "test-key",
+        value: "test-value",
+        createdAt: 1704067200000,
+        updatedAt: 1704067200000,
+      };
+      const mockStore = {
+        list: vi.fn(),
+        get: vi.fn().mockReturnValue(sampleEntry),
+        delete: vi.fn(),
+        save: vi.fn(),
+        toMarkdown: vi.fn(),
+      } as unknown as MemoryStore;
+
+      const depsWithMem = { ...deps, memoryStore: mockStore };
+      const app = createApp(depsWithMem);
+      const res = await app.request("/api/v1/memory/test-key");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.key).toBe("test-key");
+      expect(body.value).toBe("test-value");
+    });
+  });
+
+  describe("DELETE /api/v1/memory/:key", () => {
+    it("should return 404 when MemoryStore not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/memory/test-key", {
+        method: "DELETE",
+      });
+      expect(res.status).toBe(404);
+    });
+
+    it("should return 404 for non-existent key", async () => {
+      const mockStore = {
+        list: vi.fn(),
+        get: vi.fn(),
+        delete: vi.fn().mockReturnValue(false),
+        save: vi.fn(),
+        toMarkdown: vi.fn(),
+      } as unknown as MemoryStore;
+
+      const depsWithMem = { ...deps, memoryStore: mockStore };
+      const app = createApp(depsWithMem);
+      const res = await app.request("/api/v1/memory/missing-key", {
+        method: "DELETE",
+      });
+
+      expect(res.status).toBe(404);
+    });
+
+    it("should delete memory entry", async () => {
+      const mockStore = {
+        list: vi.fn(),
+        get: vi.fn(),
+        delete: vi.fn().mockReturnValue(true),
+        save: vi.fn(),
+        toMarkdown: vi.fn(),
+      } as unknown as MemoryStore;
+
+      const depsWithMem = { ...deps, memoryStore: mockStore };
+      const app = createApp(depsWithMem);
+      const res = await app.request("/api/v1/memory/test-key", {
+        method: "DELETE",
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.ok).toBe(true);
+      expect(mockStore.delete).toHaveBeenCalledWith("test-key");
     });
   });
 });

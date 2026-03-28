@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spawnCliProcess, type CliOutputEvent } from "../cli-process.js";
+import { type CliOutputEvent, spawnCliProcess } from "../cli-process.js";
 
 describe("spawnCliProcess", () => {
   it("streams stdout output events", async () => {

@@ -1,13 +1,17 @@
+import type { MemoryStore } from "@symphony/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Orchestrator } from "./orchestrator.js";
+import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 
 export interface ApiDeps {
   orchestrator: Orchestrator;
   taskManager: TaskMarkdownManager;
   tasksDir: string;
+  subAgentManager?: SubAgentManager;
+  memoryStore?: MemoryStore;
 }
 
 /**
@@ -107,6 +111,103 @@ export function createApp(deps: ApiDeps): Hono {
       return c.json({ ok: true }, 202);
     } catch (_err) {
       return c.json({ error: "Failed to refresh", status: 500 }, 500);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // SubAgent endpoints
+  // ---------------------------------------------------------------------------
+
+  // GET /api/v1/sub-agents - List all sub-agents
+  app.get("/api/v1/sub-agents", (c) => {
+    if (!deps.subAgentManager) {
+      return c.json(
+        { error: "SubAgentManager not configured", status: 404 },
+        404,
+      );
+    }
+    try {
+      const subAgents = deps.subAgentManager.list();
+      return c.json({ subAgents });
+    } catch (_err) {
+      return c.json({ error: "Failed to list sub-agents", status: 500 }, 500);
+    }
+  });
+
+  // GET /api/v1/sub-agents/:id - Get sub-agent result
+  app.get("/api/v1/sub-agents/:id", (c) => {
+    if (!deps.subAgentManager) {
+      return c.json(
+        { error: "SubAgentManager not configured", status: 404 },
+        404,
+      );
+    }
+    try {
+      const { id } = c.req.param();
+      const result = deps.subAgentManager.getResult(id);
+      if (!result) {
+        return c.json({ error: "Sub-agent not found", status: 404 }, 404);
+      }
+      return c.json(result);
+    } catch (_err) {
+      return c.json({ error: "Failed to get sub-agent", status: 500 }, 500);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Memory endpoints
+  // ---------------------------------------------------------------------------
+
+  // GET /api/v1/memory - List all memory entries
+  app.get("/api/v1/memory", (c) => {
+    if (!deps.memoryStore) {
+      return c.json({ error: "MemoryStore not configured", status: 404 }, 404);
+    }
+    try {
+      const entries = deps.memoryStore.list();
+      return c.json({ entries });
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to list memory entries", status: 500 },
+        500,
+      );
+    }
+  });
+
+  // GET /api/v1/memory/:key - Get memory entry by key
+  app.get("/api/v1/memory/:key", (c) => {
+    if (!deps.memoryStore) {
+      return c.json({ error: "MemoryStore not configured", status: 404 }, 404);
+    }
+    try {
+      const { key } = c.req.param();
+      const entry = deps.memoryStore.get(key);
+      if (!entry) {
+        return c.json({ error: "Memory entry not found", status: 404 }, 404);
+      }
+      return c.json(entry);
+    } catch (_err) {
+      return c.json({ error: "Failed to get memory entry", status: 500 }, 500);
+    }
+  });
+
+  // DELETE /api/v1/memory/:key - Delete memory entry by key
+  app.delete("/api/v1/memory/:key", (c) => {
+    if (!deps.memoryStore) {
+      return c.json({ error: "MemoryStore not configured", status: 404 }, 404);
+    }
+    try {
+      const { key } = c.req.param();
+      const deleted = deps.memoryStore.delete(key);
+      if (!deleted) {
+        return c.json({ error: "Memory entry not found", status: 404 }, 404);
+      }
+      return c.json({ ok: true });
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to delete memory entry", status: 500 },
+        500,
+      );
     }
   });
 

@@ -146,8 +146,9 @@ function estimateComplexity(description: string): number {
   const wordCount = description.split(/\s+/).length;
   const hasMultipleSentences = (description.match(/[.!?]\s/g) ?? []).length > 0;
   const hasQuestionMark = description.includes("?");
-  const hasConditional =
-    /\b(if|when|unless|whether|either|or)\b/i.test(description);
+  const hasConditional = /\b(if|when|unless|whether|either|or)\b/i.test(
+    description,
+  );
   const hasMultipleSteps =
     /\b(then|after|before|first|next|finally|step)\b/i.test(description);
 
@@ -273,9 +274,7 @@ export class MockLLMTriageClient implements LLMTriageClient {
   ): string[] {
     const reasons: string[] = [];
     if (strongCount > 0) {
-      reasons.push(
-        `matched ${strongCount} strong AI-automatable keyword(s)`,
-      );
+      reasons.push(`matched ${strongCount} strong AI-automatable keyword(s)`);
     }
     if (weakCount > 0) {
       reasons.push(`matched ${weakCount} supporting AI keyword(s)`);
@@ -296,9 +295,7 @@ export class MockLLMTriageClient implements LLMTriageClient {
   ): string[] {
     const reasons: string[] = [];
     if (strongCount > 0) {
-      reasons.push(
-        `matched ${strongCount} strong human-required keyword(s)`,
-      );
+      reasons.push(`matched ${strongCount} strong human-required keyword(s)`);
     }
     if (weakCount > 0) {
       reasons.push(`matched ${weakCount} supporting human keyword(s)`);
@@ -338,7 +335,11 @@ export class OpenAITriageClient implements LLMTriageClient {
   private readonly model: string;
   private readonly baseUrl: string;
 
-  constructor(apiKey: string, model = "gpt-4o-mini", baseUrl = "https://api.openai.com") {
+  constructor(
+    apiKey: string,
+    model = "gpt-4o-mini",
+    baseUrl = "https://api.openai.com",
+  ) {
     this.apiKey = apiKey;
     this.model = model;
     this.baseUrl = baseUrl;

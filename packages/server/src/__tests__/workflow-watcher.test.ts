@@ -5,7 +5,6 @@ import type {
   AgentRunner,
   AgentStatus,
   InboxEntry,
-  ServerEvent,
   TaskMarkdown,
   TokenUsage,
   WorkflowConfig,
@@ -16,11 +15,7 @@ import type { AmbientMonitor } from "../ambient-monitor.js";
 import { Orchestrator, type OrchestratorDeps } from "../orchestrator.js";
 import type { TaskMarkdownManager } from "../task-markdown-manager.js";
 import type { TriageEngine } from "../triage-engine.js";
-import {
-  WorkflowWatcher,
-  type WorkflowErrorCallback,
-  type WorkflowReloadCallback,
-} from "../workflow-watcher.js";
+import { WorkflowWatcher } from "../workflow-watcher.js";
 import type { WorkspaceManager } from "../workspace-manager.js";
 
 // --- Valid WORKFLOW.md content for testing ---
@@ -114,11 +109,10 @@ describe("WorkflowWatcher", () => {
     await watcher.stop();
 
     expect(reloadedWorkflow).not.toBeNull();
-    expect(reloadedWorkflow!.config.polling.interval_ms).toBe(7000);
-    expect(reloadedWorkflow!.config.agent.max_concurrent_agents).toBe(8);
-    expect(reloadedWorkflow!.promptTemplate).toContain(
-      "Updated prompt template v2",
-    );
+    const workflow = reloadedWorkflow as unknown as WorkflowDefinition;
+    expect(workflow.config.polling.interval_ms).toBe(7000);
+    expect(workflow.config.agent.max_concurrent_agents).toBe(8);
+    expect(workflow.promptTemplate).toContain("Updated prompt template v2");
   });
 
   it("calls onError callback when WORKFLOW.md has invalid YAML", async () => {
@@ -151,9 +145,9 @@ describe("WorkflowWatcher", () => {
   it("preserves last valid config after reload error", async () => {
     const watcher = new WorkflowWatcher(workflowPath, { debounceMs: 50 });
 
-    let reloadCount = 0;
+    let _reloadCount = 0;
     watcher.onReload(() => {
-      reloadCount++;
+      _reloadCount++;
     });
     watcher.onError(() => {
       // expected error, do nothing
@@ -168,7 +162,7 @@ describe("WorkflowWatcher", () => {
     // Save the current workflow after successful reload
     const validWorkflow = watcher.getCurrentWorkflow();
     expect(validWorkflow).not.toBeNull();
-    expect(validWorkflow!.config.polling.interval_ms).toBe(7000);
+    expect(validWorkflow?.config.polling.interval_ms).toBe(7000);
 
     // Step 2: Trigger error reload with invalid schema
     await writeFile(workflowPath, INVALID_SCHEMA_CONTENT);
@@ -177,7 +171,7 @@ describe("WorkflowWatcher", () => {
     // getCurrentWorkflow should still return the previous valid config
     const afterError = watcher.getCurrentWorkflow();
     expect(afterError).not.toBeNull();
-    expect(afterError!.config.polling.interval_ms).toBe(7000);
+    expect(afterError?.config.polling.interval_ms).toBe(7000);
     expect(afterError).toEqual(validWorkflow);
 
     await watcher.stop();
@@ -309,6 +303,7 @@ function createMockAgentRunner(): AgentRunner {
     getTokenUsage: vi
       .fn()
       .mockResolvedValue({ input: 10, output: 5, total: 15 } as TokenUsage),
+    cleanup: vi.fn(),
   };
 }
 

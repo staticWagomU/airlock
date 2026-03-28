@@ -10,10 +10,6 @@ import { BaseAgentRunner } from "./base-agent-runner.js";
  * Mock implementation of AgentRunner for development and testing.
  */
 export class MockAgentRunner extends BaseAgentRunner<BaseSessionState> {
-  constructor(options?: { gcIntervalMs?: number; gcTtlMs?: number }) {
-    super(options);
-  }
-
   protected createInitialState(session: AgentSession): BaseSessionState {
     return {
       session,
@@ -26,7 +22,7 @@ export class MockAgentRunner extends BaseAgentRunner<BaseSessionState> {
     session: AgentSession,
     _prompt: string,
   ): AsyncIterableIterator<AgentEvent> {
-    const state = this.getSessionOrThrow(
+    const _state = this.getSessionOrThrow(
       session.sessionId,
       "Call initialize() first",
     );
