@@ -15,6 +15,7 @@ import { WsServer } from "./ws-server.js";
 
 export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
+export { BaseAgentRunner } from "./base-agent-runner.js";
 export type { ApiDeps } from "./api.js";
 export { createApp } from "./api.js";
 // Re-export all modules
