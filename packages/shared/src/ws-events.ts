@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { AgentStatus, TokenUsage } from "./agent-runner.js";
+import { agentStatusSchema, tokenUsageSchema } from "./agent-runner.js";
 import type { InboxEntry } from "./inbox-entry.js";
 import { inboxEntrySchema } from "./inbox-entry.js";
 import type { TaskState } from "./task-state.js";
@@ -30,11 +32,21 @@ export interface NeedsDecision {
   timestamp: string;
 }
 
+export interface RunningSessionSummary {
+  taskId: string;
+  sessionId: string;
+  status: AgentStatus;
+  elapsedMs: number;
+}
+
 export interface HeartbeatSummary {
   type: "heartbeat-summary";
   runningCount: number;
   pendingTriageCount: number;
   awaitingDecisionCount: number;
+  retryQueueCount: number;
+  tokenTotals: TokenUsage;
+  runningSessions: RunningSessionSummary[];
   timestamp: string;
 }
 
@@ -79,11 +91,21 @@ const needsDecisionSchema = z.object({
   timestamp: z.string().datetime(),
 });
 
+const runningSessionSummarySchema = z.object({
+  taskId: z.string().min(1),
+  sessionId: z.string().min(1),
+  status: agentStatusSchema,
+  elapsedMs: z.number().nonnegative(),
+});
+
 const heartbeatSummarySchema = z.object({
   type: z.literal("heartbeat-summary"),
   runningCount: z.number().nonnegative(),
   pendingTriageCount: z.number().nonnegative(),
   awaitingDecisionCount: z.number().nonnegative(),
+  retryQueueCount: z.number().nonnegative().default(0),
+  tokenTotals: tokenUsageSchema.default({ input: 0, output: 0, total: 0 }),
+  runningSessions: z.array(runningSessionSummarySchema).default([]),
   timestamp: z.string().datetime(),
 });
 

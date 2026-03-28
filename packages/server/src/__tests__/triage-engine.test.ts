@@ -1,7 +1,7 @@
 import type { InboxEntry } from "@symphony/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LLMTriageClient, LLMTriageContext, LLMTriageResponse } from "../llm-triage-client.js";
-import { MockLLMTriageClient } from "../llm-triage-client.js";
+import { MockLLMTriageClient, OpenAITriageClient } from "../llm-triage-client.js";
 import { TriageEngine } from "../triage-engine.js";
 
 describe("TriageEngine", () => {
@@ -220,5 +220,146 @@ describe("MockLLMTriageClient", () => {
     // "discuss" and "architecture decision" are HUMAN_STRONG_KEYWORDS
     expect(result.suggestion).toBe("human");
     expect(result.reason).toContain("LLM analysis");
+  });
+});
+
+describe("OpenAITriageClient", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("parses valid API response and returns triage result", async () => {
+    const mockResponse = {
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                suggestion: "ai",
+                confidence: "high",
+                reason: "Simple refactoring task",
+              }),
+            },
+          },
+        ],
+      }),
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockResponse as unknown as Response,
+    );
+
+    const client = new OpenAITriageClient("test-api-key");
+    const result = await client.analyze("refactor the auth module", {
+      repo: "backend",
+    });
+
+    expect(result.suggestion).toBe("ai");
+    expect(result.confidence).toBe("high");
+    expect(result.reason).toBe("Simple refactoring task");
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = vi.mocked(globalThis.fetch).mock.calls[0];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    expect((options?.headers as Record<string, string>).Authorization).toBe(
+      "Bearer test-api-key",
+    );
+  });
+
+  it("throws on API error (non-ok response)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: "Too Many Requests",
+    } as unknown as Response);
+
+    const client = new OpenAITriageClient("test-api-key");
+    await expect(
+      client.analyze("some task", {}),
+    ).rejects.toThrow("OpenAI API error: 429 Too Many Requests");
+  });
+
+  it("throws on invalid JSON from model", async () => {
+    const mockResponse = {
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: "This is not valid JSON",
+            },
+          },
+        ],
+      }),
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockResponse as unknown as Response,
+    );
+
+    const client = new OpenAITriageClient("test-api-key");
+    await expect(
+      client.analyze("some task", {}),
+    ).rejects.toThrow();
+  });
+
+  it("throws on schema validation failure", async () => {
+    const mockResponse = {
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                suggestion: "maybe",
+                confidence: "super-high",
+                reason: "test",
+              }),
+            },
+          },
+        ],
+      }),
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockResponse as unknown as Response,
+    );
+
+    const client = new OpenAITriageClient("test-api-key");
+    await expect(
+      client.analyze("some task", {}),
+    ).rejects.toThrow();
+  });
+
+  it("uses custom model when provided", async () => {
+    const mockResponse = {
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                suggestion: "human",
+                confidence: "low",
+                reason: "Complex task",
+              }),
+            },
+          },
+        ],
+      }),
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockResponse as unknown as Response,
+    );
+
+    const client = new OpenAITriageClient("key", "gpt-4o");
+    await client.analyze("complex task", {});
+
+    const body = JSON.parse(
+      vi.mocked(globalThis.fetch).mock.calls[0][1]?.body as string,
+    );
+    expect(body.model).toBe("gpt-4o");
   });
 });

@@ -106,6 +106,9 @@ describe("WsServer", () => {
       runningCount: 1,
       pendingTriageCount: 0,
       awaitingDecisionCount: 2,
+      retryQueueCount: 0,
+      tokenTotals: { input: 0, output: 0, total: 0 },
+      runningSessions: [],
       timestamp: new Date().toISOString(),
     };
 
@@ -135,6 +138,9 @@ describe("WsServer", () => {
       runningCount: 3,
       pendingTriageCount: 1,
       awaitingDecisionCount: 0,
+      retryQueueCount: 0,
+      tokenTotals: { input: 0, output: 0, total: 0 },
+      runningSessions: [],
     }));
 
     // Wait for at least one heartbeat interval (100ms configured)

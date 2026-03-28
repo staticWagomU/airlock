@@ -139,7 +139,10 @@ describe("WebSocket Events", () => {
         awaitingDecisionCount: 2,
         timestamp: ts,
       };
-      expect(heartbeatSummarySchema.parse(event)).toEqual(event);
+      const result = heartbeatSummarySchema.parse(event);
+      expect(result.runningCount).toBe(3);
+      expect(result.pendingTriageCount).toBe(1);
+      expect(result.awaitingDecisionCount).toBe(2);
     });
 
     it("should accept zero counts", () => {
@@ -150,7 +153,10 @@ describe("WebSocket Events", () => {
         awaitingDecisionCount: 0,
         timestamp: ts,
       };
-      expect(heartbeatSummarySchema.parse(event)).toEqual(event);
+      const result = heartbeatSummarySchema.parse(event);
+      expect(result.runningCount).toBe(0);
+      expect(result.pendingTriageCount).toBe(0);
+      expect(result.awaitingDecisionCount).toBe(0);
     });
 
     it("should reject negative counts", () => {
@@ -163,6 +169,49 @@ describe("WebSocket Events", () => {
           timestamp: ts,
         }),
       ).toThrow();
+    });
+
+    it("should accept extended heartbeat with retryQueueCount and tokenTotals", () => {
+      const event = {
+        type: "heartbeat-summary",
+        runningCount: 2,
+        pendingTriageCount: 1,
+        awaitingDecisionCount: 0,
+        retryQueueCount: 3,
+        tokenTotals: { input: 1000, output: 500, total: 1500 },
+        runningSessions: [
+          {
+            taskId: "task-001",
+            sessionId: "sess-abc",
+            status: "running",
+            elapsedMs: 5000,
+          },
+        ],
+        timestamp: ts,
+      };
+      const result = heartbeatSummarySchema.parse(event);
+      expect(result.retryQueueCount).toBe(3);
+      expect(result.tokenTotals).toEqual({
+        input: 1000,
+        output: 500,
+        total: 1500,
+      });
+      expect(result.runningSessions).toHaveLength(1);
+      expect(result.runningSessions?.[0].taskId).toBe("task-001");
+    });
+
+    it("should default new fields when omitted", () => {
+      const event = {
+        type: "heartbeat-summary",
+        runningCount: 0,
+        pendingTriageCount: 0,
+        awaitingDecisionCount: 0,
+        timestamp: ts,
+      };
+      const result = heartbeatSummarySchema.parse(event);
+      expect(result.retryQueueCount).toBe(0);
+      expect(result.tokenTotals).toEqual({ input: 0, output: 0, total: 0 });
+      expect(result.runningSessions).toEqual([]);
     });
   });
 

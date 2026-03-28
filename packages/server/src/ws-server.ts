@@ -33,6 +33,14 @@ export class WsServer {
       runningCount: number;
       pendingTriageCount: number;
       awaitingDecisionCount: number;
+      retryQueueCount: number;
+      tokenTotals: { input: number; output: number; total: number };
+      runningSessions: Array<{
+        taskId: string;
+        sessionId: string;
+        status: "running" | "completed" | "failed";
+        elapsedMs: number;
+      }>;
     },
   ): void {
     this.heartbeatInterval = setInterval(() => {
@@ -42,6 +50,9 @@ export class WsServer {
         runningCount: snap.runningCount,
         pendingTriageCount: snap.pendingTriageCount,
         awaitingDecisionCount: snap.awaitingDecisionCount,
+        retryQueueCount: snap.retryQueueCount,
+        tokenTotals: snap.tokenTotals,
+        runningSessions: snap.runningSessions,
         timestamp: new Date().toISOString(),
       };
       this.broadcast(event);

@@ -3,9 +3,16 @@ import type {
   AgentRunner,
   AgentSession,
   AgentStatus,
+  BaseSessionState,
   TaskMarkdown,
   TokenUsage,
 } from "@symphony/shared";
+import {
+  openAICompletedDataSchema,
+  openAIDeltaDataSchema,
+  openAIDoneDataSchema,
+  openAIFailedDataSchema,
+} from "./schemas/openai-response.js";
 
 /**
  * A streaming event from the OpenAI Responses API.
@@ -85,11 +92,9 @@ export class MockOpenAIClient implements OpenAIClient {
 
 /**
  * Internal session state tracked by CodexRunner.
+ * Extends BaseSessionState with API-specific fields.
  */
-interface SessionState {
-  session: AgentSession;
-  status: AgentStatus;
-  tokenUsage: TokenUsage;
+interface CodexSessionState extends BaseSessionState {
   responseId: string | null;
   abortController: AbortController | null;
 }
@@ -101,17 +106,29 @@ interface SessionState {
  * for development. Replace with a real client for production use.
  */
 export class CodexRunner implements AgentRunner {
-  // TODO: Implement session cleanup to prevent memory leak in long-running servers
-  private sessions: Map<string, SessionState> = new Map();
+  private sessions: Map<string, CodexSessionState> = new Map();
+  private gcTimer: ReturnType<typeof setInterval> | null = null;
   private readonly client: OpenAIClient;
   private readonly model: string;
 
   constructor(
     client: OpenAIClient = new MockOpenAIClient(),
     model = "codex-mini-latest",
+    options?: { gcIntervalMs?: number; gcTtlMs?: number },
   ) {
     this.client = client;
     this.model = model;
+
+    const gcIntervalMs = options?.gcIntervalMs ?? 60_000;
+    const gcTtlMs = options?.gcTtlMs ?? 300_000;
+    this.gcTimer = setInterval(() => {
+      const now = Date.now();
+      for (const [id, state] of this.sessions) {
+        if (state.completedAt && now - state.completedAt > gcTtlMs) {
+          this.sessions.delete(id);
+        }
+      }
+    }, gcIntervalMs);
   }
 
   async initialize(
@@ -185,9 +202,8 @@ export class CodexRunner implements AgentRunner {
 
         switch (event.type) {
           case "response.output_text.delta": {
-            const data = event.data as Record<string, unknown>;
-            const delta =
-              typeof data.delta === "string" ? data.delta : "";
+            const parsed = openAIDeltaDataSchema.safeParse(event.data);
+            const delta = parsed.success ? parsed.data.delta : "";
             accumulatedText += delta;
 
             yield {
@@ -199,11 +215,8 @@ export class CodexRunner implements AgentRunner {
           }
 
           case "response.output_text.done": {
-            const data = event.data as Record<string, unknown>;
-            const text =
-              typeof data.text === "string"
-                ? data.text
-                : accumulatedText;
+            const parsed = openAIDoneDataSchema.safeParse(event.data);
+            const text = parsed.success ? parsed.data.text : accumulatedText;
 
             yield {
               type: "log",
@@ -216,44 +229,30 @@ export class CodexRunner implements AgentRunner {
           }
 
           case "response.completed": {
-            const data = event.data as Record<string, unknown>;
+            const parsed = openAICompletedDataSchema.safeParse(event.data);
 
-            // Extract response ID
-            if (typeof data.id === "string") {
-              state.responseId = data.id;
-            }
+            if (parsed.success) {
+              state.responseId = parsed.data.id;
 
-            // Extract token usage
-            if (
-              typeof data.usage === "object" &&
-              data.usage !== null
-            ) {
-              const usage = data.usage as Record<string, unknown>;
-              const inputTokens =
-                typeof usage.input_tokens === "number"
-                  ? usage.input_tokens
-                  : 0;
-              const outputTokens =
-                typeof usage.output_tokens === "number"
-                  ? usage.output_tokens
-                  : 0;
+              const { input_tokens, output_tokens } = parsed.data.usage;
 
-              state.tokenUsage.input += inputTokens;
-              state.tokenUsage.output += outputTokens;
-              state.tokenUsage.total += inputTokens + outputTokens;
+              state.tokenUsage.input += input_tokens;
+              state.tokenUsage.output += output_tokens;
+              state.tokenUsage.total += input_tokens + output_tokens;
 
               yield {
                 type: "token-usage",
                 timestamp: now(),
                 payload: {
-                  input: inputTokens,
-                  output: outputTokens,
-                  total: inputTokens + outputTokens,
+                  input: input_tokens,
+                  output: output_tokens,
+                  total: input_tokens + output_tokens,
                 },
               };
             }
 
             state.status = "completed";
+            state.completedAt = Date.now();
             yield {
               type: "status-change",
               timestamp: now(),
@@ -263,13 +262,13 @@ export class CodexRunner implements AgentRunner {
           }
 
           case "response.failed": {
-            const data = event.data as Record<string, unknown>;
-            const error =
-              typeof data.error === "string"
-                ? data.error
-                : "Unknown API error";
+            const parsed = openAIFailedDataSchema.safeParse(event.data);
+            const error = parsed.success
+              ? parsed.data.error
+              : "Unknown API error";
 
             state.status = "failed";
+            state.completedAt = Date.now();
             yield {
               type: "error",
               timestamp: now(),
@@ -289,6 +288,7 @@ export class CodexRunner implements AgentRunner {
       // treat it as completed
       if (state.status === "running") {
         state.status = "completed";
+        state.completedAt = Date.now();
         yield {
           type: "status-change",
           timestamp: now(),
@@ -297,6 +297,7 @@ export class CodexRunner implements AgentRunner {
       }
     } catch (err: unknown) {
       state.status = "failed";
+      state.completedAt = Date.now();
       const message =
         err instanceof Error ? err.message : String(err);
 
@@ -340,6 +341,18 @@ export class CodexRunner implements AgentRunner {
     }
 
     state.status = "failed";
+    state.completedAt = Date.now();
+  }
+
+  cleanup(session: AgentSession): void {
+    this.sessions.delete(session.sessionId);
+  }
+
+  dispose(): void {
+    if (this.gcTimer) {
+      clearInterval(this.gcTimer);
+      this.gcTimer = null;
+    }
   }
 
   async getStatus(session: AgentSession): Promise<AgentStatus> {

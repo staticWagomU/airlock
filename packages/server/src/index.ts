@@ -43,6 +43,7 @@ export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
 export { MockLLMTriageClient, OpenAITriageClient } from "./llm-triage-client.js";
 export type { LLMTriageClient, LLMTriageResponse, LLMTriageContext } from "./llm-triage-client.js";
+export { SqliteMemoryStore } from "./sqlite-memory-store.js";
 
 /**
  * Create and start the Symphony server.
@@ -111,10 +112,21 @@ export function createServer(config: {
       // Start heartbeat
       wsServer.startHeartbeat(() => {
         const snap = orchestrator.getSnapshot();
+        const now = Date.now();
         return {
           runningCount: Object.keys(snap.running).length,
           pendingTriageCount: snap.pendingTriage.length,
           awaitingDecisionCount: snap.awaitingDecision.length,
+          retryQueueCount: Object.keys(snap.retryAttempts).length,
+          tokenTotals: snap.tokenTotals,
+          runningSessions: Object.entries(snap.running).map(
+            ([taskId, entry]) => ({
+              taskId,
+              sessionId: entry.session.sessionId,
+              status: "running" as const,
+              elapsedMs: now - new Date(entry.startedAt).getTime(),
+            }),
+          ),
         };
       });
 

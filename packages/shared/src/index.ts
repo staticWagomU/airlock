@@ -10,6 +10,8 @@ export {
   agentEventTypeSchema,
   agentSessionSchema,
   agentStatusSchema,
+  type BaseSessionState,
+  baseSessionStateSchema,
   type TokenUsage,
   tokenUsageSchema,
 } from "./agent-runner.js";
@@ -34,6 +36,13 @@ export {
   inboxEntrySchema,
   parseInboxLine,
 } from "./inbox-entry.js";
+export {
+  type MemoryEntry,
+  type MemoryFilter,
+  type MemoryStore,
+  memoryEntrySchema,
+  memoryFilterSchema,
+} from "./memory.js";
 export {
   type RetryEntry,
   type RunningEntry,
@@ -70,6 +79,7 @@ export {
   heartbeatSummarySchema,
   type NeedsDecision,
   needsDecisionSchema,
+  type RunningSessionSummary,
   type ServerEvent,
   serverEventSchema,
   type TaskStatusUpdate,

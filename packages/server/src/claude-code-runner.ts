@@ -3,6 +3,7 @@ import type {
   AgentRunner,
   AgentSession,
   AgentStatus,
+  BaseSessionState,
   TaskMarkdown,
   TokenUsage,
 } from "@symphony/shared";
@@ -11,15 +12,13 @@ import {
   type CliProcess,
   type SpawnFn,
 } from "./cli-process.js";
+import { claudeStreamEventSchema } from "./schemas/claude-cli-stream.js";
 
-// TODO: Extract base SessionState interface to @symphony/shared to reduce duplication with codex-runner.ts
 /**
  * Internal session state tracked by ClaudeCodeRunner.
+ * Extends BaseSessionState with CLI-specific fields.
  */
-interface SessionState {
-  session: AgentSession;
-  status: AgentStatus;
-  tokenUsage: TokenUsage;
+interface ClaudeSessionState extends BaseSessionState {
   process: CliProcess | null;
 }
 
@@ -35,6 +34,10 @@ export interface ClaudeCodeRunnerOptions {
   env?: Record<string, string>;
   /** Injected spawn function for testing (default: child_process.spawn) */
   spawnFn?: SpawnFn;
+  /** GC sweep interval in ms (default: 60000) */
+  gcIntervalMs?: number;
+  /** TTL for completed sessions before GC removal in ms (default: 300000) */
+  gcTtlMs?: number;
 }
 
 /**
@@ -44,8 +47,8 @@ export interface ClaudeCodeRunnerOptions {
  * as a subprocess and streams its output as AgentEvent items.
  */
 export class ClaudeCodeRunner implements AgentRunner {
-  // TODO: Implement session cleanup to prevent memory leak in long-running servers
-  private sessions: Map<string, SessionState> = new Map();
+  private sessions: Map<string, ClaudeSessionState> = new Map();
+  private gcTimer: ReturnType<typeof setInterval> | null = null;
   private readonly cliPath: string;
   private readonly timeoutMs: number | undefined;
   private readonly env: Record<string, string>;
@@ -56,6 +59,17 @@ export class ClaudeCodeRunner implements AgentRunner {
     this.timeoutMs = options.timeoutMs;
     this.env = options.env ?? {};
     this.spawnFn = options.spawnFn;
+
+    const gcIntervalMs = options.gcIntervalMs ?? 60_000;
+    const gcTtlMs = options.gcTtlMs ?? 300_000;
+    this.gcTimer = setInterval(() => {
+      const now = Date.now();
+      for (const [id, state] of this.sessions) {
+        if (state.completedAt && now - state.completedAt > gcTtlMs) {
+          this.sessions.delete(id);
+        }
+      }
+    }, gcIntervalMs);
   }
 
   async initialize(
@@ -144,27 +158,16 @@ export class ClaudeCodeRunner implements AgentRunner {
             if (!trimmed) continue;
 
             try {
-              const parsed: unknown = JSON.parse(trimmed);
-              if (
-                typeof parsed === "object" &&
-                parsed !== null
-              ) {
-                const obj = parsed as Record<string, unknown>;
+              const raw: unknown = JSON.parse(trimmed);
+              const parseResult = claudeStreamEventSchema.safeParse(raw);
+
+              if (parseResult.success) {
+                const obj = parseResult.data;
 
                 // Extract token usage if present
-                if (
-                  typeof obj.usage === "object" &&
-                  obj.usage !== null
-                ) {
-                  const usage = obj.usage as Record<string, unknown>;
-                  const inputTokens =
-                    typeof usage.input_tokens === "number"
-                      ? usage.input_tokens
-                      : 0;
-                  const outputTokens =
-                    typeof usage.output_tokens === "number"
-                      ? usage.output_tokens
-                      : 0;
+                if (obj.usage) {
+                  const inputTokens = obj.usage.input_tokens;
+                  const outputTokens = obj.usage.output_tokens;
 
                   state.tokenUsage.input += inputTokens;
                   state.tokenUsage.output += outputTokens;
@@ -182,17 +185,19 @@ export class ClaudeCodeRunner implements AgentRunner {
                 }
 
                 // Yield log event for content
-                const content =
-                  typeof obj.content === "string"
-                    ? obj.content
-                    : typeof obj.result === "string"
-                      ? obj.result
-                      : trimmed;
+                const content = obj.content ?? obj.result ?? trimmed;
 
                 yield {
                   type: "log",
                   timestamp: now(),
                   payload: { message: content },
+                };
+              } else {
+                // Valid JSON but unexpected shape — log as-is
+                yield {
+                  type: "log",
+                  timestamp: now(),
+                  payload: { message: trimmed },
                 };
               }
             } catch {
@@ -230,6 +235,7 @@ export class ClaudeCodeRunner implements AgentRunner {
 
       if (exitResult.code === 0) {
         state.status = "completed";
+        state.completedAt = Date.now();
         yield {
           type: "status-change",
           timestamp: now(),
@@ -237,6 +243,7 @@ export class ClaudeCodeRunner implements AgentRunner {
         };
       } else {
         state.status = "failed";
+        state.completedAt = Date.now();
         yield {
           type: "status-change",
           timestamp: now(),
@@ -249,6 +256,7 @@ export class ClaudeCodeRunner implements AgentRunner {
       }
     } catch (err: unknown) {
       state.status = "failed";
+      state.completedAt = Date.now();
       const message =
         err instanceof Error ? err.message : String(err);
 
@@ -287,6 +295,18 @@ export class ClaudeCodeRunner implements AgentRunner {
     }
 
     state.status = "failed";
+    state.completedAt = Date.now();
+  }
+
+  cleanup(session: AgentSession): void {
+    this.sessions.delete(session.sessionId);
+  }
+
+  dispose(): void {
+    if (this.gcTimer) {
+      clearInterval(this.gcTimer);
+      this.gcTimer = null;
+    }
   }
 
   async getStatus(session: AgentSession): Promise<AgentStatus> {

@@ -31,6 +31,14 @@ export interface AgentRunner {
   cancel(session: AgentSession): Promise<void>;
   getStatus(session: AgentSession): Promise<AgentStatus>;
   getTokenUsage(session: AgentSession): Promise<TokenUsage>;
+  cleanup(session: AgentSession): void;
+}
+
+export interface BaseSessionState {
+  session: AgentSession;
+  status: AgentStatus;
+  tokenUsage: TokenUsage;
+  completedAt?: number;
 }
 
 export const agentSessionSchema = z.object({
@@ -60,4 +68,11 @@ export const tokenUsageSchema = z.object({
   input: z.number().nonnegative(),
   output: z.number().nonnegative(),
   total: z.number().nonnegative(),
+});
+
+export const baseSessionStateSchema = z.object({
+  session: agentSessionSchema,
+  status: agentStatusSchema,
+  tokenUsage: tokenUsageSchema,
+  completedAt: z.number().optional(),
 });

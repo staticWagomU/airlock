@@ -79,7 +79,7 @@ export function createWsClient(url: string, store: SymphonyStore): WsClient {
             });
             break;
           case "heartbeat-summary":
-            // Heartbeat updates are informational
+            store.setHeartbeat(serverEvent);
             break;
           case "agent-log-stream":
             // Log streaming - no-op for now

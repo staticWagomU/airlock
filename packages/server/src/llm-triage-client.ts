@@ -314,36 +314,86 @@ export class MockLLMTriageClient implements LLMTriageClient {
 }
 
 /**
+ * System prompt for the triage LLM call.
+ */
+const TRIAGE_SYSTEM_PROMPT = `You are a task triage assistant for a software development orchestrator.
+Your job is to classify whether a task should be handled by an AI coding agent or requires human attention.
+
+Respond with a JSON object containing exactly these fields:
+- "suggestion": either "ai" or "human"
+- "confidence": either "high", "medium", or "low"
+- "reason": a brief explanation (1-2 sentences)
+
+Guidelines:
+- Tasks involving coding, testing, refactoring, bug fixes, formatting, dependency updates → "ai"
+- Tasks involving design decisions, reviews, discussions, meetings, security audits, compliance → "human"
+- When uncertain, lean toward "human" with "low" confidence`;
+
+/**
  * OpenAI-based implementation of LLMTriageClient.
- * Uses the OpenAI API to classify tasks intelligently.
- *
- * Not yet implemented - serves as the integration point for real LLM calls.
+ * Uses the OpenAI Chat Completions API with JSON mode to classify tasks.
  */
 export class OpenAITriageClient implements LLMTriageClient {
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly baseUrl: string;
 
-  constructor(apiKey: string, model = "gpt-4o-mini") {
+  constructor(apiKey: string, model = "gpt-4o-mini", baseUrl = "https://api.openai.com") {
     this.apiKey = apiKey;
     this.model = model;
+    this.baseUrl = baseUrl;
   }
 
   async analyze(
-    _description: string,
-    _context: LLMTriageContext,
+    description: string,
+    context: LLMTriageContext,
   ): Promise<LLMTriageResponse> {
-    // Ensure fields are referenced to satisfy strict noUnusedLocals
-    void this.apiKey;
-    void this.model;
+    const userContent = context.repo
+      ? `Task: ${description}\nRepository: ${context.repo}`
+      : `Task: ${description}`;
 
-    // TODO: Implement real OpenAI API call
-    // The prompt should ask the LLM to:
-    //   1. Classify the task as "ai" or "human"
-    //   2. Provide a confidence level ("high", "medium", "low")
-    //   3. Give a brief reason for the classification
-    // Parse the structured JSON response into LLMTriageResponse.
-    throw new Error(
-      "OpenAI API not configured. Use MockLLMTriageClient for development.",
+    const response = await fetch(`${this.baseUrl}/v1/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.model,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: TRIAGE_SYSTEM_PROMPT },
+          { role: "user", content: userContent },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `OpenAI API error: ${response.status} ${response.statusText}`,
+      );
+    }
+
+    const data = (await response.json()) as {
+      choices: Array<{ message: { content: string } }>;
+    };
+    const content = data.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("OpenAI API returned empty content");
+    }
+
+    const parsed: unknown = JSON.parse(content);
+
+    // Validate with zod schema (imported dynamically to avoid circular deps)
+    const { openAITriageResponseSchema } = await import(
+      "./schemas/openai-triage-response.js"
     );
+    const validated = openAITriageResponseSchema.parse(parsed);
+
+    return {
+      suggestion: validated.suggestion,
+      confidence: validated.confidence,
+      reason: validated.reason,
+    };
   }
 }

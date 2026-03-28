@@ -4,6 +4,7 @@ import {
   agentEventTypeSchema,
   agentSessionSchema,
   agentStatusSchema,
+  baseSessionStateSchema,
   tokenUsageSchema,
 } from "../agent-runner.js";
 
@@ -135,6 +136,52 @@ describe("AgentRunner schemas", () => {
       expect(() =>
         tokenUsageSchema.parse({ input: -1, output: 0, total: 0 }),
       ).toThrow();
+    });
+  });
+
+  describe("baseSessionStateSchema", () => {
+    const validState = {
+      session: {
+        sessionId: "sess-001",
+        threadId: "thread-001",
+        turnId: "turn-001",
+        workspacePath: "/workspaces/my-app",
+        taskId: "task-001",
+      },
+      status: "running" as const,
+      tokenUsage: { input: 0, output: 0, total: 0 },
+    };
+
+    it("should validate a valid base session state", () => {
+      expect(baseSessionStateSchema.parse(validState)).toEqual(validState);
+    });
+
+    it("should accept optional completedAt", () => {
+      const withCompletedAt = { ...validState, completedAt: 1711584000000 };
+      expect(baseSessionStateSchema.parse(withCompletedAt)).toEqual(
+        withCompletedAt,
+      );
+    });
+
+    it("should validate without completedAt", () => {
+      const result = baseSessionStateSchema.parse(validState);
+      expect(result.completedAt).toBeUndefined();
+    });
+
+    it("should reject invalid status", () => {
+      expect(() =>
+        baseSessionStateSchema.parse({ ...validState, status: "pending" }),
+      ).toThrow();
+    });
+
+    it("should reject missing session", () => {
+      const { session: _, ...withoutSession } = validState;
+      expect(() => baseSessionStateSchema.parse(withoutSession)).toThrow();
+    });
+
+    it("should reject missing tokenUsage", () => {
+      const { tokenUsage: _, ...withoutUsage } = validState;
+      expect(() => baseSessionStateSchema.parse(withoutUsage)).toThrow();
     });
   });
 });

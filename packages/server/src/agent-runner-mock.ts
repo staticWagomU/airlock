@@ -3,22 +3,30 @@ import type {
   AgentRunner,
   AgentSession,
   AgentStatus,
+  BaseSessionState,
   TaskMarkdown,
   TokenUsage,
 } from "@symphony/shared";
-
-// TODO: Implement ClaudeCodeRunner and CodexRunner
-
-interface SessionState {
-  session: AgentSession;
-  status: AgentStatus;
-}
 
 /**
  * Mock implementation of AgentRunner for development and testing.
  */
 export class MockAgentRunner implements AgentRunner {
-  private sessions: Map<string, SessionState> = new Map();
+  private sessions: Map<string, BaseSessionState> = new Map();
+  private gcTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(options?: { gcIntervalMs?: number; gcTtlMs?: number }) {
+    const gcIntervalMs = options?.gcIntervalMs ?? 60_000;
+    const gcTtlMs = options?.gcTtlMs ?? 300_000;
+    this.gcTimer = setInterval(() => {
+      const now = Date.now();
+      for (const [id, state] of this.sessions) {
+        if (state.completedAt && now - state.completedAt > gcTtlMs) {
+          this.sessions.delete(id);
+        }
+      }
+    }, gcIntervalMs);
+  }
 
   async initialize(
     workspace: string,
@@ -33,7 +41,11 @@ export class MockAgentRunner implements AgentRunner {
       taskId: task.id,
     };
 
-    this.sessions.set(sessionId, { session, status: "running" });
+    this.sessions.set(sessionId, {
+      session,
+      status: "running",
+      tokenUsage: { input: 0, output: 0, total: 0 },
+    });
     return session;
   }
 
@@ -70,6 +82,7 @@ export class MockAgentRunner implements AgentRunner {
     const runState = this.sessions.get(session.sessionId);
     if (runState) {
       runState.status = "completed";
+      runState.completedAt = Date.now();
     }
   }
 
@@ -86,6 +99,18 @@ export class MockAgentRunner implements AgentRunner {
       );
     }
     state.status = "failed";
+    state.completedAt = Date.now();
+  }
+
+  cleanup(session: AgentSession): void {
+    this.sessions.delete(session.sessionId);
+  }
+
+  dispose(): void {
+    if (this.gcTimer) {
+      clearInterval(this.gcTimer);
+      this.gcTimer = null;
+    }
   }
 
   async getStatus(session: AgentSession): Promise<AgentStatus> {
