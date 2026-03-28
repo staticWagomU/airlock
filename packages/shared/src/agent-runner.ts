@@ -76,3 +76,51 @@ export const baseSessionStateSchema = z.object({
   tokenUsage: tokenUsageSchema,
   completedAt: z.number().optional(),
 });
+
+// --- Additional types for ambient agent design ---
+
+export interface AgentTool {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  safe: boolean;
+}
+
+export const agentToolSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().min(1),
+  parameters: z.record(z.unknown()),
+  safe: z.boolean(),
+});
+
+export const approvalPolicySchema = z.enum([
+  "never",
+  "on-failure",
+  "on-request",
+]);
+
+export type ApprovalPolicy = z.infer<typeof approvalPolicySchema>;
+
+export const sandboxModeSchema = z.enum([
+  "workspace-write",
+  "read-only",
+  "full-access",
+]);
+
+export type SandboxMode = z.infer<typeof sandboxModeSchema>;
+
+export interface AgentRunnerConfig {
+  autonomousMode: boolean;
+  maxIterations: number;
+  maxTurns: number;
+  approvalPolicy: ApprovalPolicy;
+  sandboxMode: SandboxMode;
+}
+
+export const agentRunnerConfigSchema = z.object({
+  autonomousMode: z.boolean().default(false),
+  maxIterations: z.number().positive().default(20),
+  maxTurns: z.number().positive().default(20),
+  approvalPolicy: approvalPolicySchema.default("on-failure"),
+  sandboxMode: sandboxModeSchema.default("workspace-write"),
+});

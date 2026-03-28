@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   agentEventSchema,
   agentEventTypeSchema,
+  agentRunnerConfigSchema,
   agentSessionSchema,
   agentStatusSchema,
+  agentToolSchema,
+  approvalPolicySchema,
   baseSessionStateSchema,
+  sandboxModeSchema,
   tokenUsageSchema,
 } from "../agent-runner.js";
 
@@ -182,6 +186,134 @@ describe("AgentRunner schemas", () => {
     it("should reject missing tokenUsage", () => {
       const { tokenUsage: _, ...withoutUsage } = validState;
       expect(() => baseSessionStateSchema.parse(withoutUsage)).toThrow();
+    });
+  });
+
+  describe("agentToolSchema", () => {
+    const validTool = {
+      name: "read_file",
+      description: "Reads a file from the filesystem",
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" } },
+      },
+      safe: true,
+    };
+
+    it("should validate a valid tool", () => {
+      expect(agentToolSchema.parse(validTool)).toEqual(validTool);
+    });
+
+    it("should validate a tool with empty parameters", () => {
+      const tool = { ...validTool, parameters: {} };
+      expect(agentToolSchema.parse(tool)).toEqual(tool);
+    });
+
+    it("should validate an unsafe tool", () => {
+      const tool = { ...validTool, safe: false };
+      expect(agentToolSchema.parse(tool)).toEqual(tool);
+    });
+
+    it("should reject empty name", () => {
+      expect(() => agentToolSchema.parse({ ...validTool, name: "" })).toThrow();
+    });
+
+    it("should reject empty description", () => {
+      expect(() =>
+        agentToolSchema.parse({ ...validTool, description: "" }),
+      ).toThrow();
+    });
+
+    it("should reject missing safe flag", () => {
+      const { safe: _, ...noSafe } = validTool;
+      expect(() => agentToolSchema.parse(noSafe)).toThrow();
+    });
+
+    it("should reject missing fields", () => {
+      expect(() => agentToolSchema.parse({})).toThrow();
+    });
+  });
+
+  describe("approvalPolicySchema", () => {
+    it("should accept all valid policies", () => {
+      for (const policy of ["never", "on-failure", "on-request"]) {
+        expect(approvalPolicySchema.parse(policy)).toBe(policy);
+      }
+    });
+
+    it("should reject invalid policy", () => {
+      expect(() => approvalPolicySchema.parse("always")).toThrow();
+    });
+  });
+
+  describe("sandboxModeSchema", () => {
+    it("should accept all valid modes", () => {
+      for (const mode of ["workspace-write", "read-only", "full-access"]) {
+        expect(sandboxModeSchema.parse(mode)).toBe(mode);
+      }
+    });
+
+    it("should reject invalid mode", () => {
+      expect(() => sandboxModeSchema.parse("restricted")).toThrow();
+    });
+  });
+
+  describe("agentRunnerConfigSchema", () => {
+    it("should provide all defaults for empty input", () => {
+      const result = agentRunnerConfigSchema.parse({});
+      expect(result.autonomousMode).toBe(false);
+      expect(result.maxIterations).toBe(20);
+      expect(result.maxTurns).toBe(20);
+      expect(result.approvalPolicy).toBe("on-failure");
+      expect(result.sandboxMode).toBe("workspace-write");
+    });
+
+    it("should accept a fully specified config", () => {
+      const config = {
+        autonomousMode: true,
+        maxIterations: 50,
+        maxTurns: 30,
+        approvalPolicy: "never" as const,
+        sandboxMode: "full-access" as const,
+      };
+      expect(agentRunnerConfigSchema.parse(config)).toEqual(config);
+    });
+
+    it("should accept partial config and fill defaults", () => {
+      const result = agentRunnerConfigSchema.parse({
+        autonomousMode: true,
+        maxIterations: 10,
+      });
+      expect(result.autonomousMode).toBe(true);
+      expect(result.maxIterations).toBe(10);
+      expect(result.maxTurns).toBe(20);
+      expect(result.approvalPolicy).toBe("on-failure");
+      expect(result.sandboxMode).toBe("workspace-write");
+    });
+
+    it("should reject non-positive maxIterations", () => {
+      expect(() =>
+        agentRunnerConfigSchema.parse({ maxIterations: 0 }),
+      ).toThrow();
+      expect(() =>
+        agentRunnerConfigSchema.parse({ maxIterations: -1 }),
+      ).toThrow();
+    });
+
+    it("should reject non-positive maxTurns", () => {
+      expect(() => agentRunnerConfigSchema.parse({ maxTurns: 0 })).toThrow();
+    });
+
+    it("should reject invalid approvalPolicy", () => {
+      expect(() =>
+        agentRunnerConfigSchema.parse({ approvalPolicy: "always" }),
+      ).toThrow();
+    });
+
+    it("should reject invalid sandboxMode", () => {
+      expect(() =>
+        agentRunnerConfigSchema.parse({ sandboxMode: "none" }),
+      ).toThrow();
     });
   });
 });

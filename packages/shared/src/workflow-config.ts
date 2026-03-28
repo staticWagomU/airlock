@@ -23,6 +23,24 @@ export interface WorkflowConfig {
     max_concurrent_agents: number;
     max_retry_backoff_ms: number;
   };
+  memory?: {
+    enabled: boolean;
+    path: string;
+    injectIntoPrompt: boolean;
+  };
+  subAgents?: {
+    enabled: boolean;
+    maxConcurrent: number;
+    maxIterations: number;
+  };
+  mcp?: {
+    configPath: string;
+  };
+  context?: {
+    compressThreshold: number;
+    maxSize: number;
+    keepRecentCount: number;
+  };
 }
 
 export const workflowConfigSchema = z.object({
@@ -58,6 +76,32 @@ export const workflowConfigSchema = z.object({
       max_retry_backoff_ms: z.number().positive().default(300000),
     })
     .default({}),
+  memory: z
+    .object({
+      enabled: z.boolean().default(false),
+      path: z.string().default("~/.symphony/memory.json"),
+      injectIntoPrompt: z.boolean().default(true),
+    })
+    .optional(),
+  subAgents: z
+    .object({
+      enabled: z.boolean().default(false),
+      maxConcurrent: z.number().positive().default(3),
+      maxIterations: z.number().positive().default(5),
+    })
+    .optional(),
+  mcp: z
+    .object({
+      configPath: z.string().default("~/.symphony/mcp.json"),
+    })
+    .optional(),
+  context: z
+    .object({
+      compressThreshold: z.number().positive().default(80000),
+      maxSize: z.number().positive().default(100000),
+      keepRecentCount: z.number().positive().default(10),
+    })
+    .optional(),
 });
 
 export interface WorkflowDefinition {

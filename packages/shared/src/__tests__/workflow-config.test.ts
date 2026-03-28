@@ -92,4 +92,181 @@ describe("WorkflowConfig", () => {
       ).toThrow();
     });
   });
+
+  describe("workflowConfigSchema - extended fields", () => {
+    it("should not include optional sections by default", () => {
+      const result = workflowConfigSchema.parse({ tracker: {} });
+      expect(result.memory).toBeUndefined();
+      expect(result.subAgents).toBeUndefined();
+      expect(result.mcp).toBeUndefined();
+      expect(result.context).toBeUndefined();
+    });
+
+    it("should accept memory section with defaults", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        memory: {},
+      });
+      expect(result.memory).toEqual({
+        enabled: false,
+        path: "~/.symphony/memory.json",
+        injectIntoPrompt: true,
+      });
+    });
+
+    it("should accept memory section with custom values", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        memory: {
+          enabled: true,
+          path: "/custom/memory.json",
+          injectIntoPrompt: false,
+        },
+      });
+      expect(result.memory).toEqual({
+        enabled: true,
+        path: "/custom/memory.json",
+        injectIntoPrompt: false,
+      });
+    });
+
+    it("should accept subAgents section with defaults", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        subAgents: {},
+      });
+      expect(result.subAgents).toEqual({
+        enabled: false,
+        maxConcurrent: 3,
+        maxIterations: 5,
+      });
+    });
+
+    it("should accept subAgents section with custom values", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        subAgents: {
+          enabled: true,
+          maxConcurrent: 5,
+          maxIterations: 10,
+        },
+      });
+      expect(result.subAgents).toEqual({
+        enabled: true,
+        maxConcurrent: 5,
+        maxIterations: 10,
+      });
+    });
+
+    it("should reject non-positive subAgents.maxConcurrent", () => {
+      expect(() =>
+        workflowConfigSchema.parse({
+          tracker: {},
+          subAgents: { maxConcurrent: 0 },
+        }),
+      ).toThrow();
+    });
+
+    it("should reject non-positive subAgents.maxIterations", () => {
+      expect(() =>
+        workflowConfigSchema.parse({
+          tracker: {},
+          subAgents: { maxIterations: -1 },
+        }),
+      ).toThrow();
+    });
+
+    it("should accept mcp section with defaults", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        mcp: {},
+      });
+      expect(result.mcp).toEqual({
+        configPath: "~/.symphony/mcp.json",
+      });
+    });
+
+    it("should accept mcp section with custom configPath", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        mcp: { configPath: "/custom/mcp.json" },
+      });
+      expect(result.mcp).toEqual({
+        configPath: "/custom/mcp.json",
+      });
+    });
+
+    it("should accept context section with defaults", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        context: {},
+      });
+      expect(result.context).toEqual({
+        compressThreshold: 80000,
+        maxSize: 100000,
+        keepRecentCount: 10,
+      });
+    });
+
+    it("should accept context section with custom values", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        context: {
+          compressThreshold: 50000,
+          maxSize: 70000,
+          keepRecentCount: 5,
+        },
+      });
+      expect(result.context).toEqual({
+        compressThreshold: 50000,
+        maxSize: 70000,
+        keepRecentCount: 5,
+      });
+    });
+
+    it("should reject non-positive context.compressThreshold", () => {
+      expect(() =>
+        workflowConfigSchema.parse({
+          tracker: {},
+          context: { compressThreshold: 0 },
+        }),
+      ).toThrow();
+    });
+
+    it("should reject non-positive context.maxSize", () => {
+      expect(() =>
+        workflowConfigSchema.parse({
+          tracker: {},
+          context: { maxSize: -1 },
+        }),
+      ).toThrow();
+    });
+
+    it("should reject non-positive context.keepRecentCount", () => {
+      expect(() =>
+        workflowConfigSchema.parse({
+          tracker: {},
+          context: { keepRecentCount: 0 },
+        }),
+      ).toThrow();
+    });
+
+    it("should accept all extended sections together", () => {
+      const result = workflowConfigSchema.parse({
+        tracker: {},
+        memory: { enabled: true },
+        subAgents: { enabled: true, maxConcurrent: 2 },
+        mcp: { configPath: "/my/mcp.json" },
+        context: { compressThreshold: 60000 },
+      });
+      expect(result.memory?.enabled).toBe(true);
+      expect(result.memory?.path).toBe("~/.symphony/memory.json");
+      expect(result.subAgents?.enabled).toBe(true);
+      expect(result.subAgents?.maxConcurrent).toBe(2);
+      expect(result.subAgents?.maxIterations).toBe(5);
+      expect(result.mcp?.configPath).toBe("/my/mcp.json");
+      expect(result.context?.compressThreshold).toBe(60000);
+      expect(result.context?.maxSize).toBe(100000);
+    });
+  });
 });

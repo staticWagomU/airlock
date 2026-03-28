@@ -4,14 +4,22 @@ export {
   type AgentEvent,
   type AgentEventType,
   type AgentRunner,
+  type AgentRunnerConfig,
   type AgentSession,
   type AgentStatus,
+  type AgentTool,
+  type ApprovalPolicy,
   agentEventSchema,
   agentEventTypeSchema,
+  agentRunnerConfigSchema,
   agentSessionSchema,
   agentStatusSchema,
+  agentToolSchema,
+  approvalPolicySchema,
   type BaseSessionState,
   baseSessionStateSchema,
+  type SandboxMode,
+  sandboxModeSchema,
   type TokenUsage,
   tokenUsageSchema,
 } from "./agent-runner.js";
@@ -32,10 +40,22 @@ export {
   taskListResponseSchema,
 } from "./api-types.js";
 export {
+  type AgentMessage,
+  type AgentMessageRole,
+  agentMessageRoleSchema,
+  agentMessageSchema,
+  type ContextCompressorConfig,
+  contextCompressorConfigSchema,
+} from "./context-compressor.js";
+export {
   type InboxEntry,
   inboxEntrySchema,
   parseInboxLine,
 } from "./inbox-entry.js";
+export {
+  type MCPServerConfig,
+  mcpServerConfigSchema,
+} from "./mcp-config.js";
 export {
   type MemoryEntry,
   type MemoryFilter,
@@ -53,6 +73,12 @@ export {
   type TriageResult,
   triageResultSchema,
 } from "./runtime-snapshot.js";
+export {
+  type SubAgentTask,
+  type SubAgentTaskStatus,
+  subAgentTaskSchema,
+  subAgentTaskStatusSchema,
+} from "./sub-agent.js";
 export {
   type TaskMarkdown,
   taskMarkdownSchema,
