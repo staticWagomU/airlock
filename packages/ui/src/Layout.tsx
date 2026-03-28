@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type ViewId = "dashboard" | "triage" | "tasks";
+export type ViewId = "dashboard" | "triage" | "tasks" | "sub-agents" | "memory";
 
 export interface LayoutProps {
   children: ReactNode;
@@ -17,6 +17,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "triage", label: "Triage" },
   { id: "tasks", label: "Tasks" },
+  { id: "sub-agents", label: "SubAgents" },
+  { id: "memory", label: "Memory" },
 ];
 
 export function Layout({ children, currentView, onNavigate }: LayoutProps) {
