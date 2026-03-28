@@ -61,16 +61,16 @@ design-ambient-agent.md を基にした設計相談で決定した方針。
 
 ### Phase 3: メモリストレージ (SQLite)
 
-- [ ] 5.9 better-sqlite3 依存追加
+- [x] 5.9 better-sqlite3 依存追加
   - `pnpm add better-sqlite3 -F @symphony/server`
   - `pnpm add -D @types/better-sqlite3 -F @symphony/server`
 
-- [ ] 5.10 MemoryStore インターフェース定義
+- [x] 5.10 MemoryStore インターフェース定義
   - ファイル: `packages/shared/src/memory.ts`
   - `MemoryEntry { key, value, repo?, tags?, createdAt, updatedAt }`
   - `MemoryStore` インターフェース: save, get, delete, list, toMarkdown
 
-- [ ] 5.11 SqliteMemoryStore 実装
+- [x] 5.11 SqliteMemoryStore 実装
   - ファイル: `packages/server/src/sqlite-memory-store.ts`
   - memory テーブル + CRUD + toMarkdown (フィルタ付き)
   - sessions テーブル + metrics テーブル
@@ -84,6 +84,72 @@ design-ambient-agent.md を基にした設計相談で決定した方針。
   - レスポンス用 zod スキーマ (server/src/schemas/)
   - エラーハンドリング: タイムアウト、API エラー → MockLLMTriageClient にフォールバック
 
+### Step 6: アンビエントエージェント基盤 (design-ambient-agent.md Phase 1-4)
+
+design-ambient-agent.md の全 4 Phase を実装完了。
+
+#### Phase 1: 基盤 (依存なし、並列実装可能)
+
+- [x] 6.1 shared 型追加 + WorkflowConfig 拡張
+  - `packages/shared/src/sub-agent.ts`: SubAgentTask, SubAgentTaskStatus 型 + zod
+  - `packages/shared/src/mcp-config.ts`: MCPServerConfig 型 + zod
+  - `packages/shared/src/context-compressor.ts`: ContextCompressorConfig, AgentMessage 型 + zod
+  - `packages/shared/src/agent-runner.ts`: AgentTool, AgentRunnerConfig, ApprovalPolicy, SandboxMode 追加
+  - `packages/shared/src/workflow-config.ts`: memory, subAgents, mcp, context セクション追加
+  - `packages/shared/src/index.ts`: 全新規型を re-export
+
+- [x] 6.2 ContextCompressor 実装
+  - `packages/server/src/context-compressor.ts`
+  - Yagi アルゴリズム: compressThreshold 超過 → 古いメッセージを要約 → summary + "I understood" + 最新 N 件
+  - カスタム compressFn 注入可能、失敗時は元メッセージを保持 (安全側)
+
+#### Phase 2: 実行エンジン (Phase 1 依存)
+
+- [x] 6.3 PromptBuilder 実装
+  - `packages/server/src/prompt-builder.ts`
+  - MemoryStore.toMarkdown() + 環境情報 + ツール一覧 → Liquid テンプレートに注入
+  - toMarkdown() 失敗時は空文字にフォールバック
+
+- [x] 6.4 SubAgentManager 実装
+  - `packages/server/src/sub-agent-manager.ts`
+  - spawn/getResult/list/runningCount/cleanup/dispose
+  - maxConcurrent 制限、fire-and-forget 実行、sequential ID (sa-1, sa-2, ...)
+
+- [x] 6.5 MCPManager 実装
+  - `packages/server/src/mcp-manager.ts`
+  - MCPTransport インターフェース + MockMCPTransport
+  - 部分初期化 (一部サーバー失敗でも他は成功)
+  - ツール名は "serverName.toolName" 形式でプレフィックス
+
+#### Phase 3: 統合 (Phase 2 依存)
+
+- [x] 6.6 Orchestrator 統合 + Built-in Tools
+  - `packages/server/src/built-in-tools.ts`: memory_save/get/list/delete, sub_agent, get_sub_agent_result
+  - `packages/server/src/orchestrator.ts`: OrchestratorDeps に promptBuilder, subAgentManager, mcpManager, memoryStore, contextCompressor を追加 (全て optional、後方互換)
+  - registerBuiltInTools(): PromptBuilder があれば memory/subAgent/MCP ツールを自動登録
+  - reconcile() で SubAgentManager.cleanup() を呼び出し
+  - `packages/server/src/api.ts`: SubAgent + Memory REST エンドポイント追加
+  - `packages/server/src/index.ts`: 全新規モジュールを re-export
+
+#### Phase 4: 体験 (Phase 3 依存)
+
+- [x] 6.7 Web UI 拡張
+  - `packages/ui/src/SubAgentPanel.tsx`: サブエージェント一覧、ステータスバッジ、詳細展開
+  - `packages/ui/src/MemoryViewer.tsx`: メモリエントリテーブル、削除機能
+  - `packages/ui/src/Layout.tsx`: "SubAgents" / "Memory" ナビゲーション項目追加
+  - `packages/web-app/src/store.ts`: subAgents, memoryEntries state 追加
+  - `packages/web-app/src/api-client.ts`: fetchSubAgents, fetchMemoryEntries, deleteMemoryEntry 追加
+  - `packages/web-app/src/App.tsx`: SubAgentPanel, MemoryViewer ビューを統合
+
+#### Phase 5: Tidy After (構造整理)
+
+- [x] 6.8 全変更セットの最終構造整理
+  - biome lint & format: 全ファイル修正 (unused imports, format, non-null assertion)
+  - TypeScript ビルドエラー修正: AgentRunner モックに cleanup 追加、Promise.withResolvers ポリフィル、型キャスト修正
+  - import パス一貫性確認: 全 ESM import に .js 拡張子あり
+  - shared/server 間の型重複なし確認
+  - 全テスト通過確認
+
 ## 設計判断
 
 - メモリストレージはハイブリッド: 裏方 (memory, sessions, metrics) = SQLite、ユーザー向け (tasks, workflow, inbox) = Markdown
@@ -91,6 +157,11 @@ design-ambient-agent.md を基にした設計相談で決定した方針。
 - 外部 API のレスポンス型は server 内に配置 (shared は Symphony 内部プロトコルのみ)
 - OpenAI Triage は fetch 直接 (SDK 非依存で軽量に)
 - Heartbeat は拡張するがトラフィック量に注意
+- SubAgentManager: Promise ベースの fire-and-forget 実行 (Yagi の goroutine 方式を TS に翻訳)
+- MCPManager: Transport インターフェースで実装を差し替え可能 (テスト時は MockMCPTransport)
+- Built-in Tools: RunnableAgentTool 型で AgentTool に run 関数を付加 (shared の AgentTool は run なし)
+- ContextCompressor: compressFn 注入パターンで LLM 実装を遅延バインディング
+- OrchestratorDeps: 新依存は全て optional でゼロ設定でも動作 (後方互換)
 
 ## 判断基準
 
