@@ -82,22 +82,12 @@ export class Orchestrator extends EventEmitter {
    * Get a snapshot of the current runtime state.
    */
   getSnapshot(): RuntimeSnapshot {
-    const runningRecord: Record<string, RunningEntry> = {};
-    for (const [key, value] of this.running) {
-      runningRecord[key] = value;
-    }
-
-    const retryRecord: Record<string, RetryEntry> = {};
-    for (const [key, value] of this.retryAttempts) {
-      retryRecord[key] = value;
-    }
-
     return {
       pollIntervalMs: this.deps.config.polling.interval_ms,
       maxConcurrentAgents: this.deps.config.agent.max_concurrent_agents,
-      running: runningRecord,
+      running: Object.fromEntries(this.running),
       claimed: Array.from(this.claimed),
-      retryAttempts: retryRecord,
+      retryAttempts: Object.fromEntries(this.retryAttempts),
       pendingTriage: [...this._pendingTriage],
       awaitingDecision: Array.from(this.awaitingDecision.values()),
       tokenTotals: { ...this.tokenTotals },
