@@ -1,12 +1,14 @@
 import type {
   HeartbeatSummary,
+  MemoryEntry,
   RuntimeSnapshot,
+  SubAgentTask,
   TaskMarkdown,
   TriageResult,
 } from "@symphony/shared";
 import { create } from "zustand";
 
-export type ViewId = "dashboard" | "triage" | "tasks";
+export type ViewId = "dashboard" | "triage" | "tasks" | "sub-agents" | "memory";
 
 export interface SymphonyStore {
   tasks: TaskMarkdown[];
@@ -15,6 +17,8 @@ export interface SymphonyStore {
   heartbeat: HeartbeatSummary | null;
   wsConnected: boolean;
   currentView: ViewId;
+  subAgents: SubAgentTask[];
+  memoryEntries: MemoryEntry[];
   setTasks: (tasks: TaskMarkdown[]) => void;
   setSnapshot: (snapshot: RuntimeSnapshot) => void;
   addTriageItem: (item: TriageResult) => void;
@@ -22,6 +26,8 @@ export interface SymphonyStore {
   setHeartbeat: (heartbeat: HeartbeatSummary) => void;
   setView: (view: ViewId) => void;
   setWsConnected: (connected: boolean) => void;
+  setSubAgents: (agents: SubAgentTask[]) => void;
+  setMemoryEntries: (entries: MemoryEntry[]) => void;
 }
 
 export const useSymphonyStore = create<SymphonyStore>((set) => ({
@@ -31,6 +37,8 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   heartbeat: null,
   wsConnected: false,
   currentView: "dashboard",
+  subAgents: [],
+  memoryEntries: [],
 
   setTasks: (tasks) => set({ tasks }),
 
@@ -53,4 +61,8 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   setView: (view) => set({ currentView: view }),
 
   setWsConnected: (connected) => set({ wsConnected: connected }),
+
+  setSubAgents: (agents) => set({ subAgents: agents }),
+
+  setMemoryEntries: (entries) => set({ memoryEntries: entries }),
 }));

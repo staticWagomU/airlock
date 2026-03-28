@@ -1,4 +1,9 @@
-import type { RuntimeSnapshot, TaskMarkdown } from "@symphony/shared";
+import type {
+  MemoryEntry,
+  RuntimeSnapshot,
+  SubAgentTask,
+  TaskMarkdown,
+} from "@symphony/shared";
 
 const BASE_URL = "/api/v1";
 
@@ -37,4 +42,17 @@ export const apiClient = {
 
   refresh: (): Promise<void> =>
     request("/refresh", { method: "POST" }).then(() => undefined),
+
+  fetchSubAgents: (): Promise<SubAgentTask[]> =>
+    request<{ subAgents: SubAgentTask[] }>("/sub-agents").then(
+      (r) => r.subAgents,
+    ),
+
+  fetchMemoryEntries: (): Promise<MemoryEntry[]> =>
+    request<{ entries: MemoryEntry[] }>("/memory").then((r) => r.entries),
+
+  deleteMemoryEntry: (key: string): Promise<void> =>
+    request(`/memory/${encodeURIComponent(key)}`, {
+      method: "DELETE",
+    }).then(() => undefined),
 };
