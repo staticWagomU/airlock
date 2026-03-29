@@ -52,6 +52,12 @@ export interface WorkflowConfig {
     maxSize: number;
     keepRecentCount: number;
   };
+  worker?: {
+    heartbeat_interval_ms: number;
+    heartbeat_timeout_ms: number;
+    lease_ttl_ms: number;
+    lease_renewal_margin_ms: number;
+  };
 }
 
 export const workflowConfigSchema = z.object({
@@ -126,6 +132,14 @@ export const workflowConfigSchema = z.object({
       compressThreshold: z.number().positive().default(80000),
       maxSize: z.number().positive().default(100000),
       keepRecentCount: z.number().positive().default(10),
+    })
+    .optional(),
+  worker: z
+    .object({
+      heartbeat_interval_ms: z.number().int().positive().default(30000),
+      heartbeat_timeout_ms: z.number().int().positive().default(90000),
+      lease_ttl_ms: z.number().int().positive().default(300000),
+      lease_renewal_margin_ms: z.number().int().positive().default(60000),
     })
     .optional(),
 });

@@ -50,6 +50,7 @@ export {
   UserInputRequiredError,
 } from "./errors.js";
 export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
+export { LeaseManager } from "./lease-manager.js";
 export type {
   LLMTriageClient,
   LLMTriageContext,
@@ -79,6 +80,7 @@ export {
   sortForDispatch,
 } from "./task-selector.js";
 export { TriageEngine } from "./triage-engine.js";
+export { WorkerRegistry } from "./worker-registry.js";
 export {
   loadWorkflow,
   renderPrompt,

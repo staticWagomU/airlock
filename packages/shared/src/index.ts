@@ -115,6 +115,16 @@ export {
   taskStateSchema,
 } from "./task-state.js";
 export {
+  type LeaseInfo,
+  leaseInfoSchema,
+  type WorkerInfo,
+  type WorkerRegistration,
+  type WorkerStatus,
+  workerInfoSchema,
+  workerRegistrationSchema,
+  workerStatusSchema,
+} from "./worker.js";
+export {
   type WorkflowConfig,
   type WorkflowDefinition,
   workflowConfigSchema,
