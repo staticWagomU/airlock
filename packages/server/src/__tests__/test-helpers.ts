@@ -164,9 +164,7 @@ export function makeTask(
   };
 }
 
-export function makeInboxEntry(
-  overrides?: Partial<InboxEntry>,
-): InboxEntry {
+export function makeInboxEntry(overrides?: Partial<InboxEntry>): InboxEntry {
   return {
     description: "Test task",
     mode: "ai",
