@@ -1,3 +1,5 @@
+import type { RunAttemptPhase } from "@symphony/shared";
+
 /** SPEC §10.6: turn_timeout_ms exceeded */
 export class TurnTimeoutError extends Error {
   override name = "TurnTimeoutError" as const;
@@ -38,4 +40,19 @@ export class UserInputRequiredError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * Map an error to its corresponding RunAttempt terminal phase.
+ * SPEC §7.2: Each phase transitions the RunAttempt explicitly.
+ *
+ * @param error - The error to map
+ * @returns The RunAttemptPhase corresponding to this error type
+ */
+export function mapErrorToPhase(error: unknown): RunAttemptPhase {
+  if (error instanceof TurnTimeoutError) return "timed_out";
+  if (error instanceof StallError) return "stalled";
+  if (error instanceof ReconciliationCancelError)
+    return "canceled_by_reconciliation";
+  return "failed";
 }

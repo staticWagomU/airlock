@@ -5,6 +5,49 @@ import {
 } from "@symphony/shared";
 
 /**
+ * Check if there is an available execution slot for a task.
+ * SPEC §8.3: global limit + per-state limit.
+ *
+ * @param task - The task to check slot availability for
+ * @param runningCount - Current number of running tasks (e.g. running.size)
+ * @param runningEntries - Iterable of running entries to count per-state usage
+ * @param config - Agent config with max_concurrent_agents and optional max_concurrent_agents_by_state
+ * @returns true if a slot is available for this task
+ */
+export function hasAvailableSlot(
+  task: TaskMarkdown,
+  runningCount: number,
+  runningEntries: Iterable<{ task: TaskMarkdown }>,
+  config: {
+    max_concurrent_agents: number;
+    max_concurrent_agents_by_state?: Record<string, number>;
+  },
+): boolean {
+  // Global limit
+  if (runningCount >= config.max_concurrent_agents) {
+    return false;
+  }
+  // Per-state limit (SPEC §8.3)
+  const byState = config.max_concurrent_agents_by_state;
+  if (byState) {
+    const stateKey = task.state.toLowerCase();
+    const stateLimit = byState[stateKey];
+    if (stateLimit != null) {
+      let count = 0;
+      for (const entry of runningEntries) {
+        if (entry.task.state.toLowerCase() === stateKey) {
+          count++;
+        }
+      }
+      if (count >= stateLimit) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
  * Sort candidates per SPEC §8.2:
  * 1. priority ascending (null sorts last)
  * 2. created_at oldest first

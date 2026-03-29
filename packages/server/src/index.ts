@@ -36,6 +36,7 @@ export { spawnCliProcess } from "./cli-process.js";
 export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
 export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 export { loadConfigFromEnv } from "./config-loader.js";
+export { validateConfig } from "./config-validator.js";
 export { ContextCompressor } from "./context-compressor.js";
 export {
   ReadTimeoutError,
@@ -43,6 +44,7 @@ export {
   StallError,
   TurnTimeoutError,
   UserInputRequiredError,
+  mapErrorToPhase,
 } from "./errors.js";
 // Re-export all modules
 export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
@@ -69,6 +71,7 @@ export { SubAgentManager } from "./sub-agent-manager.js";
 export { TaskMarkdownManager } from "./task-markdown-manager.js";
 export {
   fetchCandidates,
+  hasAvailableSlot,
   isBlockedByNonTerminal,
   sortForDispatch,
 } from "./task-selector.js";

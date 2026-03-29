@@ -24,10 +24,10 @@ import {
 import type { AmbientMonitor } from "./ambient-monitor.js";
 import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 import type { ContextCompressor } from "./context-compressor.js";
+import { validateConfig as validateConfigPure } from "./config-validator.js";
 import {
-  ReconciliationCancelError,
-  StallError,
   TurnTimeoutError,
+  mapErrorToPhase as mapErrorToPhasePure,
 } from "./errors.js";
 import type { MCPManager } from "./mcp-manager.js";
 import type { PromptBuilder } from "./prompt-builder.js";
@@ -36,6 +36,7 @@ import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import type { TriageEngine } from "./triage-engine.js";
 import {
   fetchCandidates as fetchCandidatesPure,
+  hasAvailableSlot as hasAvailableSlotPure,
   isBlockedByNonTerminal as isBlockedByNonTerminalPure,
   sortForDispatch as sortForDispatchPure,
 } from "./task-selector.js";
@@ -302,18 +303,7 @@ export class Orchestrator extends EventEmitter {
    * SPEC §8.1 step 2: skip dispatch if config is invalid.
    */
   private validateConfig(): boolean {
-    const { config } = this.deps;
-
-    // Check tracker kind is set
-    if (!config.tracker.kind) return false;
-
-    // Check workspace root is set
-    if (!config.workspace.root) return false;
-
-    // Check polling interval is positive
-    if (config.polling.interval_ms <= 0) return false;
-
-    return true;
+    return validateConfigPure(this.deps.config).valid;
   }
 
   /**
@@ -692,26 +682,12 @@ export class Orchestrator extends EventEmitter {
    * SPEC §8.3: global limit + per-state limit.
    */
   private hasAvailableSlot(task: TaskMarkdown): boolean {
-    // Global limit
-    if (this.running.size >= this.deps.config.agent.max_concurrent_agents) {
-      return false;
-    }
-    // Per-state limit (SPEC §8.3)
-    const byState = this.deps.config.agent.max_concurrent_agents_by_state;
-    const stateKey = task.state.toLowerCase();
-    const stateLimit = byState[stateKey];
-    if (stateLimit != null) {
-      let count = 0;
-      for (const entry of this.running.values()) {
-        if (entry.task.state.toLowerCase() === stateKey) {
-          count++;
-        }
-      }
-      if (count >= stateLimit) {
-        return false;
-      }
-    }
-    return true;
+    return hasAvailableSlotPure(
+      task,
+      this.running.size,
+      this.running.values(),
+      this.deps.config.agent,
+    );
   }
 
   /**
@@ -743,11 +719,7 @@ export class Orchestrator extends EventEmitter {
    * Map an error to its corresponding RunAttempt terminal phase.
    */
   private mapErrorToPhase(error: unknown): RunAttemptPhase {
-    if (error instanceof TurnTimeoutError) return "timed_out";
-    if (error instanceof StallError) return "stalled";
-    if (error instanceof ReconciliationCancelError)
-      return "canceled_by_reconciliation";
-    return "failed";
+    return mapErrorToPhasePure(error);
   }
 
   /**
