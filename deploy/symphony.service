@@ -1,0 +1,24 @@
+[Unit]
+Description=Symphony Ambient Coding Orchestrator
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=<user>
+WorkingDirectory=/home/<user>/symphony-github
+EnvironmentFile=/etc/symphony/.env
+ExecStart=/usr/bin/node packages/server/dist/main.js
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/<user>/obsidian-vault /home/<user>/.symphony
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
