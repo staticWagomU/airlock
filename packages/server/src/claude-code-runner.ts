@@ -1,7 +1,11 @@
 import type {
   AgentEvent,
+  AgentRunnerInitOptions,
   AgentSession,
+  ApprovalPolicy,
   BaseSessionState,
+  SandboxMode,
+  TaskMarkdown,
 } from "@symphony/shared";
 import { BaseAgentRunner } from "./base-agent-runner.js";
 import {
@@ -17,6 +21,8 @@ import { claudeStreamEventSchema } from "./schemas/claude-cli-stream.js";
  */
 interface ClaudeSessionState extends BaseSessionState {
   process: CliProcess | null;
+  approvalPolicy?: ApprovalPolicy;
+  sandboxMode?: SandboxMode;
 }
 
 /**
@@ -69,6 +75,20 @@ export class ClaudeCodeRunner extends BaseAgentRunner<ClaudeSessionState> {
     };
   }
 
+  override async initialize(
+    workspace: string,
+    task: TaskMarkdown,
+    options?: AgentRunnerInitOptions,
+  ): Promise<AgentSession> {
+    const session = await super.initialize(workspace, task, options);
+    const state = this.sessions.get(session.sessionId);
+    if (state) {
+      state.approvalPolicy = options?.approvalPolicy;
+      state.sandboxMode = options?.sandboxMode;
+    }
+    return session;
+  }
+
   async *run(
     session: AgentSession,
     prompt: string,
@@ -84,13 +104,14 @@ export class ClaudeCodeRunner extends BaseAgentRunner<ClaudeSessionState> {
     const effectivePrompt = prompt || `Execute task ${session.taskId}`;
 
     // Spawn the claude CLI process
-    const args = [
-      "--print",
-      "--output-format",
-      "stream-json",
-      "-p",
-      effectivePrompt,
-    ];
+    const args = ["--print", "--output-format", "stream-json"];
+
+    // SPEC §10.5: Approval policy as CLI flag
+    if (state.approvalPolicy === "never") {
+      args.push("--dangerously-skip-permissions");
+    }
+
+    args.push("-p", effectivePrompt);
 
     const cliProcess = spawnCliProcess(
       {

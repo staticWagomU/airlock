@@ -8,6 +8,8 @@ import {
   agentToolSchema,
   approvalPolicySchema,
   baseSessionStateSchema,
+  createLiveSession,
+  liveSessionSchema,
   sandboxModeSchema,
   tokenUsageSchema,
 } from "../agent-runner.js";
@@ -314,6 +316,146 @@ describe("AgentRunner schemas", () => {
       expect(() =>
         agentRunnerConfigSchema.parse({ sandboxMode: "none" }),
       ).toThrow();
+    });
+  });
+
+  describe("liveSessionSchema", () => {
+    const validLiveSession = {
+      sessionId: "thread-001-turn-001",
+      threadId: "thread-001",
+      turnId: "turn-001",
+      agentPid: "12345",
+      lastAgentEvent: "token-usage",
+      lastAgentTimestamp: "2026-03-29T00:00:00Z",
+      lastAgentMessage: "Processing file...",
+      inputTokens: 100,
+      outputTokens: 50,
+      totalTokens: 150,
+      lastReportedInputTokens: 80,
+      lastReportedOutputTokens: 40,
+      lastReportedTotalTokens: 120,
+      turnCount: 3,
+    };
+
+    it("should validate a complete live session", () => {
+      expect(liveSessionSchema.parse(validLiveSession)).toEqual(
+        validLiveSession,
+      );
+    });
+
+    it("should reject negative token counts", () => {
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, inputTokens: -1 }),
+      ).toThrow();
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, outputTokens: -1 }),
+      ).toThrow();
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, totalTokens: -1 }),
+      ).toThrow();
+      expect(() =>
+        liveSessionSchema.parse({
+          ...validLiveSession,
+          lastReportedInputTokens: -1,
+        }),
+      ).toThrow();
+      expect(() =>
+        liveSessionSchema.parse({
+          ...validLiveSession,
+          lastReportedOutputTokens: -1,
+        }),
+      ).toThrow();
+      expect(() =>
+        liveSessionSchema.parse({
+          ...validLiveSession,
+          lastReportedTotalTokens: -1,
+        }),
+      ).toThrow();
+    });
+
+    it("should allow null for optional string fields", () => {
+      const withNulls = {
+        ...validLiveSession,
+        agentPid: null,
+        lastAgentEvent: null,
+        lastAgentTimestamp: null,
+        lastAgentMessage: null,
+      };
+      expect(liveSessionSchema.parse(withNulls)).toEqual(withNulls);
+    });
+
+    it("should reject missing required fields", () => {
+      expect(() => liveSessionSchema.parse({})).toThrow();
+      expect(() =>
+        liveSessionSchema.parse({ sessionId: "sess-001" }),
+      ).toThrow();
+    });
+
+    it("should reject empty sessionId", () => {
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, sessionId: "" }),
+      ).toThrow();
+    });
+
+    it("should reject empty threadId", () => {
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, threadId: "" }),
+      ).toThrow();
+    });
+
+    it("should reject empty turnId", () => {
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, turnId: "" }),
+      ).toThrow();
+    });
+
+    it("should reject negative turnCount", () => {
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, turnCount: -1 }),
+      ).toThrow();
+    });
+
+    it("should reject non-integer turnCount", () => {
+      expect(() =>
+        liveSessionSchema.parse({ ...validLiveSession, turnCount: 1.5 }),
+      ).toThrow();
+    });
+  });
+
+  describe("createLiveSession", () => {
+    it("should create session with correct sessionId format", () => {
+      const session = createLiveSession("thread-abc", "turn-xyz");
+      expect(session.sessionId).toBe("thread-abc-turn-xyz");
+    });
+
+    it("should set threadId and turnId correctly", () => {
+      const session = createLiveSession("thread-abc", "turn-xyz");
+      expect(session.threadId).toBe("thread-abc");
+      expect(session.turnId).toBe("turn-xyz");
+    });
+
+    it("should initialize all counters to zero", () => {
+      const session = createLiveSession("thread-001", "turn-001");
+      expect(session.inputTokens).toBe(0);
+      expect(session.outputTokens).toBe(0);
+      expect(session.totalTokens).toBe(0);
+      expect(session.lastReportedInputTokens).toBe(0);
+      expect(session.lastReportedOutputTokens).toBe(0);
+      expect(session.lastReportedTotalTokens).toBe(0);
+      expect(session.turnCount).toBe(0);
+    });
+
+    it("should initialize all nullable fields to null", () => {
+      const session = createLiveSession("thread-001", "turn-001");
+      expect(session.agentPid).toBeNull();
+      expect(session.lastAgentEvent).toBeNull();
+      expect(session.lastAgentTimestamp).toBeNull();
+      expect(session.lastAgentMessage).toBeNull();
+    });
+
+    it("should produce a valid LiveSession per schema", () => {
+      const session = createLiveSession("thread-001", "turn-001");
+      expect(liveSessionSchema.parse(session)).toEqual(session);
     });
   });
 });

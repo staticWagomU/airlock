@@ -25,8 +25,18 @@ export interface TokenUsage {
   total: number;
 }
 
+export interface AgentRunnerInitOptions {
+  readTimeoutMs?: number;
+  approvalPolicy?: ApprovalPolicy;
+  sandboxMode?: SandboxMode;
+}
+
 export interface AgentRunner {
-  initialize(workspace: string, task: TaskMarkdown): Promise<AgentSession>;
+  initialize(
+    workspace: string,
+    task: TaskMarkdown,
+    options?: AgentRunnerInitOptions,
+  ): Promise<AgentSession>;
   run(session: AgentSession, prompt: string): AsyncIterableIterator<AgentEvent>;
   cancel(session: AgentSession): Promise<void>;
   getStatus(session: AgentSession): Promise<AgentStatus>;
@@ -76,6 +86,64 @@ export const baseSessionStateSchema = z.object({
   tokenUsage: tokenUsageSchema,
   completedAt: z.number().optional(),
 });
+
+// --- Live Session (SPEC §4.1.6) ---
+
+export interface LiveSession {
+  sessionId: string;
+  threadId: string;
+  turnId: string;
+  agentPid: string | null;
+  lastAgentEvent: string | null;
+  lastAgentTimestamp: string | null;
+  lastAgentMessage: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  lastReportedInputTokens: number;
+  lastReportedOutputTokens: number;
+  lastReportedTotalTokens: number;
+  turnCount: number;
+}
+
+export const liveSessionSchema = z.object({
+  sessionId: z.string().min(1),
+  threadId: z.string().min(1),
+  turnId: z.string().min(1),
+  agentPid: z.string().nullable(),
+  lastAgentEvent: z.string().nullable(),
+  lastAgentTimestamp: z.string().nullable(),
+  lastAgentMessage: z.string().nullable(),
+  inputTokens: z.number().nonnegative(),
+  outputTokens: z.number().nonnegative(),
+  totalTokens: z.number().nonnegative(),
+  lastReportedInputTokens: z.number().nonnegative(),
+  lastReportedOutputTokens: z.number().nonnegative(),
+  lastReportedTotalTokens: z.number().nonnegative(),
+  turnCount: z.number().int().nonnegative(),
+});
+
+export function createLiveSession(
+  threadId: string,
+  turnId: string,
+): LiveSession {
+  return {
+    sessionId: `${threadId}-${turnId}`,
+    threadId,
+    turnId,
+    agentPid: null,
+    lastAgentEvent: null,
+    lastAgentTimestamp: null,
+    lastAgentMessage: null,
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+    lastReportedInputTokens: 0,
+    lastReportedOutputTokens: 0,
+    lastReportedTotalTokens: 0,
+    turnCount: 0,
+  };
+}
 
 // --- Additional types for ambient agent design ---
 

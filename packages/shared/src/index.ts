@@ -5,6 +5,7 @@ export {
   type AgentEventType,
   type AgentRunner,
   type AgentRunnerConfig,
+  type AgentRunnerInitOptions,
   type AgentSession,
   type AgentStatus,
   type AgentTool,
@@ -18,6 +19,9 @@ export {
   approvalPolicySchema,
   type BaseSessionState,
   baseSessionStateSchema,
+  createLiveSession,
+  type LiveSession,
+  liveSessionSchema,
   type SandboxMode,
   sandboxModeSchema,
   type TokenUsage,
@@ -63,6 +67,24 @@ export {
   memoryEntrySchema,
   memoryFilterSchema,
 } from "./memory.js";
+export {
+  type AggregateTotals,
+  aggregateTotalsSchema,
+  CLAIM_STATES,
+  type ClaimState,
+  claimStateSchema,
+  type RateLimitSnapshot,
+  rateLimitSnapshotSchema,
+} from "./orchestration-state.js";
+export {
+  isTerminalPhase,
+  RUN_ATTEMPT_PHASES,
+  type RunAttempt,
+  type RunAttemptPhase,
+  runAttemptPhaseSchema,
+  runAttemptSchema,
+  TERMINAL_PHASES,
+} from "./run-attempt.js";
 export {
   type RetryEntry,
   type RunningEntry,

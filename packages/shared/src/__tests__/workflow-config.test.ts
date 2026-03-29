@@ -42,6 +42,17 @@ describe("WorkflowConfig", () => {
         agent: {
           max_concurrent_agents: 5,
           max_retry_backoff_ms: 60000,
+          max_concurrent_agents_by_state: {},
+          max_turns: 20,
+        },
+        codex: {
+          command: "codex app-server",
+          approval_policy: "never",
+          thread_sandbox: "workspace-write",
+          turn_sandbox_policy: "workspace-write",
+          turn_timeout_ms: 3600000,
+          read_timeout_ms: 5000,
+          stall_timeout_ms: 300000,
         },
       };
       const result = workflowConfigSchema.parse(config);

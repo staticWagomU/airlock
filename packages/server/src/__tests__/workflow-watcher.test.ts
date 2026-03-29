@@ -317,7 +317,8 @@ describe("Orchestrator.updateConfig", () => {
     polling: { interval_ms: 5000 },
     workspace: { root: "/tmp/symphonytest" },
     hooks: { timeout_ms: 5000 },
-    agent: { max_concurrent_agents: 2, max_retry_backoff_ms: 60000 },
+    agent: { max_concurrent_agents: 2, max_retry_backoff_ms: 60000, max_concurrent_agents_by_state: {}, max_turns: 20 },
+    codex: { command: "codex app-server", approval_policy: "never", thread_sandbox: "workspace-write", turn_sandbox_policy: "workspace-write", turn_timeout_ms: 3600000, read_timeout_ms: 5000, stall_timeout_ms: 300000 },
   };
 
   let deps: OrchestratorDeps;
@@ -347,7 +348,7 @@ describe("Orchestrator.updateConfig", () => {
     const newConfig: WorkflowConfig = {
       ...defaultConfig,
       polling: { interval_ms: 10000 },
-      agent: { max_concurrent_agents: 4, max_retry_backoff_ms: 120000 },
+      agent: { max_concurrent_agents: 4, max_retry_backoff_ms: 120000, max_concurrent_agents_by_state: {}, max_turns: 20 },
     };
 
     orchestrator.updateConfig(newConfig);

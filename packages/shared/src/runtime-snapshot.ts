@@ -1,10 +1,18 @@
 import { z } from "zod";
-import type { AgentSession, TokenUsage } from "./agent-runner.js";
-import { agentSessionSchema, tokenUsageSchema } from "./agent-runner.js";
+import type { AgentSession, LiveSession, TokenUsage } from "./agent-runner.js";
+import {
+  agentSessionSchema,
+  liveSessionSchema,
+  tokenUsageSchema,
+} from "./agent-runner.js";
+import type { RunAttempt } from "./run-attempt.js";
+import { runAttemptSchema } from "./run-attempt.js";
 import type { InboxEntry } from "./inbox-entry.js";
 import { inboxEntrySchema } from "./inbox-entry.js";
 import type { TaskMarkdown } from "./task-markdown.js";
 import { taskMarkdownSchema } from "./task-markdown.js";
+import type { AggregateTotals, RateLimitSnapshot } from "./orchestration-state.js";
+import { aggregateTotalsSchema, rateLimitSnapshotSchema } from "./orchestration-state.js";
 
 export interface TriageResult {
   entry: InboxEntry;
@@ -23,27 +31,37 @@ export const triageResultSchema = z.object({
 export interface RunningEntry {
   task: TaskMarkdown;
   session: AgentSession;
+  liveSession: LiveSession;
+  runAttempt: RunAttempt;
   startedAt: string;
 }
 
 export const runningEntrySchema = z.object({
   task: taskMarkdownSchema,
   session: agentSessionSchema,
+  liveSession: liveSessionSchema,
+  runAttempt: runAttemptSchema,
   startedAt: z.string().datetime(),
 });
 
 export interface RetryEntry {
   taskId: string;
+  identifier: string;
   attempt: number;
-  dueAt: string;
+  dueAtMs: number;
+  timerHandle: unknown;
   error: string | null;
+  isContinuation: boolean;
 }
 
 export const retryEntrySchema = z.object({
   taskId: z.string().min(1),
+  identifier: z.string().min(1),
   attempt: z.number().int().positive(),
-  dueAt: z.string().datetime(),
+  dueAtMs: z.number().nonnegative(),
+  timerHandle: z.unknown(),
   error: z.string().nullable(),
+  isContinuation: z.boolean(),
 });
 
 export interface RuntimeSnapshot {
@@ -56,6 +74,9 @@ export interface RuntimeSnapshot {
   awaitingDecision: TriageResult[];
   tokenTotals: TokenUsage;
   timestamp: string;
+  completed: string[];
+  codexTotals: AggregateTotals;
+  codexRateLimits: RateLimitSnapshot | null;
 }
 
 export const runtimeSnapshotSchema = z.object({
@@ -68,4 +89,7 @@ export const runtimeSnapshotSchema = z.object({
   awaitingDecision: z.array(triageResultSchema),
   tokenTotals: tokenUsageSchema,
   timestamp: z.string().datetime(),
+  completed: z.array(z.string()),
+  codexTotals: aggregateTotalsSchema,
+  codexRateLimits: rateLimitSnapshotSchema.nullable(),
 });

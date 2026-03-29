@@ -34,6 +34,32 @@ const validSession = {
   taskId: "task-001",
 };
 
+const validLiveSession = {
+  sessionId: "thread-001-turn-001",
+  threadId: "thread-001",
+  turnId: "turn-001",
+  agentPid: null,
+  lastAgentEvent: null,
+  lastAgentTimestamp: null,
+  lastAgentMessage: null,
+  inputTokens: 0,
+  outputTokens: 0,
+  totalTokens: 0,
+  lastReportedInputTokens: 0,
+  lastReportedOutputTokens: 0,
+  lastReportedTotalTokens: 0,
+  turnCount: 0,
+};
+
+const validRunAttempt = {
+  taskId: "task-001",
+  taskIdentifier: "task-001",
+  attempt: null,
+  workspacePath: "/workspaces/my-app",
+  startedAt: ts,
+  phase: "streaming_turn" as const,
+};
+
 describe("RuntimeSnapshot", () => {
   describe("triageResultSchema", () => {
     it("should validate a complete triage result", () => {
@@ -78,6 +104,8 @@ describe("RuntimeSnapshot", () => {
       const entry = {
         task: validTask,
         session: validSession,
+        liveSession: validLiveSession,
+        runAttempt: validRunAttempt,
         startedAt: ts,
       };
       expect(runningEntrySchema.parse(entry)).toEqual(entry);
@@ -88,6 +116,8 @@ describe("RuntimeSnapshot", () => {
         runningEntrySchema.parse({
           task: validTask,
           session: validSession,
+          liveSession: validLiveSession,
+          runAttempt: validRunAttempt,
           startedAt: "not-a-date",
         }),
       ).toThrow();
@@ -97,6 +127,8 @@ describe("RuntimeSnapshot", () => {
       expect(() =>
         runningEntrySchema.parse({
           task: validTask,
+          liveSession: validLiveSession,
+          runAttempt: validRunAttempt,
           startedAt: ts,
         }),
       ).toThrow();
@@ -107,9 +139,12 @@ describe("RuntimeSnapshot", () => {
     it("should validate a complete retry entry", () => {
       const entry = {
         taskId: "task-001",
+        identifier: "task-001",
         attempt: 1,
-        dueAt: ts,
+        dueAtMs: 1700000000000,
+        timerHandle: null,
         error: "Agent timeout",
+        isContinuation: false,
       };
       expect(retryEntrySchema.parse(entry)).toEqual(entry);
     });
@@ -117,9 +152,12 @@ describe("RuntimeSnapshot", () => {
     it("should accept null error", () => {
       const entry = {
         taskId: "task-001",
+        identifier: "task-001",
         attempt: 1,
-        dueAt: ts,
+        dueAtMs: 1700000000000,
+        timerHandle: null,
         error: null,
+        isContinuation: false,
       };
       expect(retryEntrySchema.parse(entry)).toEqual(entry);
     });
@@ -128,15 +166,25 @@ describe("RuntimeSnapshot", () => {
       expect(() =>
         retryEntrySchema.parse({
           taskId: "task-001",
+          identifier: "task-001",
           attempt: 0,
-          dueAt: ts,
+          dueAtMs: 1700000000000,
+          timerHandle: null,
           error: null,
+          isContinuation: false,
         }),
       ).toThrow();
     });
   });
 
   describe("runtimeSnapshotSchema", () => {
+    const emptyCodexTotals = {
+      inputTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+      secondsRunning: 0,
+    };
+
     it("should validate a complete snapshot", () => {
       const snapshot = {
         pollIntervalMs: 5000,
@@ -145,6 +193,8 @@ describe("RuntimeSnapshot", () => {
           "task-001": {
             task: validTask,
             session: validSession,
+            liveSession: validLiveSession,
+            runAttempt: validRunAttempt,
             startedAt: ts,
           },
         },
@@ -152,9 +202,12 @@ describe("RuntimeSnapshot", () => {
         retryAttempts: {
           "task-003": {
             taskId: "task-003",
+            identifier: "task-003",
             attempt: 2,
-            dueAt: ts,
+            dueAtMs: 1700000000000,
+            timerHandle: null,
             error: "timeout",
+            isContinuation: false,
           },
         },
         pendingTriage: [{ description: "new task", raw: "new task" }],
@@ -168,6 +221,9 @@ describe("RuntimeSnapshot", () => {
         ],
         tokenTotals: { input: 1000, output: 500, total: 1500 },
         timestamp: ts,
+        completed: [],
+        codexTotals: emptyCodexTotals,
+        codexRateLimits: null,
       };
       const result = runtimeSnapshotSchema.parse(snapshot);
       expect(result.pollIntervalMs).toBe(5000);
@@ -185,6 +241,9 @@ describe("RuntimeSnapshot", () => {
         awaitingDecision: [],
         tokenTotals: { input: 0, output: 0, total: 0 },
         timestamp: ts,
+        completed: [],
+        codexTotals: emptyCodexTotals,
+        codexRateLimits: null,
       };
       expect(runtimeSnapshotSchema.parse(snapshot)).toEqual(snapshot);
     });
@@ -201,6 +260,9 @@ describe("RuntimeSnapshot", () => {
           awaitingDecision: [],
           tokenTotals: { input: 0, output: 0, total: 0 },
           timestamp: ts,
+          completed: [],
+          codexTotals: emptyCodexTotals,
+          codexRateLimits: null,
         }),
       ).toThrow();
     });

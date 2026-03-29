@@ -21,6 +21,9 @@ const sampleSnapshot: RuntimeSnapshot = {
   awaitingDecision: [],
   tokenTotals: { input: 0, output: 0, total: 0 },
   timestamp: "2026-01-01T00:00:00.000Z",
+  completed: [],
+  codexTotals: { inputTokens: 0, outputTokens: 0, totalTokens: 0, secondsRunning: 0 },
+  codexRateLimits: null,
 };
 
 const sampleTask: TaskMarkdown = {

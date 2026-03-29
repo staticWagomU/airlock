@@ -1,12 +1,14 @@
 import type {
   AgentEvent,
   AgentRunner,
+  AgentRunnerInitOptions,
   AgentSession,
   AgentStatus,
   BaseSessionState,
   TaskMarkdown,
   TokenUsage,
 } from "@symphony/shared";
+import { ReadTimeoutError } from "./errors.js";
 
 /**
  * Abstract base class for AgentRunner implementations.
@@ -39,6 +41,7 @@ export abstract class BaseAgentRunner<
   async initialize(
     workspace: string,
     task: TaskMarkdown,
+    options?: AgentRunnerInitOptions,
   ): Promise<AgentSession> {
     const sessionId = crypto.randomUUID().slice(0, 8);
     const session: AgentSession = {
@@ -50,6 +53,15 @@ export abstract class BaseAgentRunner<
     };
 
     this.sessions.set(sessionId, this.createInitialState(session));
+
+    // SPEC §10.6: read timeout for session initialization
+    if (options?.readTimeoutMs != null && options.readTimeoutMs > 0) {
+      const timeout = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new ReadTimeoutError()), options.readTimeoutMs);
+      });
+      await Promise.race([Promise.resolve(), timeout]);
+    }
+
     return session;
   }
 

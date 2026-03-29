@@ -1,7 +1,11 @@
 import type {
   AgentEvent,
+  AgentRunnerInitOptions,
   AgentSession,
+  ApprovalPolicy,
   BaseSessionState,
+  SandboxMode,
+  TaskMarkdown,
 } from "@symphony/shared";
 import { BaseAgentRunner } from "./base-agent-runner.js";
 import {
@@ -94,6 +98,8 @@ export class MockOpenAIClient implements OpenAIClient {
 interface CodexSessionState extends BaseSessionState {
   responseId: string | null;
   abortController: AbortController | null;
+  approvalPolicy?: ApprovalPolicy;
+  sandboxMode?: SandboxMode;
 }
 
 /**
@@ -126,6 +132,20 @@ export class CodexRunner extends BaseAgentRunner<CodexSessionState> {
     };
   }
 
+  override async initialize(
+    workspace: string,
+    task: TaskMarkdown,
+    options?: AgentRunnerInitOptions,
+  ): Promise<AgentSession> {
+    const session = await super.initialize(workspace, task, options);
+    const state = this.sessions.get(session.sessionId);
+    if (state) {
+      state.approvalPolicy = options?.approvalPolicy;
+      state.sandboxMode = options?.sandboxMode;
+    }
+    return session;
+  }
+
   async *run(
     session: AgentSession,
     prompt: string,
@@ -149,9 +169,15 @@ export class CodexRunner extends BaseAgentRunner<CodexSessionState> {
     };
 
     try {
+      // SPEC §10.5: Include sandbox mode in instructions
+      const sandboxInfo = state.sandboxMode
+        ? ` Sandbox mode: ${state.sandboxMode}.`
+        : "";
+      const instructions = `You are an autonomous coding agent. Workspace: ${session.workspacePath}${sandboxInfo}`;
+
       const stream = this.client.createResponse({
         model: this.model,
-        instructions: `You are an autonomous coding agent. Workspace: ${session.workspacePath}`,
+        instructions,
         input: effectivePrompt,
       });
 

@@ -22,6 +22,17 @@ export interface WorkflowConfig {
   agent: {
     max_concurrent_agents: number;
     max_retry_backoff_ms: number;
+    max_concurrent_agents_by_state: Record<string, number>;
+    max_turns: number;
+  };
+  codex: {
+    command: string;
+    approval_policy: string;
+    thread_sandbox: string;
+    turn_sandbox_policy: string;
+    turn_timeout_ms: number;
+    read_timeout_ms: number;
+    stall_timeout_ms: number;
   };
   memory?: {
     enabled: boolean;
@@ -74,6 +85,19 @@ export const workflowConfigSchema = z.object({
     .object({
       max_concurrent_agents: z.number().positive().default(10),
       max_retry_backoff_ms: z.number().positive().default(300000),
+      max_concurrent_agents_by_state: z.record(z.number().nonnegative()).default({}),
+      max_turns: z.number().positive().default(20),
+    })
+    .default({}),
+  codex: z
+    .object({
+      command: z.string().default("codex app-server"),
+      approval_policy: z.string().default("never"),
+      thread_sandbox: z.string().default("workspace-write"),
+      turn_sandbox_policy: z.string().default("workspace-write"),
+      turn_timeout_ms: z.number().positive().default(3600000),
+      read_timeout_ms: z.number().positive().default(5000),
+      stall_timeout_ms: z.number().nonnegative().default(300000),
     })
     .default({}),
   memory: z
