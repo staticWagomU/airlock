@@ -77,15 +77,22 @@ export { WorkflowWatcher } from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
 
-/**
- * Create and start the Symphony server.
- */
-export function createServer(config: {
+export interface ServerConfig {
   inboxPath: string;
   tasksDir: string;
   workflowPath: string;
   port?: number;
-}): { start: () => Promise<void>; stop: () => Promise<void> } {
+}
+
+export interface ServerHandle {
+  start: () => Promise<void>;
+  stop: () => Promise<void>;
+}
+
+/**
+ * Create and start the Symphony server.
+ */
+export function createServer(config: ServerConfig): ServerHandle {
   const port = config.port ?? 3000;
 
   let orchestrator: Orchestrator;
