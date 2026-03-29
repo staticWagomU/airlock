@@ -1,143 +1,21 @@
 import type {
-  AgentRunner,
-  AgentStatus,
   InboxEntry,
   ServerEvent,
   TaskMarkdown,
-  TokenUsage,
   WorkflowConfig,
 } from "@symphony/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AmbientMonitor } from "../ambient-monitor.js";
 import { Orchestrator, type OrchestratorDeps } from "../orchestrator.js";
-import type { TaskMarkdownManager } from "../task-markdown-manager.js";
-import type { TriageEngine } from "../triage-engine.js";
-import type { WorkspaceManager } from "../workspace-manager.js";
-
-// Helper to create a mock monitor
-function createMockMonitor(): AmbientMonitor {
-  const callbacks: ((entries: InboxEntry[]) => void)[] = [];
-  return {
-    start: vi.fn(),
-    stop: vi.fn().mockResolvedValue(undefined),
-    onNewEntries: vi.fn((cb: (entries: InboxEntry[]) => void) => {
-      callbacks.push(cb);
-    }),
-    _triggerEntries(entries: InboxEntry[]) {
-      for (const cb of callbacks) cb(entries);
-    },
-  } as unknown as AmbientMonitor & {
-    _triggerEntries: (entries: InboxEntry[]) => void;
-  };
-}
-
-function createMockTriage(): TriageEngine {
-  return {
-    analyze: vi.fn().mockImplementation(async (entry: InboxEntry) => ({
-      entry,
-      suggestion: entry.mode === "ai" ? "ai" : "human",
-      confidence: "high" as const,
-      reason: "Mock triage",
-    })),
-  } as unknown as TriageEngine;
-}
-
-function createMockTaskManager(): TaskMarkdownManager {
-  return {
-    listTasks: vi.fn().mockResolvedValue([]),
-    readTask: vi.fn(),
-    writeTask: vi.fn(),
-    updateTaskState: vi.fn(),
-    createTaskFromInboxEntry: vi
-      .fn()
-      .mockImplementation(async (entry: InboxEntry) => ({
-        id: "new-task",
-        source_line: entry.raw,
-        state: "unclaimed",
-        mode: entry.mode ?? "human",
-        repo: entry.repo ?? "",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-      })),
-  } as unknown as TaskMarkdownManager;
-}
-
-function createMockWorkspaceManager(): WorkspaceManager {
-  return {
-    createWorkspace: vi.fn().mockResolvedValue({
-      path: "/tmp/workspace/task-001",
-      created: true,
-    }),
-    removeWorkspace: vi.fn().mockResolvedValue(undefined),
-    runHook: vi.fn().mockResolvedValue({ stdout: "", stderr: "" }),
-  } as unknown as WorkspaceManager;
-}
-
-function createMockAgentRunner(): AgentRunner {
-  return {
-    initialize: vi
-      .fn()
-      .mockImplementation(async (_ws: string, task: TaskMarkdown) => ({
-        sessionId: "sess-001",
-        threadId: "thread-001",
-        turnId: "turn-001",
-        workspacePath: "/tmp/workspace",
-        taskId: task.id,
-      })),
-    run: vi.fn().mockImplementation(async function* () {
-      yield {
-        type: "log" as const,
-        timestamp: new Date().toISOString(),
-        payload: { message: "Mock log" },
-      };
-      yield {
-        type: "status-change" as const,
-        timestamp: new Date().toISOString(),
-        payload: { status: "completed" },
-      };
-    }),
-    cancel: vi.fn().mockResolvedValue(undefined),
-    getStatus: vi.fn().mockResolvedValue("running" as AgentStatus),
-    getTokenUsage: vi
-      .fn()
-      .mockResolvedValue({ input: 10, output: 5, total: 15 } as TokenUsage),
-    cleanup: vi.fn(),
-  };
-}
-
-const defaultConfig: WorkflowConfig = {
-  tracker: {
-    kind: "inbox",
-    active_states: ["unclaimed", "claimed", "running", "review"],
-    terminal_states: ["done", "cancelled"],
-  },
-  polling: { interval_ms: 100 },
-  workspace: { root: "/tmp/symphonytest" },
-  hooks: { timeout_ms: 5000 },
-  agent: {
-    max_concurrent_agents: 2,
-    max_retry_backoff_ms: 60000,
-    max_concurrent_agents_by_state: {},
-    max_turns: 20,
-  },
-  codex: {
-    command: "codex app-server",
-    approval_policy: "never",
-    thread_sandbox: "workspace-write",
-    turn_sandbox_policy: "workspace-write",
-    turn_timeout_ms: 3600000,
-    read_timeout_ms: 5000,
-    stall_timeout_ms: 300000,
-  },
-};
+import {
+  createMockAgentRunner,
+  createMockMonitor,
+  createMockTaskManager,
+  createMockTriage,
+  createMockWorkspaceManager,
+  defaultConfig,
+  makeTask,
+} from "./test-helpers.js";
 
 describe("Orchestrator", () => {
   let deps: OrchestratorDeps;
@@ -818,27 +696,7 @@ describe("Orchestrator", () => {
       agent: { ...defaultConfig.agent, max_concurrent_agents: 10 },
     };
 
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should dispatch higher priority (lower number) tasks first", async () => {
       const tasks = [
@@ -983,27 +841,7 @@ describe("Orchestrator", () => {
   });
 
   describe("per-state concurrent execution limits (SPEC §8.3)", () => {
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should skip candidates when per-state limit is reached", async () => {
       // Global limit not reached, but per-state limit for unclaimed is 1
@@ -1139,27 +977,7 @@ describe("Orchestrator", () => {
   });
 
   describe("blocker detection (SPEC §8.2)", () => {
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should not dispatch tasks blocked by non-terminal tasks", async () => {
       const taskA = makeTask({
@@ -1317,27 +1135,7 @@ describe("Orchestrator", () => {
   });
 
   describe("continuation retry (SPEC §8.4)", () => {
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should schedule continuation retry with 1s delay after normal exit", async () => {
       const task = makeTask({ id: "task-cont-retry" });
@@ -1579,27 +1377,7 @@ describe("Orchestrator", () => {
   });
 
   describe("stall detection (SPEC §8.5)", () => {
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should cancel stalled agents when stall_timeout_ms exceeded", async () => {
       // Use very short stall timeout for fast testing
@@ -1713,27 +1491,7 @@ describe("Orchestrator", () => {
   });
 
   describe("releaseClaim (SPEC §8.4)", () => {
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should release claim and add to completed set when task is no longer eligible", async () => {
       const task = makeTask({ id: "task-release" });
@@ -1995,27 +1753,7 @@ describe("Orchestrator", () => {
   });
 
   describe("workerAttempt phase transitions (SPEC §7.2)", () => {
-    function makeTask(
-      overrides: Partial<TaskMarkdown> & { id: string },
-    ): TaskMarkdown {
-      return {
-        source_line: "Test",
-        state: "unclaimed",
-        mode: "ai",
-        repo: "test",
-        host: "",
-        agent: "",
-        priority: 0,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        workspace: "",
-        branch: "",
-        blocked_by: [],
-        retry_count: 0,
-        lease_token: null,
-        ...overrides,
-      };
-    }
+
 
     it("should reach succeeded phase on normal completion", async () => {
       const task = makeTask({ id: "task-succeed" });
