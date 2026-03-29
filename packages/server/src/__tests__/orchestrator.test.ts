@@ -696,8 +696,6 @@ describe("Orchestrator", () => {
       agent: { ...defaultConfig.agent, max_concurrent_agents: 10 },
     };
 
-
-
     it("should dispatch higher priority (lower number) tasks first", async () => {
       const tasks = [
         makeTask({ id: "p3-task", priority: 3 }),
@@ -841,8 +839,6 @@ describe("Orchestrator", () => {
   });
 
   describe("per-state concurrent execution limits (SPEC §8.3)", () => {
-
-
     it("should skip candidates when per-state limit is reached", async () => {
       // Global limit not reached, but per-state limit for unclaimed is 1
       const config: WorkflowConfig = {
@@ -977,8 +973,6 @@ describe("Orchestrator", () => {
   });
 
   describe("blocker detection (SPEC §8.2)", () => {
-
-
     it("should not dispatch tasks blocked by non-terminal tasks", async () => {
       const taskA = makeTask({
         id: "task-a",
@@ -1135,8 +1129,6 @@ describe("Orchestrator", () => {
   });
 
   describe("continuation retry (SPEC §8.4)", () => {
-
-
     it("should schedule continuation retry with 1s delay after normal exit", async () => {
       const task = makeTask({ id: "task-cont-retry" });
 
@@ -1346,7 +1338,7 @@ describe("Orchestrator", () => {
 
       // To verify this at runtime, re-dispatch the task and fail it again.
       // Make the task available again for dispatch.
-      const taskRerun = makeTask({
+      const _taskRerun = makeTask({
         id: "task-cap-retry",
         state: "unclaimed",
       });
@@ -1377,14 +1369,12 @@ describe("Orchestrator", () => {
   });
 
   describe("stall detection (SPEC §8.5)", () => {
-
-
     it("should cancel stalled agents when stall_timeout_ms exceeded", async () => {
       // Use very short stall timeout for fast testing
       const configStall = {
         ...defaultConfig,
         codex: {
-          ...defaultConfig.codex!,
+          ...(defaultConfig.codex ?? {}),
           stall_timeout_ms: 100,
         },
       };
@@ -1448,7 +1438,7 @@ describe("Orchestrator", () => {
       const configNoStall = {
         ...defaultConfig,
         codex: {
-          ...defaultConfig.codex!,
+          ...(defaultConfig.codex ?? {}),
           stall_timeout_ms: 0,
         },
       };
@@ -1491,8 +1481,6 @@ describe("Orchestrator", () => {
   });
 
   describe("releaseClaim (SPEC §8.4)", () => {
-
-
     it("should release claim and add to completed set when task is no longer eligible", async () => {
       const task = makeTask({ id: "task-release" });
 
@@ -1753,8 +1741,6 @@ describe("Orchestrator", () => {
   });
 
   describe("workerAttempt phase transitions (SPEC §7.2)", () => {
-
-
     it("should reach succeeded phase on normal completion", async () => {
       const task = makeTask({ id: "task-succeed" });
 
@@ -1876,7 +1862,7 @@ describe("Orchestrator", () => {
       const configWithPolicy = {
         ...defaultConfig,
         codex: {
-          ...defaultConfig.codex!,
+          ...(defaultConfig.codex ?? {}),
           approval_policy: "on-failure",
           thread_sandbox: "read-only",
           read_timeout_ms: 8000,

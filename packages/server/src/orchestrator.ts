@@ -23,23 +23,22 @@ import {
 } from "@symphony/shared";
 import type { AmbientMonitor } from "./ambient-monitor.js";
 import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
-import type { ContextCompressor } from "./context-compressor.js";
 import { validateConfig as validateConfigPure } from "./config-validator.js";
+import type { ContextCompressor } from "./context-compressor.js";
 import {
-  TurnTimeoutError,
   mapErrorToPhase as mapErrorToPhasePure,
+  TurnTimeoutError,
 } from "./errors.js";
 import type { MCPManager } from "./mcp-manager.js";
 import type { PromptBuilder } from "./prompt-builder.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
-import type { TriageEngine } from "./triage-engine.js";
 import {
   fetchCandidates as fetchCandidatesPure,
   hasAvailableSlot as hasAvailableSlotPure,
-  isBlockedByNonTerminal as isBlockedByNonTerminalPure,
   sortForDispatch as sortForDispatchPure,
 } from "./task-selector.js";
+import type { TriageEngine } from "./triage-engine.js";
 import type { WorkspaceManager } from "./workspace-manager.js";
 
 export interface OrchestratorDeps {
@@ -618,30 +617,6 @@ export class Orchestrator extends EventEmitter {
     }
     this.retryAttempts.delete(taskId);
     this.completed.add(taskId);
-  }
-
-  /**
-   * Check if a task is blocked by non-terminal dependencies.
-   * SPEC §8.2: "If the issue state is Todo, do not dispatch when any blocker is non-terminal."
-   * In this project, "unclaimed" corresponds to SPEC's "Todo".
-   */
-  private async isBlockedByNonTerminal(task: TaskMarkdown): Promise<boolean> {
-    if (task.state !== "unclaimed") return false;
-    if (!task.blocked_by || task.blocked_by.length === 0) return false;
-
-    try {
-      const allTasks = await this.deps.taskManager.listTasks(
-        this.deps.tasksDir,
-      );
-      const taskMap = new Map(allTasks.map((t) => [t.id, t]));
-      const getTaskState = (taskId: string) => taskMap.get(taskId)?.state;
-
-      return isBlockedByNonTerminalPure(task, getTaskState);
-    } catch {
-      // On error, assume not blocked (resilient approach)
-    }
-
-    return false;
   }
 
   /**

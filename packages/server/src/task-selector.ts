@@ -1,7 +1,7 @@
 import {
+  isTerminalState,
   type TaskMarkdown,
   type TaskState,
-  isTerminalState,
 } from "@symphony/shared";
 
 /**
@@ -112,9 +112,7 @@ export function fetchCandidates(
 ): TaskMarkdown[] {
   const candidates = tasks.filter(
     (t) =>
-      t.state === "unclaimed" &&
-      !claimedIds.has(t.id) &&
-      !runningIds.has(t.id),
+      t.state === "unclaimed" && !claimedIds.has(t.id) && !runningIds.has(t.id),
   );
 
   // SPEC §8.2: Filter out tasks blocked by non-terminal dependencies

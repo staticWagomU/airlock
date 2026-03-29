@@ -16,6 +16,7 @@ import { WorkflowWatcher } from "./workflow-watcher.js";
 import { WorkspaceManager } from "./workspace-manager.js";
 import { WsServer } from "./ws-server.js";
 
+// Re-export all modules
 export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
 export type { ApiDeps } from "./api.js";
@@ -40,14 +41,13 @@ export { loadConfig, loadConfigFromEnv } from "./config-loader.js";
 export { validateConfig } from "./config-validator.js";
 export { ContextCompressor } from "./context-compressor.js";
 export {
+  mapErrorToPhase,
   ReadTimeoutError,
   ReconciliationCancelError,
   StallError,
   TurnTimeoutError,
   UserInputRequiredError,
-  mapErrorToPhase,
 } from "./errors.js";
-// Re-export all modules
 export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
 export type {
   LLMTriageClient,
