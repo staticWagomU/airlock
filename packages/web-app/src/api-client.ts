@@ -5,7 +5,23 @@ import type {
   TaskMarkdown,
 } from "@symphony/shared";
 
-const BASE_URL = "/api/v1";
+/** サーバーの base URL を取得する。Electron では window.__SYMPHONY_CONFIG__ 経由で注入される。 */
+function getBaseUrl(): string {
+  if (
+    typeof window !== "undefined" &&
+    (window as Record<string, unknown>).__SYMPHONY_CONFIG__ != null
+  ) {
+    const cfg = (window as Record<string, unknown>).__SYMPHONY_CONFIG__ as {
+      serverUrl?: string;
+    };
+    if (cfg.serverUrl) {
+      return `${cfg.serverUrl}/api/v1`;
+    }
+  }
+  return "/api/v1";
+}
+
+const BASE_URL = getBaseUrl();
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
