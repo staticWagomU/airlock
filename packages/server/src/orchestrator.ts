@@ -34,6 +34,11 @@ import type { PromptBuilder } from "./prompt-builder.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import type { TriageEngine } from "./triage-engine.js";
+import {
+  fetchCandidates as fetchCandidatesPure,
+  isBlockedByNonTerminal as isBlockedByNonTerminalPure,
+  sortForDispatch as sortForDispatchPure,
+} from "./task-selector.js";
 import type { WorkspaceManager } from "./workspace-manager.js";
 
 export interface OrchestratorDeps {
@@ -639,13 +644,9 @@ export class Orchestrator extends EventEmitter {
         this.deps.tasksDir,
       );
       const taskMap = new Map(allTasks.map((t) => [t.id, t]));
+      const getTaskState = (taskId: string) => taskMap.get(taskId)?.state;
 
-      for (const blockerId of task.blocked_by) {
-        const blocker = taskMap.get(blockerId);
-        if (blocker && !isTerminalState(blocker.state)) {
-          return true;
-        }
-      }
+      return isBlockedByNonTerminalPure(task, getTaskState);
     } catch {
       // On error, assume not blocked (resilient approach)
     }
@@ -661,22 +662,16 @@ export class Orchestrator extends EventEmitter {
       const allTasks = await this.deps.taskManager.listTasks(
         this.deps.tasksDir,
       );
-      const candidates = allTasks.filter(
-        (t) =>
-          t.state === "unclaimed" &&
-          !this.claimed.has(t.id) &&
-          !this.running.has(t.id),
-      );
+      const taskMap = new Map(allTasks.map((t) => [t.id, t]));
+      const getTaskState = (taskId: string) => taskMap.get(taskId)?.state;
+      const runningIds = new Set(this.running.keys());
 
-      // SPEC §8.2: Filter out tasks blocked by non-terminal dependencies
-      const unblocked: TaskMarkdown[] = [];
-      for (const task of candidates) {
-        const blocked = await this.isBlockedByNonTerminal(task);
-        if (!blocked) {
-          unblocked.push(task);
-        }
-      }
-      return unblocked;
+      return fetchCandidatesPure(
+        allTasks,
+        this.claimed,
+        runningIds,
+        getTaskState,
+      );
     } catch {
       return [];
     }
@@ -689,17 +684,7 @@ export class Orchestrator extends EventEmitter {
    * 3. identifier (id) lexicographic tie-breaker
    */
   private sortForDispatch(candidates: TaskMarkdown[]): TaskMarkdown[] {
-    return [...candidates].sort((a, b) => {
-      // Priority ascending, null sorts last
-      const pa = a.priority ?? Number.MAX_SAFE_INTEGER;
-      const pb = b.priority ?? Number.MAX_SAFE_INTEGER;
-      if (pa !== pb) return pa - pb;
-      // created_at oldest first
-      const ca = a.created_at.localeCompare(b.created_at);
-      if (ca !== 0) return ca;
-      // Lexicographic tie-breaker
-      return a.id.localeCompare(b.id);
-    });
+    return sortForDispatchPure(candidates);
   }
 
   /**

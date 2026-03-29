@@ -67,6 +67,11 @@ export type {
 } from "./sub-agent-manager.js";
 export { SubAgentManager } from "./sub-agent-manager.js";
 export { TaskMarkdownManager } from "./task-markdown-manager.js";
+export {
+  fetchCandidates,
+  isBlockedByNonTerminal,
+  sortForDispatch,
+} from "./task-selector.js";
 export { TriageEngine } from "./triage-engine.js";
 export {
   loadWorkflow,
