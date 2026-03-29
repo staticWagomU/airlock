@@ -236,8 +236,7 @@ You are working on task {{ task.id }}: {{ task.source_line }}
       // Wait for a broadcast event on WS
       await waitFor(() => {
         const hasEvent = messages.some(
-          (m) =>
-            m.type === "needs-decision" || m.type === "heartbeat-summary",
+          (m) => m.type === "needs-decision" || m.type === "heartbeat-summary",
         );
         expect(hasEvent).toBe(true);
       });
