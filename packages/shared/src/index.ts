@@ -101,6 +101,7 @@ export {
   subAgentTaskSchema,
   subAgentTaskStatusSchema,
 } from "./sub-agent.js";
+export type { TaskLock } from "./task-lock.js";
 export {
   type TaskMarkdown,
   taskMarkdownSchema,

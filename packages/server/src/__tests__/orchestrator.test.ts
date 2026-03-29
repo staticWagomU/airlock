@@ -10,6 +10,7 @@ import { Orchestrator, type OrchestratorDeps } from "../orchestrator.js";
 import {
   createMockAgentRunner,
   createMockMonitor,
+  createMockTaskLock,
   createMockTaskManager,
   createMockTriage,
   createMockWorkspaceManager,
@@ -1891,6 +1892,171 @@ describe("Orchestrator", () => {
           sandboxMode: "read-only",
         }),
       );
+    });
+  });
+
+  describe("TaskLock integration", () => {
+    it("should dispatch task when taskLock.acquire returns true", async () => {
+      const taskLock = createMockTaskLock();
+      (taskLock.acquire as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+      const task = makeTask({ id: "task-lock-ok", state: "unclaimed" });
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const localDeps: OrchestratorDeps = { ...deps, taskLock };
+      const orchestrator = new Orchestrator(localDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      // Wait for fire-and-forget workerAttempt to settle
+      await new Promise((r) => setTimeout(r, 100));
+
+      // acquire should have been called with the task id
+      expect(taskLock.acquire).toHaveBeenCalledWith(
+        "task-lock-ok",
+        expect.any(String),
+        expect.any(Number),
+      );
+
+      // Task should be claimed (task-status-update event emitted)
+      const claimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-lock-ok" &&
+          "newState" in e &&
+          e.newState === "claimed",
+      );
+      expect(claimedEvents.length).toBe(1);
+
+      // workerAttempt should have been called (agentRunner.initialize invoked)
+      expect(localDeps.agentRunner.initialize).toHaveBeenCalled();
+    });
+
+    it("should skip dispatch when taskLock.acquire returns false", async () => {
+      const taskLock = createMockTaskLock();
+      (taskLock.acquire as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+      const task = makeTask({ id: "task-lock-fail", state: "unclaimed" });
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const localDeps: OrchestratorDeps = { ...deps, taskLock };
+      const orchestrator = new Orchestrator(localDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // acquire should have been called
+      expect(taskLock.acquire).toHaveBeenCalledWith(
+        "task-lock-fail",
+        expect.any(String),
+        expect.any(Number),
+      );
+
+      // Task should NOT be claimed (no claimed event for this task)
+      const claimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-lock-fail" &&
+          "newState" in e &&
+          e.newState === "claimed",
+      );
+      expect(claimedEvents.length).toBe(0);
+
+      // Snapshot should not contain the task in claimed
+      const snapshot = orchestrator.getSnapshot();
+      expect(snapshot.claimed).not.toContain("task-lock-fail");
+
+      // agentRunner.initialize should NOT have been called
+      expect(localDeps.agentRunner.initialize).not.toHaveBeenCalled();
+    });
+
+    it("should release lock via taskLock.release when releaseClaim is called", async () => {
+      const taskLock = createMockTaskLock();
+      (taskLock.acquire as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+      const task = makeTask({ id: "task-release", state: "unclaimed" });
+
+      // agentRunner.run never completes so the task stays in running map
+      const localAgentRunner = createMockAgentRunner();
+      (localAgentRunner.run as ReturnType<typeof vi.fn>).mockImplementation(
+        async function* () {
+          // Yield nothing - task stays running indefinitely
+        },
+      );
+      // getStatus stays "running" so reconcile Part B skips it
+      (
+        localAgentRunner.getStatus as ReturnType<typeof vi.fn>
+      ).mockResolvedValue("running");
+
+      // First refresh: dispatch the task (listTasks returns unclaimed task)
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const localDeps: OrchestratorDeps = {
+        ...deps,
+        agentRunner: localAgentRunner,
+        taskLock,
+      };
+      const orchestrator = new Orchestrator(localDeps);
+
+      await orchestrator.refresh();
+      // Wait for fire-and-forget workerAttempt to register in running map
+      await new Promise((r) => setTimeout(r, 150));
+
+      // Second refresh: listTasks returns the task as "done" (terminal state)
+      // reconcileTrackerStates detects terminal → calls releaseClaim
+      const terminalTask = makeTask({ id: "task-release", state: "done" });
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([terminalTask]);
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // taskLock.release should have been called with the task id
+      expect(taskLock.release).toHaveBeenCalledWith(
+        "task-release",
+        expect.any(String),
+      );
+    });
+
+    it("should work without taskLock (existing behavior preserved)", async () => {
+      // deps does not include taskLock (default from beforeEach)
+      const task = makeTask({ id: "task-no-lock", state: "unclaimed" });
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Task should be claimed normally without taskLock
+      const claimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-no-lock" &&
+          "newState" in e &&
+          e.newState === "claimed",
+      );
+      expect(claimedEvents.length).toBe(1);
+
+      // agentRunner.initialize should have been called
+      expect(deps.agentRunner.initialize).toHaveBeenCalled();
     });
   });
 });

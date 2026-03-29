@@ -70,6 +70,7 @@ export type {
   SubAgentManagerConfig,
 } from "./sub-agent-manager.js";
 export { SubAgentManager } from "./sub-agent-manager.js";
+export { InMemoryTaskLock } from "./task-lock.js";
 export { TaskMarkdownManager } from "./task-markdown-manager.js";
 export {
   fetchCandidates,

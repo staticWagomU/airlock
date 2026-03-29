@@ -16,6 +16,7 @@ import {
   type RuntimeSnapshot,
   type ServerEvent,
   type SubAgentTask,
+  type TaskLock,
   type TaskMarkdown,
   type TokenUsage,
   type TriageResult,
@@ -56,6 +57,7 @@ export interface OrchestratorDeps {
   mcpManager?: MCPManager;
   memoryStore?: MemoryStore;
   contextCompressor?: ContextCompressor;
+  taskLock?: TaskLock;
 }
 
 /**
@@ -64,6 +66,8 @@ export interface OrchestratorDeps {
  */
 export class Orchestrator extends EventEmitter {
   private readonly deps: OrchestratorDeps;
+  private readonly lockHolder = "orchestrator";
+  private readonly lockTtlMs = 300_000; // 5 minutes default
   private intervalId: ReturnType<typeof setInterval> | null = null;
 
   // In-memory state
@@ -617,6 +621,9 @@ export class Orchestrator extends EventEmitter {
     }
     this.retryAttempts.delete(taskId);
     this.completed.add(taskId);
+
+    // Release lock if TaskLock is available
+    this.deps.taskLock?.release(taskId, this.lockHolder);
   }
 
   /**
@@ -673,6 +680,18 @@ export class Orchestrator extends EventEmitter {
     for (const task of candidates) {
       if (!this.hasAvailableSlot(task)) {
         continue;
+      }
+
+      // Try to acquire lock if TaskLock is available
+      if (this.deps.taskLock) {
+        const acquired = this.deps.taskLock.acquire(
+          task.id,
+          this.lockHolder,
+          this.lockTtlMs,
+        );
+        if (!acquired) {
+          continue; // Lock held by someone else, skip
+        }
       }
 
       this.claimed.add(task.id);

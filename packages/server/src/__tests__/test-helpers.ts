@@ -2,6 +2,7 @@ import type {
   AgentRunner,
   AgentStatus,
   InboxEntry,
+  TaskLock,
   TaskMarkdown,
   TokenUsage,
   WorkflowConfig,
@@ -170,5 +171,15 @@ export function makeInboxEntry(overrides?: Partial<InboxEntry>): InboxEntry {
     mode: "ai",
     raw: "Test task @ai",
     ...overrides,
+  };
+}
+
+export function createMockTaskLock(): TaskLock {
+  return {
+    acquire: vi.fn().mockReturnValue(true),
+    release: vi.fn().mockReturnValue(true),
+    isHeld: vi.fn().mockReturnValue(false),
+    holder: vi.fn().mockReturnValue(null),
+    refresh: vi.fn().mockReturnValue(true),
   };
 }
