@@ -1,22 +1,34 @@
 import { EventEmitter } from "node:events";
-import type {
-  AgentRunner,
-  AgentSession,
-  InboxEntry,
-  MemoryStore,
-  RetryEntry,
-  RunningEntry,
-  RuntimeSnapshot,
-  ServerEvent,
-  SubAgentTask,
-  TaskMarkdown,
-  TokenUsage,
-  TriageResult,
-  WorkflowConfig,
+import {
+  type AgentRunner,
+  type AgentSession,
+  type AggregateTotals,
+  createLiveSession,
+  type InboxEntry,
+  isTerminalState,
+  type LiveSession,
+  type MemoryStore,
+  type RateLimitSnapshot,
+  type RetryEntry,
+  type RunAttempt,
+  type RunAttemptPhase,
+  type RunningEntry,
+  type RuntimeSnapshot,
+  type ServerEvent,
+  type SubAgentTask,
+  type TaskMarkdown,
+  type TokenUsage,
+  type TriageResult,
+  type WorkflowConfig,
 } from "@symphony/shared";
 import type { AmbientMonitor } from "./ambient-monitor.js";
 import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 import type { ContextCompressor } from "./context-compressor.js";
+import {
+  ReconciliationCancelError,
+  StallError,
+  TurnTimeoutError,
+} from "./errors.js";
 import type { MCPManager } from "./mcp-manager.js";
 import type { PromptBuilder } from "./prompt-builder.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
@@ -57,6 +69,14 @@ export class Orchestrator extends EventEmitter {
   private _pendingTriage: InboxEntry[] = [];
   private awaitingDecision: Map<string, TriageResult> = new Map();
   private tokenTotals: TokenUsage = { input: 0, output: 0, total: 0 };
+  private completed: Set<string> = new Set();
+  private codexTotals: AggregateTotals = {
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+    secondsRunning: 0,
+  };
+  private codexRateLimits: RateLimitSnapshot | null = null;
 
   constructor(deps: OrchestratorDeps) {
     super();
@@ -104,12 +124,38 @@ export class Orchestrator extends EventEmitter {
    * Start the polling loop.
    */
   start(): void {
-    // Process pending triage items
-    this.processPendingTriage().catch(() => {});
+    // SPEC §8.6: Clean up terminal task workspaces at startup
+    this.startupTerminalCleanup().catch(() => {});
+
+    // Execute first tick immediately
+    this.tick().catch(() => {});
 
     this.intervalId = setInterval(() => {
       this.tick().catch(() => {});
     }, this.deps.config.polling.interval_ms);
+  }
+
+  /**
+   * Clean up workspaces for tasks in terminal states.
+   * SPEC §8.6: run once at startup before first tick.
+   */
+  private async startupTerminalCleanup(): Promise<void> {
+    try {
+      const allTasks = await this.deps.taskManager.listTasks(
+        this.deps.tasksDir,
+      );
+      for (const task of allTasks) {
+        if (isTerminalState(task.state)) {
+          try {
+            await this.deps.workspaceManager.removeWorkspace(task);
+          } catch {
+            // Workspace cleanup failure is non-fatal, continue
+          }
+        }
+      }
+    } catch {
+      // Fetch error → log warning, continue startup
+    }
   }
 
   /**
@@ -136,6 +182,9 @@ export class Orchestrator extends EventEmitter {
       pendingTriage: [...this._pendingTriage],
       awaitingDecision: Array.from(this.awaitingDecision.values()),
       tokenTotals: { ...this.tokenTotals },
+      completed: Array.from(this.completed),
+      codexTotals: { ...this.codexTotals },
+      codexRateLimits: this.codexRateLimits,
       timestamp: new Date().toISOString(),
     };
 
@@ -216,14 +265,50 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
-   * One polling cycle.
+   * One polling cycle — SPEC §8.1 compliant ordering.
+   *
+   * 1. reconcile()           — SPEC §8.1 step 1
+   * 2. validateConfig()      — SPEC §8.1 step 2 (skip dispatch on failure)
+   * 3. processPendingTriage() — project-specific
+   * 4. fetchCandidates()     — SPEC §8.1 step 3
+   * 5. sortForDispatch()     — SPEC §8.1 step 4
+   * 6. dispatch()            — SPEC §8.1 step 5
    */
   private async tick(): Promise<void> {
-    await this.processPendingTriage();
+    // Step 1: Reconcile (always runs, even if config invalid)
     await this.reconcile();
+
+    // Step 2: Validate config (skip dispatch on failure)
+    if (!this.validateConfig()) {
+      return;
+    }
+
+    // Step 3: Process pending triage (project-specific)
+    await this.processPendingTriage();
+
+    // Step 4-6: Fetch, sort, dispatch
     const candidates = await this.fetchCandidates();
     const sorted = this.sortForDispatch(candidates);
     await this.dispatch(sorted);
+  }
+
+  /**
+   * Validate runtime configuration.
+   * SPEC §8.1 step 2: skip dispatch if config is invalid.
+   */
+  private validateConfig(): boolean {
+    const { config } = this.deps;
+
+    // Check tracker kind is set
+    if (!config.tracker.kind) return false;
+
+    // Check workspace root is set
+    if (!config.workspace.root) return false;
+
+    // Check polling interval is positive
+    if (config.polling.interval_ms <= 0) return false;
+
+    return true;
   }
 
   /**
@@ -251,18 +336,22 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
-   * Reconcile running tasks: check status, clean up terminal states.
+   * Reconcile running tasks: check status, handle stalls, clean up terminal states.
+   * SPEC §8.5: Part A (stall detection) + Part B (status check).
    */
   private async reconcile(): Promise<void> {
+    // Part A: Stall detection (SPEC §8.5)
+    this.reconcileStalls();
+
+    // Part B: Status reconciliation
     for (const [taskId, entry] of this.running) {
       const status = await this.deps.agentRunner.getStatus(entry.session);
 
       if (status === "completed") {
-        this.running.delete(taskId);
-        this.claimed.delete(taskId);
-
-        // Clean up sub-agents for this parent task
-        this.deps.subAgentManager?.cleanup(taskId);
+        this.cancelAndRemoveRunning(taskId, {
+          cancel: false,
+          cleanupSubAgents: true,
+        });
 
         const usage = await this.deps.agentRunner.getTokenUsage(entry.session);
         this.tokenTotals.input += usage.input;
@@ -276,28 +365,28 @@ export class Orchestrator extends EventEmitter {
           newState: "done",
           timestamp: new Date().toISOString(),
         });
+
+        // SPEC §7.3: Normal exit → continuation retry (fixed 1s delay)
+        this.retryHistory.set(taskId, 1);
+        this.scheduleRetry(taskId, entry.task.id, 1, null, true);
       } else if (status === "failed") {
-        this.running.delete(taskId);
-        this.claimed.delete(taskId);
+        this.cancelAndRemoveRunning(taskId, {
+          cancel: false,
+          cleanupSubAgents: true,
+        });
 
-        // Clean up sub-agents for this parent task
-        this.deps.subAgentManager?.cleanup(taskId);
-
+        // SPEC §7.3: Abnormal exit → exponential backoff retry
         const previousAttempt = this.retryHistory.get(taskId) ?? 0;
         const attempt = previousAttempt + 1;
-        const delay = Math.min(
-          10000 * 2 ** (attempt - 1),
-          this.deps.config.agent.max_retry_backoff_ms,
-        );
-        const dueAt = new Date(Date.now() + delay).toISOString();
-
         this.retryHistory.set(taskId, attempt);
-        this.retryAttempts.set(taskId, {
+
+        this.scheduleRetry(
           taskId,
+          entry.task.id,
           attempt,
-          dueAt,
-          error: "Agent execution failed",
-        });
+          "Agent execution failed",
+          false,
+        );
 
         this.emitEvent({
           type: "task-status-update",
@@ -309,14 +398,262 @@ export class Orchestrator extends EventEmitter {
       }
     }
 
-    // Check retry queue for items that are due
+    // Part C: Tracker state refresh (SPEC §8.5 Part B)
+    await this.reconcileTrackerStates();
+  }
+
+  /**
+   * Cancel a running agent and remove from running map.
+   * Optionally cleans up sub-agents for the parent task.
+   */
+  private cancelAndRemoveRunning(
+    taskId: string,
+    options: { cancel: boolean; cleanupSubAgents: boolean } = {
+      cancel: true,
+      cleanupSubAgents: true,
+    },
+  ): void {
+    const entry = this.running.get(taskId);
+    if (!entry) return;
+    if (options.cancel) {
+      this.deps.agentRunner.cancel(entry.session).catch(() => {});
+    }
+    this.running.delete(taskId);
+    if (options.cleanupSubAgents) {
+      this.deps.subAgentManager?.cleanup(taskId);
+    }
+  }
+
+  /**
+   * Detect stalled agents and cancel them.
+   * SPEC §8.5 Part A: check lastAgentTimestamp against stall_timeout_ms.
+   */
+  private reconcileStalls(): void {
+    const stallTimeoutMs = this.deps.config.codex?.stall_timeout_ms ?? 300000;
+    if (stallTimeoutMs <= 0) return; // SPEC: disabled when 0
+
     const now = Date.now();
-    for (const [taskId, retryEntry] of this.retryAttempts) {
-      if (new Date(retryEntry.dueAt).getTime() <= now) {
-        this.retryAttempts.delete(taskId);
-        // Task will be picked up in fetchCandidates as unclaimed
+    for (const [taskId, entry] of this.running) {
+      // Use liveSession.lastAgentTimestamp if available, otherwise startedAt
+      const lastActivity = entry.liveSession?.lastAgentTimestamp
+        ? new Date(entry.liveSession.lastAgentTimestamp).getTime()
+        : new Date(entry.startedAt).getTime();
+      const elapsed = now - lastActivity;
+
+      if (elapsed > stallTimeoutMs) {
+        // Cancel the stalled worker
+        this.cancelAndRemoveRunning(taskId, {
+          cancel: true,
+          cleanupSubAgents: true,
+        });
+
+        // Schedule retry with exponential backoff (not continuation)
+        const previousAttempt = this.retryHistory.get(taskId) ?? 0;
+        const attempt = previousAttempt + 1;
+        this.retryHistory.set(taskId, attempt);
+
+        this.scheduleRetry(
+          taskId,
+          entry.task.id,
+          attempt,
+          "Agent stalled",
+          false,
+        );
+
+        this.emitEvent({
+          type: "task-status-update",
+          taskId,
+          oldState: "running",
+          newState: "retry_queued",
+          timestamp: new Date().toISOString(),
+        });
       }
     }
+  }
+
+  /**
+   * Refresh tracker state for running tasks.
+   * SPEC §8.5 Part B: re-read task markdown to detect external state changes.
+   */
+  private async reconcileTrackerStates(): Promise<void> {
+    for (const [taskId, entry] of this.running) {
+      try {
+        const allTasks = await this.deps.taskManager.listTasks(
+          this.deps.tasksDir,
+        );
+        const currentTask = allTasks.find((t) => t.id === taskId);
+
+        if (!currentTask) {
+          // Task deleted externally → terminate without sub-agent cleanup, release claim
+          this.cancelAndRemoveRunning(taskId, {
+            cancel: true,
+            cleanupSubAgents: false,
+          });
+          this.releaseClaim(taskId);
+          continue;
+        }
+
+        if (isTerminalState(currentTask.state)) {
+          // Task moved to terminal state externally → terminate + clean workspace
+          this.cancelAndRemoveRunning(taskId, {
+            cancel: true,
+            cleanupSubAgents: true,
+          });
+          try {
+            await this.deps.workspaceManager.removeWorkspace(currentTask);
+          } catch {
+            // Workspace cleanup failure is non-fatal
+          }
+          this.releaseClaim(taskId);
+          continue;
+        }
+
+        const activeStates = this.deps.config.tracker.active_states;
+        if (!activeStates.includes(currentTask.state)) {
+          // Task is no longer in active state → terminate without sub-agent cleanup
+          this.cancelAndRemoveRunning(taskId, {
+            cancel: true,
+            cleanupSubAgents: false,
+          });
+          this.releaseClaim(taskId);
+          continue;
+        }
+
+        // Still active → update in-memory task snapshot
+        Object.assign(entry, { task: currentTask });
+      } catch {
+        // On error → keep worker running, try next tick (SPEC: resilient)
+        continue;
+      }
+    }
+  }
+
+  /**
+   * Schedule a retry for a task.
+   * SPEC §8.4: continuation = fixed 1s delay, failure = exponential backoff.
+   */
+  private scheduleRetry(
+    taskId: string,
+    identifier: string,
+    attempt: number,
+    error: string | null,
+    isContinuation: boolean,
+  ): void {
+    // Cancel existing timer (SPEC §8.4)
+    const existing = this.retryAttempts.get(taskId);
+    if (existing?.timerHandle != null) {
+      clearTimeout(existing.timerHandle as ReturnType<typeof setTimeout>);
+    }
+
+    const delay = isContinuation
+      ? 1000 // SPEC: fixed 1s for continuation
+      : Math.min(
+          10000 * 2 ** (attempt - 1),
+          this.deps.config.agent.max_retry_backoff_ms,
+        );
+
+    const timerHandle = setTimeout(() => {
+      this.handleRetryFired(taskId).catch(() => {});
+    }, delay);
+
+    this.retryAttempts.set(taskId, {
+      taskId,
+      identifier,
+      attempt,
+      dueAtMs: Date.now() + delay,
+      timerHandle,
+      error,
+      isContinuation,
+    });
+  }
+
+  /**
+   * Handle a retry timer firing.
+   * SPEC §8.4: re-evaluate eligibility before dispatching.
+   */
+  private async handleRetryFired(taskId: string): Promise<void> {
+    this.retryAttempts.delete(taskId);
+
+    try {
+      const allTasks = await this.deps.taskManager.listTasks(
+        this.deps.tasksDir,
+      );
+      const task = allTasks.find((t) => t.id === taskId);
+
+      if (!task) {
+        // Task no longer exists → release claim
+        this.releaseClaim(taskId);
+        return;
+      }
+
+      const activeStates = this.deps.config.tracker.active_states;
+      if (!activeStates.includes(task.state)) {
+        // Task is no longer active → release claim
+        this.releaseClaim(taskId);
+        return;
+      }
+
+      if (this.hasAvailableSlot(task)) {
+        // Dispatch directly
+        await this.dispatch([task]);
+      } else {
+        // No slots available → requeue
+        const attempt = this.retryHistory.get(taskId) ?? 1;
+        this.scheduleRetry(
+          taskId,
+          task.id,
+          attempt,
+          "no available slots",
+          false,
+        );
+      }
+    } catch {
+      // On error → release claim
+      this.releaseClaim(taskId);
+    }
+  }
+
+  /**
+   * Release all claims and tracking for a task.
+   * SPEC §8.4: cleanup when task is no longer eligible.
+   */
+  private releaseClaim(taskId: string): void {
+    this.claimed.delete(taskId);
+    this.running.delete(taskId);
+    const entry = this.retryAttempts.get(taskId);
+    if (entry?.timerHandle != null) {
+      clearTimeout(entry.timerHandle as ReturnType<typeof setTimeout>);
+    }
+    this.retryAttempts.delete(taskId);
+    this.completed.add(taskId);
+  }
+
+  /**
+   * Check if a task is blocked by non-terminal dependencies.
+   * SPEC §8.2: "If the issue state is Todo, do not dispatch when any blocker is non-terminal."
+   * In this project, "unclaimed" corresponds to SPEC's "Todo".
+   */
+  private async isBlockedByNonTerminal(task: TaskMarkdown): Promise<boolean> {
+    if (task.state !== "unclaimed") return false;
+    if (!task.blocked_by || task.blocked_by.length === 0) return false;
+
+    try {
+      const allTasks = await this.deps.taskManager.listTasks(
+        this.deps.tasksDir,
+      );
+      const taskMap = new Map(allTasks.map((t) => [t.id, t]));
+
+      for (const blockerId of task.blocked_by) {
+        const blocker = taskMap.get(blockerId);
+        if (blocker && !isTerminalState(blocker.state)) {
+          return true;
+        }
+      }
+    } catch {
+      // On error, assume not blocked (resilient approach)
+    }
+
+    return false;
   }
 
   /**
@@ -327,38 +664,85 @@ export class Orchestrator extends EventEmitter {
       const allTasks = await this.deps.taskManager.listTasks(
         this.deps.tasksDir,
       );
-      return allTasks.filter(
+      const candidates = allTasks.filter(
         (t) =>
           t.state === "unclaimed" &&
           !this.claimed.has(t.id) &&
           !this.running.has(t.id),
       );
+
+      // SPEC §8.2: Filter out tasks blocked by non-terminal dependencies
+      const unblocked: TaskMarkdown[] = [];
+      for (const task of candidates) {
+        const blocked = await this.isBlockedByNonTerminal(task);
+        if (!blocked) {
+          unblocked.push(task);
+        }
+      }
+      return unblocked;
     } catch {
       return [];
     }
   }
 
   /**
-   * Sort candidates by priority (desc) then created_at (asc).
+   * Sort candidates per SPEC §8.2:
+   * 1. priority ascending (null sorts last)
+   * 2. created_at oldest first
+   * 3. identifier (id) lexicographic tie-breaker
    */
   private sortForDispatch(candidates: TaskMarkdown[]): TaskMarkdown[] {
     return [...candidates].sort((a, b) => {
-      if (b.priority !== a.priority) return b.priority - a.priority;
-      return a.created_at.localeCompare(b.created_at);
+      // Priority ascending, null sorts last
+      const pa = a.priority ?? Number.MAX_SAFE_INTEGER;
+      const pb = b.priority ?? Number.MAX_SAFE_INTEGER;
+      if (pa !== pb) return pa - pb;
+      // created_at oldest first
+      const ca = a.created_at.localeCompare(b.created_at);
+      if (ca !== 0) return ca;
+      // Lexicographic tie-breaker
+      return a.id.localeCompare(b.id);
     });
   }
 
   /**
-   * Dispatch tasks to agent runners up to available slot count.
+   * Check if there is an available execution slot for a task.
+   * SPEC §8.3: global limit + per-state limit.
+   */
+  private hasAvailableSlot(task: TaskMarkdown): boolean {
+    // Global limit
+    if (this.running.size >= this.deps.config.agent.max_concurrent_agents) {
+      return false;
+    }
+    // Per-state limit (SPEC §8.3)
+    const byState = this.deps.config.agent.max_concurrent_agents_by_state;
+    const stateKey = task.state.toLowerCase();
+    const stateLimit = byState[stateKey];
+    if (stateLimit != null) {
+      let count = 0;
+      for (const entry of this.running.values()) {
+        if (entry.task.state.toLowerCase() === stateKey) {
+          count++;
+        }
+      }
+      if (count >= stateLimit) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Dispatch tasks to agent runners via workerAttempt.
+   * SPEC §8.3: check per-candidate slot availability.
    */
   private async dispatch(candidates: TaskMarkdown[]): Promise<void> {
-    const available =
-      this.deps.config.agent.max_concurrent_agents - this.running.size;
+    for (const task of candidates) {
+      if (!this.hasAvailableSlot(task)) {
+        continue;
+      }
 
-    for (let i = 0; i < Math.min(available, candidates.length); i++) {
-      const task = candidates[i];
       this.claimed.add(task.id);
-
       this.emitEvent({
         type: "task-status-update",
         taskId: task.id,
@@ -367,43 +751,169 @@ export class Orchestrator extends EventEmitter {
         timestamp: new Date().toISOString(),
       });
 
-      try {
-        const { path: workspacePath } =
-          await this.deps.workspaceManager.createWorkspace(task);
+      const attempt = this.retryHistory.get(task.id) ?? null;
+      // Fire and forget
+      this.workerAttempt(task, attempt).catch(() => {});
+    }
+  }
 
-        const session = await this.deps.agentRunner.initialize(
+  /**
+   * Map an error to its corresponding RunAttempt terminal phase.
+   */
+  private mapErrorToPhase(error: unknown): RunAttemptPhase {
+    if (error instanceof TurnTimeoutError) return "timed_out";
+    if (error instanceof StallError) return "stalled";
+    if (error instanceof ReconciliationCancelError)
+      return "canceled_by_reconciliation";
+    return "failed";
+  }
+
+  /**
+   * Execute a worker attempt through 11 phases.
+   * SPEC §7.2: Each phase transitions the RunAttempt explicitly.
+   */
+  private async workerAttempt(
+    task: TaskMarkdown,
+    attempt: number | null,
+  ): Promise<void> {
+    const runAttempt: RunAttempt = {
+      taskId: task.id,
+      taskIdentifier: task.id,
+      attempt,
+      workspacePath: "",
+      startedAt: new Date().toISOString(),
+      phase: "preparing_workspace",
+    };
+
+    let session: AgentSession | null = null;
+    let liveSession: LiveSession | null = null;
+
+    try {
+      // Phase 1: preparing_workspace
+      runAttempt.phase = "preparing_workspace";
+      const { path: workspacePath } =
+        await this.deps.workspaceManager.createWorkspace(task);
+      runAttempt.workspacePath = workspacePath;
+
+      // SPEC §9.4: before_run hook
+      if (this.deps.config.hooks.before_run) {
+        await this.deps.workspaceManager.runHook(
+          this.deps.config.hooks.before_run,
           workspacePath,
-          task,
+          this.deps.config.hooks.timeout_ms,
         );
+      }
 
-        this.running.set(task.id, {
-          task,
-          session,
-          startedAt: new Date().toISOString(),
-        });
+      // Phase 2: building_prompt
+      runAttempt.phase = "building_prompt";
+      const prompt = await this.buildPrompt(task);
 
-        this.emitEvent({
-          type: "task-status-update",
-          taskId: task.id,
-          oldState: "claimed",
-          newState: "running",
-          timestamp: new Date().toISOString(),
-        });
+      // Phase 3: launching_agent_process
+      runAttempt.phase = "launching_agent_process";
+      session = await this.deps.agentRunner.initialize(workspacePath, task, {
+        readTimeoutMs: this.deps.config.codex?.read_timeout_ms,
+        approvalPolicy: this.deps.config.codex?.approval_policy as
+          | "never"
+          | "on-failure"
+          | "on-request"
+          | undefined,
+        sandboxMode: this.deps.config.codex?.thread_sandbox as
+          | "workspace-write"
+          | "read-only"
+          | "full-access"
+          | undefined,
+      });
 
-        // Build prompt using PromptBuilder if available
-        const prompt = await this.buildPrompt(task);
+      // Phase 4: initializing_session
+      runAttempt.phase = "initializing_session";
+      liveSession = createLiveSession(session.threadId, session.turnId);
 
-        // Start consuming the agent's event stream (fire and forget)
-        this.consumeAgentEvents(task.id, session, prompt).catch(() => {});
-      } catch {
-        this.claimed.delete(task.id);
-        this.emitEvent({
-          type: "escalation",
-          taskId: task.id,
-          reason: "Failed to initialize agent",
-          severity: "warning",
-          timestamp: new Date().toISOString(),
-        });
+      // Register in running map with full RunningEntry
+      const startedAt = new Date().toISOString();
+      this.running.set(task.id, {
+        task,
+        session,
+        liveSession,
+        runAttempt,
+        startedAt,
+      });
+
+      this.emitEvent({
+        type: "task-status-update",
+        taskId: task.id,
+        oldState: "claimed",
+        newState: "running",
+        timestamp: new Date().toISOString(),
+      });
+
+      // Phase 5: streaming_turn (multi-turn loop)
+      runAttempt.phase = "streaming_turn";
+      const maxTurns = this.deps.config.agent.max_turns ?? 20;
+
+      for (let turn = 0; turn < maxTurns; turn++) {
+        const turnPrompt =
+          turn === 0 ? prompt : "Continue working on the task.";
+
+        liveSession.turnCount = turn + 1;
+
+        await this.consumeAgentEvents(task.id, session, turnPrompt);
+
+        // Check if task is still active after turn
+        const status = await this.deps.agentRunner.getStatus(session);
+        if (status !== "running") break;
+
+        // Check if task state changed externally
+        try {
+          const allTasks = await this.deps.taskManager.listTasks(
+            this.deps.tasksDir,
+          );
+          const currentTask = allTasks.find((t) => t.id === task.id);
+          if (
+            !currentTask ||
+            !this.deps.config.tracker.active_states.includes(
+              currentTask.state,
+            )
+          ) {
+            break;
+          }
+        } catch {
+          // On error, continue with next turn
+        }
+      }
+
+      // Phase 6: finishing
+      runAttempt.phase = "finishing";
+
+      // Phase 7: succeeded
+      runAttempt.phase = "succeeded";
+    } catch (error) {
+      runAttempt.phase = this.mapErrorToPhase(error);
+      runAttempt.error =
+        error instanceof Error ? error.message : String(error);
+    } finally {
+      // Run after_run hook (best-effort)
+      if (this.deps.config.hooks.after_run && runAttempt.workspacePath) {
+        try {
+          await this.deps.workspaceManager.runHook(
+            this.deps.config.hooks.after_run,
+            runAttempt.workspacePath,
+            this.deps.config.hooks.timeout_ms,
+          );
+        } catch {
+          // after_run failures are non-fatal
+        }
+      }
+
+      // Update codexTotals
+      if (session) {
+        const usage = await this.deps.agentRunner.getTokenUsage(session);
+        this.codexTotals.inputTokens += usage.input;
+        this.codexTotals.outputTokens += usage.output;
+        this.codexTotals.totalTokens += usage.total;
+      }
+      if (liveSession) {
+        const startMs = new Date(runAttempt.startedAt).getTime();
+        this.codexTotals.secondsRunning += (Date.now() - startMs) / 1000;
       }
     }
   }
@@ -422,23 +932,81 @@ export class Orchestrator extends EventEmitter {
 
   /**
    * Consume agent events from an async iterator.
+   * SPEC §10.6: wraps agent execution with turn_timeout_ms.
+   * SPEC §4.1.6: updates LiveSession on each event.
    */
   private async consumeAgentEvents(
     taskId: string,
     session: AgentSession,
     prompt: string,
   ): Promise<void> {
-    const iterator = this.deps.agentRunner.run(session, prompt);
-    for await (const event of iterator) {
-      if (event.type === "log") {
-        this.emitEvent({
-          type: "agent-log-stream",
-          taskId,
-          sessionId: session.sessionId,
-          message: String(event.payload.message ?? ""),
-          timestamp: event.timestamp,
-        });
+    const turnTimeoutMs = this.deps.config.codex?.turn_timeout_ms ?? 3600000;
+
+    const runAgent = async () => {
+      const iterator = this.deps.agentRunner.run(session, prompt);
+      for await (const event of iterator) {
+        // 7.22: Update LiveSession on each event
+        this.updateLiveSession(taskId, event);
+
+        if (event.type === "log") {
+          this.emitEvent({
+            type: "agent-log-stream",
+            taskId,
+            sessionId: session.sessionId,
+            message: String(event.payload.message ?? ""),
+            timestamp: event.timestamp,
+          });
+        }
       }
+    };
+
+    if (turnTimeoutMs > 0) {
+      const timeout = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new TurnTimeoutError()), turnTimeoutMs);
+      });
+      await Promise.race([runAgent(), timeout]);
+    } else {
+      await runAgent();
+    }
+  }
+
+  /**
+   * Update LiveSession fields from an agent event.
+   * SPEC §4.1.6: real-time tracking of agent activity.
+   */
+  private updateLiveSession(
+    taskId: string,
+    event: {
+      type: string;
+      timestamp: string;
+      payload: Record<string, unknown>;
+    },
+  ): void {
+    const entry = this.running.get(taskId);
+    if (!entry?.liveSession) return;
+
+    const ls = entry.liveSession;
+    ls.lastAgentEvent = event.type;
+    ls.lastAgentTimestamp = event.timestamp;
+
+    if (event.type === "log") {
+      const message = String(event.payload.message ?? "");
+      ls.lastAgentMessage = message.slice(0, 200);
+    }
+
+    if (event.type === "token-usage") {
+      // SPEC §13.5: track deltas to avoid double-counting
+      const input = Number(event.payload.input ?? 0);
+      const output = Number(event.payload.output ?? 0);
+      const total = Number(event.payload.total ?? 0);
+
+      ls.lastReportedInputTokens = ls.inputTokens;
+      ls.lastReportedOutputTokens = ls.outputTokens;
+      ls.lastReportedTotalTokens = ls.totalTokens;
+
+      ls.inputTokens += input;
+      ls.outputTokens += output;
+      ls.totalTokens += total;
     }
   }
 
