@@ -80,6 +80,8 @@ export {
   sortForDispatch,
 } from "./task-selector.js";
 export { TriageEngine } from "./triage-engine.js";
+export type { WorkerMessageHandlerCallbacks } from "./worker-message-handler.js";
+export { WorkerMessageHandler } from "./worker-message-handler.js";
 export { WorkerRegistry } from "./worker-registry.js";
 export {
   loadWorkflow,
