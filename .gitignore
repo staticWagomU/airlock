@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.tsbuildinfo
 refferencies/
+web-app-dist/
+release/

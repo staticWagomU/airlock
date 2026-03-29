@@ -7,6 +7,15 @@
 
 import { contextBridge, ipcRenderer } from "electron";
 
+// メインプロセスから送信されるサーバー設定を renderer の window に注入する。
+// web-app の api-client.ts が window.__SYMPHONY_CONFIG__.serverUrl を参照する。
+ipcRenderer.on(
+  "symphony:server-config",
+  (_event, serverConfig: { serverUrl: string }) => {
+    (globalThis as Record<string, unknown>).__SYMPHONY_CONFIG__ = serverConfig;
+  },
+);
+
 contextBridge.exposeInMainWorld("symphonyBridge", {
   /** アプリ設定を取得 */
   getConfig: () => ipcRenderer.invoke("ipc:get-config"),

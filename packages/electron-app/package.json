@@ -6,9 +6,14 @@
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc",
+    "build:renderer": "cd ../web-app && pnpm build && cp -r dist ../electron-app/web-app-dist",
+    "build:main": "tsc",
+    "build:all": "pnpm build:renderer && pnpm build:main",
+    "pack": "pnpm build:all && electron-builder --dir",
+    "dist": "pnpm build:all && electron-builder",
     "start": "electron ./dist/main.js",
     "test": "vitest run",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist web-app-dist release"
   },
   "dependencies": {
     "@symphony/shared": "workspace:*",
@@ -16,7 +21,27 @@
   },
   "devDependencies": {
     "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.8.0",
     "vitest": "^3.1.0"
+  },
+  "build": {
+    "appId": "dev.symphony.orchestrator",
+    "productName": "Symphony",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "web-app-dist/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": ["dmg"]
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Development"
+    }
   }
 }

@@ -257,6 +257,10 @@ function createWindow(): void {
   });
 
   mainWindow.on("ready-to-show", () => {
+    // renderer にサーバー設定を送信（api-client.ts が参照する）
+    mainWindow?.webContents.send("symphony:server-config", {
+      serverUrl: config.serverUrl,
+    });
     mainWindow?.show();
   });
 
@@ -273,17 +277,23 @@ async function loadContent(win: BrowserWindow): Promise<void> {
     // まず開発サーバーへの接続を試みる
     await win.loadURL(devUrl);
   } catch {
-    // 開発サーバーが起動していない場合、ローカル HTML にフォールバック
-    const htmlPath = join(__dirname, "..", "index.html");
-    if (existsSync(htmlPath)) {
-      await win.loadFile(htmlPath);
+    // 開発サーバーが起動していない場合、ビルド済み web-app を読み込む
+    const webAppDistPath = join(__dirname, "..", "web-app-dist", "index.html");
+    if (existsSync(webAppDistPath)) {
+      await win.loadFile(webAppDistPath);
     } else {
-      // index.html もない場合、インライン HTML を表示
-      await win.loadURL(
-        `data:text/html;charset=utf-8,${encodeURIComponent(
-          buildFallbackHtml(),
-        )}`,
-      );
+      // レガシーフォールバック: 旧パスの index.html を試す
+      const htmlPath = join(__dirname, "..", "index.html");
+      if (existsSync(htmlPath)) {
+        await win.loadFile(htmlPath);
+      } else {
+        // いずれもない場合、インライン HTML を表示
+        await win.loadURL(
+          `data:text/html;charset=utf-8,${encodeURIComponent(
+            buildFallbackHtml(),
+          )}`,
+        );
+      }
     }
   }
 }

@@ -19,9 +19,15 @@ export interface SymphonyBridge {
   onNavigate: (callback: (view: string) => void) => void;
 }
 
-/** Window 型を拡張して symphonyBridge を追加 */
+/** renderer に注入されるサーバー設定 */
+export interface SymphonyConfig {
+  serverUrl: string;
+}
+
+/** Window 型を拡張して symphonyBridge と __SYMPHONY_CONFIG__ を追加 */
 declare global {
   interface Window {
     symphonyBridge: SymphonyBridge;
+    __SYMPHONY_CONFIG__?: SymphonyConfig;
   }
 }
