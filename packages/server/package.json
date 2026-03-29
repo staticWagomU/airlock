@@ -11,8 +11,12 @@
       "import": "./dist/index.js"
     }
   },
+  "bin": {
+    "symphony": "./dist/main.js"
+  },
   "scripts": {
     "build": "tsc",
+    "start": "node dist/main.js",
     "test": "vitest run",
     "dev": "tsc --watch",
     "clean": "rm -rf dist"

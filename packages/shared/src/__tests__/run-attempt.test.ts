@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  RUN_ATTEMPT_PHASES,
-  TERMINAL_PHASES,
   isTerminalPhase,
+  RUN_ATTEMPT_PHASES,
   runAttemptPhaseSchema,
   runAttemptSchema,
+  TERMINAL_PHASES,
 } from "../run-attempt.js";
 
 describe("RunAttempt schemas", () => {
@@ -121,9 +121,7 @@ describe("RunAttempt schemas", () => {
 
     it("should reject missing required fields", () => {
       expect(() => runAttemptSchema.parse({})).toThrow();
-      expect(() =>
-        runAttemptSchema.parse({ taskId: "task-001" }),
-      ).toThrow();
+      expect(() => runAttemptSchema.parse({ taskId: "task-001" })).toThrow();
     });
 
     it("should reject negative attempt", () => {

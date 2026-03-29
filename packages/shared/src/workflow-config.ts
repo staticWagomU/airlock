@@ -85,7 +85,9 @@ export const workflowConfigSchema = z.object({
     .object({
       max_concurrent_agents: z.number().positive().default(10),
       max_retry_backoff_ms: z.number().positive().default(300000),
-      max_concurrent_agents_by_state: z.record(z.number().nonnegative()).default({}),
+      max_concurrent_agents_by_state: z
+        .record(z.number().nonnegative())
+        .default({}),
       max_turns: z.number().positive().default(20),
     })
     .default({}),

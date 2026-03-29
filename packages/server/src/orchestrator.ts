@@ -521,10 +521,7 @@ export class Orchestrator extends EventEmitter {
 
         // Still active → update in-memory task snapshot
         Object.assign(entry, { task: currentTask });
-      } catch {
-        // On error → keep worker running, try next tick (SPEC: resilient)
-        continue;
-      }
+      } catch {}
     }
   }
 
@@ -870,9 +867,7 @@ export class Orchestrator extends EventEmitter {
           const currentTask = allTasks.find((t) => t.id === task.id);
           if (
             !currentTask ||
-            !this.deps.config.tracker.active_states.includes(
-              currentTask.state,
-            )
+            !this.deps.config.tracker.active_states.includes(currentTask.state)
           ) {
             break;
           }
@@ -888,8 +883,7 @@ export class Orchestrator extends EventEmitter {
       runAttempt.phase = "succeeded";
     } catch (error) {
       runAttempt.phase = this.mapErrorToPhase(error);
-      runAttempt.error =
-        error instanceof Error ? error.message : String(error);
+      runAttempt.error = error instanceof Error ? error.message : String(error);
     } finally {
       // Run after_run hook (best-effort)
       if (this.deps.config.hooks.after_run && runAttempt.workspacePath) {

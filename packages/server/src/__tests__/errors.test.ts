@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  TurnTimeoutError,
-  StallError,
-  ReconciliationCancelError,
   ReadTimeoutError,
+  ReconciliationCancelError,
+  StallError,
+  TurnTimeoutError,
   UserInputRequiredError,
 } from "../errors.js";
 
@@ -81,9 +81,7 @@ describe("Custom error classes", () => {
 
     it("should have default message", () => {
       const err = new ReadTimeoutError();
-      expect(err.message).toBe(
-        "Read timeout during session initialization",
-      );
+      expect(err.message).toBe("Read timeout during session initialization");
     });
 
     it("should accept custom message", () => {

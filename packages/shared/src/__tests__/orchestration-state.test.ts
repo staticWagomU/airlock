@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  CLAIM_STATES,
   aggregateTotalsSchema,
+  CLAIM_STATES,
   claimStateSchema,
   rateLimitSnapshotSchema,
 } from "../orchestration-state.js";

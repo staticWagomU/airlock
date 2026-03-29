@@ -33,7 +33,9 @@ export class ReadTimeoutError extends Error {
 /** SPEC §10.5: agent requested user input → hard failure */
 export class UserInputRequiredError extends Error {
   override name = "UserInputRequiredError" as const;
-  constructor(message = "Agent requested user input — not allowed in autonomous mode") {
+  constructor(
+    message = "Agent requested user input — not allowed in autonomous mode",
+  ) {
     super(message);
   }
 }

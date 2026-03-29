@@ -1,10 +1,13 @@
 // @symphony/server - Orchestrator, AmbientMonitor, TriageEngine, AgentRunner
 
 import { createServer as createNodeServer } from "node:http";
-import type { ServerEvent } from "@symphony/shared";
+import type { AgentRunner, ServerEvent } from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
 import { createApp } from "./api.js";
+import { ClaudeCodeRunner } from "./claude-code-runner.js";
+import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
+import { OpenAITriageClient } from "./llm-triage-client.js";
 import { Orchestrator } from "./orchestrator.js";
 import { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { TriageEngine } from "./triage-engine.js";
@@ -32,6 +35,7 @@ export type {
 export { spawnCliProcess } from "./cli-process.js";
 export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
 export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
+export { loadConfigFromEnv } from "./config-loader.js";
 export { ContextCompressor } from "./context-compressor.js";
 export {
   ReadTimeoutError,
@@ -77,16 +81,73 @@ export { WorkflowWatcher } from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
 
+export const AGENT_RUNNER_TYPES = ["mock", "claude-code", "codex"] as const;
+export type AgentRunnerType = (typeof AGENT_RUNNER_TYPES)[number];
+
 export interface ServerConfig {
   inboxPath: string;
   tasksDir: string;
   workflowPath: string;
   port?: number;
+
+  /** Which AgentRunner implementation to use (default: "mock") */
+  agentRunner?: AgentRunnerType;
+  /** Configuration for ClaudeCodeRunner (when agentRunner is "claude-code") */
+  claudeCode?: {
+    cliPath?: string;
+    env?: Record<string, string>;
+  };
+  /** Configuration for CodexRunner (when agentRunner is "codex") */
+  codex?: {
+    apiKey?: string;
+    model?: string;
+    baseUrl?: string;
+  };
+
+  /** Configuration for LLM-based triage */
+  triage?: {
+    openaiApiKey?: string;
+    model?: string;
+    baseUrl?: string;
+  };
 }
 
 export interface ServerHandle {
   start: () => Promise<void>;
   stop: () => Promise<void>;
+}
+
+/**
+ * Build the appropriate AgentRunner based on ServerConfig.
+ * Defaults to MockAgentRunner when no runner is specified.
+ */
+function createAgentRunner(config: ServerConfig): AgentRunner {
+  switch (config.agentRunner) {
+    case "claude-code":
+      return new ClaudeCodeRunner(config.claudeCode);
+    case "codex": {
+      const client = new MockOpenAIClient();
+      return new CodexRunner(client, config.codex?.model);
+    }
+    default:
+      return new MockAgentRunner();
+  }
+}
+
+/**
+ * Build the TriageEngine, optionally injecting an LLM client.
+ * Falls back to rule-based triage when no API key is provided.
+ */
+function createTriageEngine(config: ServerConfig): TriageEngine {
+  if (config.triage?.openaiApiKey) {
+    const llmClient = new OpenAITriageClient(
+      config.triage.openaiApiKey,
+      config.triage.model,
+      config.triage.baseUrl,
+    );
+    return new TriageEngine(llmClient);
+  }
+  return new TriageEngine();
 }
 
 /**
@@ -107,12 +168,12 @@ export function createServer(config: ServerConfig): ServerHandle {
 
       monitor = new AmbientMonitor(config.inboxPath);
       const taskManager = new TaskMarkdownManager();
-      const triage = new TriageEngine();
+      const triage = createTriageEngine(config);
       const workspaceManager = new WorkspaceManager({
         root: workflow.config.workspace.root,
         hooks: workflow.config.hooks,
       });
-      const agentRunner = new MockAgentRunner();
+      const agentRunner = createAgentRunner(config);
 
       orchestrator = new Orchestrator({
         monitor,

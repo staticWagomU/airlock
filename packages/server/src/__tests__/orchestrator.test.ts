@@ -538,7 +538,7 @@ describe("Orchestrator", () => {
       const beforeFail = Date.now();
       await orchestrator.refresh();
 
-      let snapshot = orchestrator.getSnapshot();
+      const snapshot = orchestrator.getSnapshot();
       const retryEntry1 = snapshot.retryAttempts["task-retry"];
       expect(retryEntry1).toBeDefined();
       expect(retryEntry1.attempt).toBeGreaterThanOrEqual(1);
@@ -595,7 +595,7 @@ describe("Orchestrator", () => {
       await orchestrator.refresh();
 
       // attempt=1, delay=min(10000*2^0, 15000)=10000
-      let snapshot = orchestrator.getSnapshot();
+      const snapshot = orchestrator.getSnapshot();
       const retryEntry = snapshot.retryAttempts["task-cap"];
       expect(retryEntry).toBeDefined();
       expect(retryEntry.attempt).toBeGreaterThanOrEqual(1);
@@ -1406,9 +1406,7 @@ describe("Orchestrator", () => {
       expect(retryEntry.attempt).toBe(1);
       // First attempt: delay = min(10000 * 2^0, 60000) = 10000
       expect(retryEntry.dueAtMs).toBeGreaterThanOrEqual(beforeFail + 10000);
-      expect(retryEntry.dueAtMs).toBeLessThanOrEqual(
-        beforeFail + 10000 + 500,
-      );
+      expect(retryEntry.dueAtMs).toBeLessThanOrEqual(beforeFail + 10000 + 500);
     });
 
     it("should double backoff delay on subsequent failures", async () => {
@@ -1432,7 +1430,7 @@ describe("Orchestrator", () => {
 
       await orchestrator.refresh();
 
-      let snapshot = orchestrator.getSnapshot();
+      const snapshot = orchestrator.getSnapshot();
       const firstEntry = snapshot.retryAttempts["task-double-backoff"];
       expect(firstEntry).toBeDefined();
       expect(firstEntry.attempt).toBe(1);
@@ -1537,8 +1535,8 @@ describe("Orchestrator", () => {
 
       await orchestrator.refresh();
 
-      let snapshot = orchestrator.getSnapshot();
-      let retryEntry = snapshot.retryAttempts["task-cap-retry"];
+      const snapshot = orchestrator.getSnapshot();
+      const retryEntry = snapshot.retryAttempts["task-cap-retry"];
       expect(retryEntry).toBeDefined();
       expect(retryEntry.attempt).toBe(1);
 
