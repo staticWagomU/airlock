@@ -62,11 +62,11 @@ if (values.version) {
 let config: ReturnType<typeof loadConfig>;
 try {
   config = loadConfig({
-    inboxPath: values.inbox,
-    tasksDir: values["tasks-dir"],
-    workflowPath: values.workflow,
-    port: values.port ? Number(values.port) : undefined,
-    agentRunner: values["agent-runner"],
+    inboxPath: values.inbox as string | undefined,
+    tasksDir: values["tasks-dir"] as string | undefined,
+    workflowPath: values.workflow as string | undefined,
+    port: values.port ? Number(values.port as string) : undefined,
+    agentRunner: values["agent-runner"] as string | undefined,
   });
 } catch (err) {
   console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);

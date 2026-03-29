@@ -4,3 +4,4 @@ dist/
 refferencies/
 web-app-dist/
 release/
+.symphony-data/

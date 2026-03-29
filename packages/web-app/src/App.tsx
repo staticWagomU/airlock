@@ -6,10 +6,27 @@ import {
   TaskList,
   TriageView,
 } from "@symphony/ui";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import "./app.css";
 import { apiClient } from "./api-client.js";
 import { useSymphonyStore } from "./store.js";
+import { createWsClient } from "./ws-client.js";
+
+function getWsUrl(): string {
+  if (
+    typeof window !== "undefined" &&
+    (window as Record<string, unknown>).__SYMPHONY_CONFIG__ != null
+  ) {
+    const cfg = (window as Record<string, unknown>).__SYMPHONY_CONFIG__ as {
+      serverUrl?: string;
+    };
+    if (cfg.serverUrl) {
+      return `${cfg.serverUrl.replace(/^http/, "ws")}/ws`;
+    }
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}/ws`;
+}
 
 export function App() {
   const currentView = useSymphonyStore((s) => s.currentView);
@@ -22,6 +39,27 @@ export function App() {
   const setSubAgents = useSymphonyStore((s) => s.setSubAgents);
   const memoryEntries = useSymphonyStore((s) => s.memoryEntries);
   const setMemoryEntries = useSymphonyStore((s) => s.setMemoryEntries);
+  const setSnapshot = useSymphonyStore((s) => s.setSnapshot);
+  const setTasks = useSymphonyStore((s) => s.setTasks);
+
+  // Initial data fetch + WebSocket connection
+  const wsRef = useRef<ReturnType<typeof createWsClient> | null>(null);
+  useEffect(() => {
+    apiClient
+      .fetchState()
+      .then(setSnapshot)
+      .catch(() => {});
+    apiClient
+      .fetchTasks()
+      .then(setTasks)
+      .catch(() => {});
+
+    const store = useSymphonyStore.getState();
+    const ws = createWsClient(getWsUrl(), store);
+    ws.connect();
+    wsRef.current = ws;
+    return () => ws.disconnect();
+  }, [setSnapshot, setTasks]);
 
   // Fetch sub-agents when navigating to the sub-agents view
   useEffect(() => {

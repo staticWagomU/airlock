@@ -37,7 +37,7 @@ export interface ElectronAppConfig {
 }
 
 export const DEFAULT_CONFIG: ElectronAppConfig = {
-  serverUrl: "http://localhost:3000",
+  serverUrl: process.env.SYMPHONY_SERVER_URL ?? "http://localhost:3000",
   enableTray: true,
   enableGlobalShortcuts: true,
   enableNotifications: true,
@@ -271,7 +271,7 @@ function createWindow(): void {
 }
 
 async function loadContent(win: BrowserWindow): Promise<void> {
-  const devUrl = "http://localhost:5173";
+  const devUrl = process.env.VITE_DEV_URL ?? "http://localhost:5173";
 
   try {
     // まず開発サーバーへの接続を試みる
