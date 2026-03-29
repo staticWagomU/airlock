@@ -1,6 +1,75 @@
 import type { ServerConfig } from "./index.js";
 import { AGENT_RUNNER_TYPES } from "./index.js";
 
+export interface CliOverrides {
+  inboxPath?: string;
+  tasksDir?: string;
+  workflowPath?: string;
+  port?: number;
+  agentRunner?: string;
+}
+
+/**
+ * Load ServerConfig by merging env vars with optional CLI overrides.
+ * CLI overrides take precedence over environment variables.
+ */
+export function loadConfig(overrides?: CliOverrides): ServerConfig {
+  // Try loading env vars, but don't throw yet — CLI args might fill the gaps
+  let envConfig: ServerConfig;
+  try {
+    envConfig = loadConfigFromEnv();
+  } catch {
+    // Env vars incomplete — start with defaults, CLI overrides must fill required fields
+    envConfig = {
+      inboxPath: "",
+      tasksDir: "",
+      workflowPath: process.env.SYMPHONY_WORKFLOW_PATH ?? "./WORKFLOW.md",
+      port: process.env.SYMPHONY_PORT
+        ? Number(process.env.SYMPHONY_PORT)
+        : undefined,
+      agentRunner: process.env.SYMPHONY_AGENT_RUNNER as
+        | ServerConfig["agentRunner"]
+        | undefined,
+    };
+  }
+
+  if (!overrides) {
+    // No CLI args — env must be complete, re-validate
+    if (!envConfig.inboxPath)
+      throw new Error(
+        "SYMPHONY_INBOX_PATH is required (set env var or use --inbox)",
+      );
+    if (!envConfig.tasksDir)
+      throw new Error(
+        "SYMPHONY_TASKS_DIR is required (set env var or use --tasks-dir)",
+      );
+    return envConfig;
+  }
+
+  const merged: ServerConfig = {
+    ...envConfig,
+    ...(overrides.inboxPath && { inboxPath: overrides.inboxPath }),
+    ...(overrides.tasksDir && { tasksDir: overrides.tasksDir }),
+    ...(overrides.workflowPath && { workflowPath: overrides.workflowPath }),
+    ...(overrides.port !== undefined && { port: overrides.port }),
+    ...(overrides.agentRunner && {
+      agentRunner: overrides.agentRunner as ServerConfig["agentRunner"],
+    }),
+  };
+
+  // Validate required fields are present (from either env or CLI)
+  if (!merged.inboxPath)
+    throw new Error(
+      "inboxPath is required (set SYMPHONY_INBOX_PATH or use --inbox)",
+    );
+  if (!merged.tasksDir)
+    throw new Error(
+      "tasksDir is required (set SYMPHONY_TASKS_DIR or use --tasks-dir)",
+    );
+
+  return merged;
+}
+
 /**
  * Load ServerConfig from environment variables.
  *

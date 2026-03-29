@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { loadConfigFromEnv } from "../config-loader.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadConfig, loadConfigFromEnv } from "../config-loader.js";
 
 describe("loadConfigFromEnv", () => {
   const requiredEnv = {
@@ -111,5 +111,73 @@ describe("loadConfigFromEnv", () => {
       });
       expect(config.agentRunner).toBe(runner);
     }
+  });
+});
+
+describe("loadConfig", () => {
+  const symphonyEnvKeys = [
+    "SYMPHONY_INBOX_PATH",
+    "SYMPHONY_TASKS_DIR",
+    "SYMPHONY_WORKFLOW_PATH",
+    "SYMPHONY_PORT",
+    "SYMPHONY_AGENT_RUNNER",
+    "SYMPHONY_CLAUDE_CLI_PATH",
+    "SYMPHONY_CODEX_API_KEY",
+    "SYMPHONY_CODEX_MODEL",
+    "SYMPHONY_CODEX_BASE_URL",
+    "SYMPHONY_TRIAGE_API_KEY",
+    "SYMPHONY_TRIAGE_MODEL",
+    "SYMPHONY_TRIAGE_BASE_URL",
+  ] as const;
+
+  const savedEnv: Record<string, string | undefined> = {};
+
+  afterEach(() => {
+    // Restore saved env vars
+    for (const key of symphonyEnvKeys) {
+      if (savedEnv[key] !== undefined) {
+        process.env[key] = savedEnv[key];
+      } else {
+        delete process.env[key];
+      }
+    }
+    vi.unstubAllEnvs();
+  });
+
+  it("returns config from CLI overrides alone when no env vars are set", () => {
+    // Save and unset ALL SYMPHONY_* env vars
+    for (const key of symphonyEnvKeys) {
+      savedEnv[key] = process.env[key];
+      delete process.env[key];
+    }
+
+    const config = loadConfig({
+      inboxPath: "/tmp/inbox.txt",
+      tasksDir: "/tmp/tasks",
+      workflowPath: "/tmp/WORKFLOW.md",
+    });
+
+    expect(config.inboxPath).toBe("/tmp/inbox.txt");
+    expect(config.tasksDir).toBe("/tmp/tasks");
+    expect(config.workflowPath).toBe("/tmp/WORKFLOW.md");
+  });
+
+  it("CLI overrides take precedence over environment variables", () => {
+    vi.stubEnv("SYMPHONY_INBOX_PATH", "/env/inbox.txt");
+    vi.stubEnv("SYMPHONY_TASKS_DIR", "/env/tasks");
+    vi.stubEnv("SYMPHONY_WORKFLOW_PATH", "/env/workflow.md");
+    vi.stubEnv("SYMPHONY_PORT", "3000");
+    vi.stubEnv("SYMPHONY_AGENT_RUNNER", "mock");
+
+    const config = loadConfig({ port: 9999, agentRunner: "claude-code" });
+
+    // CLI overrides win
+    expect(config.port).toBe(9999);
+    expect(config.agentRunner).toBe("claude-code");
+
+    // Non-overridden values still come from env vars
+    expect(config.inboxPath).toBe("/env/inbox.txt");
+    expect(config.tasksDir).toBe("/env/tasks");
+    expect(config.workflowPath).toBe("/env/workflow.md");
   });
 });

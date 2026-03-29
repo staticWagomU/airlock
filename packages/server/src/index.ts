@@ -35,7 +35,8 @@ export type {
 export { spawnCliProcess } from "./cli-process.js";
 export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
 export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
-export { loadConfigFromEnv } from "./config-loader.js";
+export type { CliOverrides } from "./config-loader.js";
+export { loadConfig, loadConfigFromEnv } from "./config-loader.js";
 export { validateConfig } from "./config-validator.js";
 export { ContextCompressor } from "./context-compressor.js";
 export {

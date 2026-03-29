@@ -1,10 +1,73 @@
 #!/usr/bin/env node
-import { loadConfigFromEnv } from "./config-loader.js";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { loadConfig } from "./config-loader.js";
 import { createServer } from "./index.js";
 
-let config: ReturnType<typeof loadConfigFromEnv>;
+// Read version from package.json
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(
+  readFileSync(join(__dirname, "..", "package.json"), "utf-8"),
+);
+
+let values: ReturnType<typeof parseArgs>["values"];
 try {
-  config = loadConfigFromEnv();
+  ({ values } = parseArgs({
+    options: {
+      help: { type: "boolean", short: "h" },
+      version: { type: "boolean", short: "v" },
+      inbox: { type: "string" },
+      "tasks-dir": { type: "string" },
+      workflow: { type: "string" },
+      port: { type: "string", short: "p" },
+      "agent-runner": { type: "string" },
+    },
+    strict: true,
+  }));
+} catch (err) {
+  console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+}
+
+if (values.help) {
+  console.log(
+    `
+Symphony — Personal Ambient Coding Orchestrator
+
+Usage: symphony [options]
+
+Options:
+  -h, --help           Show this help message
+  -v, --version        Show version
+  --inbox <path>       Path to inbox.txt (env: SYMPHONY_INBOX_PATH)
+  --tasks-dir <path>   Path to tasks directory (env: SYMPHONY_TASKS_DIR)
+  --workflow <path>    Path to WORKFLOW.md (env: SYMPHONY_WORKFLOW_PATH)
+  -p, --port <number>  Server port (env: SYMPHONY_PORT, default: 3000)
+  --agent-runner <type> Agent runner: mock|claude-code|codex (env: SYMPHONY_AGENT_RUNNER)
+
+Environment variables override defaults. CLI arguments override environment variables.
+  `.trim(),
+  );
+  process.exit(0);
+}
+
+if (values.version) {
+  console.log(pkg.version);
+  process.exit(0);
+}
+
+// Build config: env vars → CLI overrides
+let config: ReturnType<typeof loadConfig>;
+try {
+  config = loadConfig({
+    inboxPath: values.inbox,
+    tasksDir: values["tasks-dir"],
+    workflowPath: values.workflow,
+    port: values.port ? Number(values.port) : undefined,
+    agentRunner: values["agent-runner"],
+  });
 } catch (err) {
   console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
