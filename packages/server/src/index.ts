@@ -1,6 +1,7 @@
 // @symphony/server - Orchestrator, AmbientMonitor, TriageEngine, AgentRunner
 
 import { createServer as createNodeServer } from "node:http";
+import { getRequestListener } from "@hono/node-server";
 import type { AgentRunner, ServerEvent } from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
@@ -245,7 +246,7 @@ export function createServer(config: ServerConfig): ServerHandle {
         tasksDir: config.tasksDir,
       });
 
-      httpServer = createNodeServer(app.fetch as never);
+      httpServer = createNodeServer(getRequestListener(app.fetch));
 
       // Handle WebSocket upgrades
       httpServer.on("upgrade", (request, socket, head) => {
