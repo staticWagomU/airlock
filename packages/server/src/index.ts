@@ -91,6 +91,8 @@ export {
 export { TriageEngine } from "./triage-engine.js";
 export type { WorkerClientConfig } from "./worker-client.js";
 export { WorkerClient } from "./worker-client.js";
+export type { WorkerTaskExecutorConfig } from "./worker-task-executor.js";
+export { WorkerTaskExecutor } from "./worker-task-executor.js";
 export type { WorkerMessageHandlerCallbacks } from "./worker-message-handler.js";
 export { WorkerMessageHandler } from "./worker-message-handler.js";
 export { WorkerRegistry } from "./worker-registry.js";
