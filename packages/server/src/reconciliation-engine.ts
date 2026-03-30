@@ -4,7 +4,6 @@ import {
   type RunningEntry,
   type ServerEvent,
   type TaskLock,
-  type TaskMarkdown,
   type TokenUsage,
 } from "@symphony/shared";
 import type { LeaseManager } from "./lease-manager.js";
