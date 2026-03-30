@@ -165,12 +165,15 @@ export class ReconciliationEngine {
    * SPEC §8.5 Part B: re-read task markdown to detect external state changes.
    */
   private async reconcileTrackerStates(): Promise<void> {
+    if (this.deps.running.size === 0) return;
+
+    // Hoist list operation outside loop - was O(n*m), now O(n+m)
+    const allTasks = await this.deps.taskManager.listTasks(this.deps.tasksDir);
+    const taskMap = new Map(allTasks.map((t) => [t.id, t]));
+
     for (const [taskId, entry] of this.deps.running) {
       try {
-        const allTasks = await this.deps.taskManager.listTasks(
-          this.deps.tasksDir,
-        );
-        const currentTask = allTasks.find((t: TaskMarkdown) => t.id === taskId);
+        const currentTask = taskMap.get(taskId);
 
         if (!currentTask) {
           // Task deleted externally → terminate without sub-agent cleanup, release claim
