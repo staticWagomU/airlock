@@ -413,6 +413,15 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
+   * Release only the claim and lock for a task (no running/retry/completed changes).
+   * Used in remoteDispatch when a task was claimed but never added to running.
+   */
+  private releaseClaimOnly(taskId: string): void {
+    this.claimed.delete(taskId);
+    this.deps.taskLock?.release(taskId, this.lockHolder);
+  }
+
+  /**
    * List all tasks from the configured tasks directory.
    */
   private listAllTasks(): Promise<TaskMarkdown[]> {
@@ -589,8 +598,7 @@ export class Orchestrator extends EventEmitter {
       if (!sent) {
         // Worker disconnected between selection and send
         this.deps.leaseManager.revoke(lease.leaseToken);
-        this.claimed.delete(task.id);
-        this.deps.taskLock?.release(task.id, this.lockHolder);
+        this.releaseClaimOnly(task.id);
         return;
       }
 
@@ -599,8 +607,7 @@ export class Orchestrator extends EventEmitter {
       // The task stays in claimed set until worker reports completion.
     } catch {
       // Cleanup on error
-      this.claimed.delete(task.id);
-      this.deps.taskLock?.release(task.id, this.lockHolder);
+      this.releaseClaimOnly(task.id);
     }
   }
 
