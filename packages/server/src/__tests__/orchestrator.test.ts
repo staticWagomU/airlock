@@ -2060,100 +2060,101 @@ describe("Orchestrator", () => {
     });
   });
 
-  describe("remote dispatch", () => {
-    function createMockWorkerRegistry() {
-      return {
-        register: vi.fn(),
-        deregister: vi.fn(),
-        heartbeat: vi.fn().mockReturnValue(true),
-        getWorker: vi.fn().mockReturnValue(null),
-        getActiveWorkers: vi.fn().mockReturnValue([]),
-        getWorkersForHost: vi.fn().mockReturnValue([]),
-        detectDisconnected: vi.fn().mockReturnValue([]),
-      };
-    }
+  // --- Shared helpers for remote dispatch & lease recovery tests ---
 
-    function createMockLeaseManager() {
-      return {
-        issue: vi.fn().mockReturnValue({
-          leaseToken: "test-lease-token",
-          taskId: "task-1",
-          workerId: "worker-1",
-          issuedAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 300000).toISOString(),
-          ttlMs: 300000,
-        }),
-        renew: vi.fn().mockReturnValue(true),
-        revoke: vi.fn().mockReturnValue(true),
-        validate: vi.fn().mockReturnValue(true),
-        getByTask: vi.fn().mockReturnValue(null),
-        getByWorker: vi.fn().mockReturnValue([]),
-        collectExpired: vi.fn().mockReturnValue([]),
-      };
-    }
+  function createMockWorkerRegistry() {
+    return {
+      register: vi.fn(),
+      deregister: vi.fn(),
+      heartbeat: vi.fn().mockReturnValue(true),
+      getWorker: vi.fn().mockReturnValue(null),
+      getActiveWorkers: vi.fn().mockReturnValue([]),
+      getWorkersForHost: vi.fn().mockReturnValue([]),
+      detectDisconnected: vi.fn().mockReturnValue([]),
+    };
+  }
 
-    function createMockWsServer() {
-      return {
-        sendToWorker: vi.fn().mockReturnValue(true),
-        broadcast: vi.fn(),
-      };
-    }
-
-    /** Create a worker info object with sensible defaults. */
-    function makeWorkerInfo(overrides: Record<string, unknown> = {}) {
-      return {
+  function createMockLeaseManager() {
+    return {
+      issue: vi.fn().mockReturnValue({
+        leaseToken: "test-lease-token",
+        taskId: "task-1",
         workerId: "worker-1",
-        hostname: "macbook",
-        capabilities: [],
-        maxConcurrent: 2,
-        registeredAt: new Date().toISOString(),
-        lastHeartbeatAt: new Date().toISOString(),
-        status: "active",
-        ...overrides,
-      };
-    }
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      }),
+      renew: vi.fn().mockReturnValue(true),
+      revoke: vi.fn().mockReturnValue(true),
+      validate: vi.fn().mockReturnValue(true),
+      getByTask: vi.fn().mockReturnValue(null),
+      getByWorker: vi.fn().mockReturnValue([]),
+      collectExpired: vi.fn().mockReturnValue([]),
+    };
+  }
 
-    /** Build OrchestratorDeps with remote dispatch infrastructure. */
-    function buildRemoteDeps(
-      overrides: Partial<OrchestratorDeps> = {},
-    ): OrchestratorDeps {
-      return {
-        ...deps,
-        workerRegistry:
-          createMockWorkerRegistry() as unknown as OrchestratorDeps["workerRegistry"],
-        leaseManager:
-          createMockLeaseManager() as unknown as OrchestratorDeps["leaseManager"],
-        wsServer:
-          createMockWsServer() as unknown as OrchestratorDeps["wsServer"],
-        localHostname: "desktop",
-        ...overrides,
-      };
-    }
+  function createMockWsServer() {
+    return {
+      sendToWorker: vi.fn().mockReturnValue(true),
+      broadcast: vi.fn(),
+    };
+  }
 
-    /**
-     * Configure registry mocks so that "macbook" has one active worker
-     * with the given maxConcurrent, and leaseManager.getByWorker returns
-     * the provided existing leases (default: none).
-     */
-    function setupActiveWorker(
-      workerRegistry: ReturnType<typeof createMockWorkerRegistry>,
-      leaseManager: ReturnType<typeof createMockLeaseManager>,
-      opts: { maxConcurrent?: number; existingLeases?: unknown[] } = {},
-    ) {
-      const { maxConcurrent = 2, existingLeases = [] } = opts;
-      const workerInfo = makeWorkerInfo({ maxConcurrent });
+  /** Create a worker info object with sensible defaults. */
+  function makeWorkerInfo(overrides: Record<string, unknown> = {}) {
+    return {
+      workerId: "worker-1",
+      hostname: "macbook",
+      capabilities: [],
+      maxConcurrent: 2,
+      registeredAt: new Date().toISOString(),
+      lastHeartbeatAt: new Date().toISOString(),
+      status: "active",
+      ...overrides,
+    };
+  }
 
-      (
-        workerRegistry.getWorkersForHost as ReturnType<typeof vi.fn>
-      ).mockReturnValue([workerInfo]);
-      (workerRegistry.getWorker as ReturnType<typeof vi.fn>).mockReturnValue(
-        workerInfo,
-      );
-      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue(
-        existingLeases,
-      );
-    }
+  /** Build OrchestratorDeps with remote dispatch infrastructure. */
+  function buildRemoteDeps(
+    overrides: Partial<OrchestratorDeps> = {},
+  ): OrchestratorDeps {
+    return {
+      ...deps,
+      workerRegistry:
+        createMockWorkerRegistry() as unknown as OrchestratorDeps["workerRegistry"],
+      leaseManager:
+        createMockLeaseManager() as unknown as OrchestratorDeps["leaseManager"],
+      wsServer: createMockWsServer() as unknown as OrchestratorDeps["wsServer"],
+      localHostname: "desktop",
+      ...overrides,
+    };
+  }
 
+  /**
+   * Configure registry mocks so that "macbook" has one active worker
+   * with the given maxConcurrent, and leaseManager.getByWorker returns
+   * the provided existing leases (default: none).
+   */
+  function setupActiveWorker(
+    workerRegistry: ReturnType<typeof createMockWorkerRegistry>,
+    leaseManager: ReturnType<typeof createMockLeaseManager>,
+    opts: { maxConcurrent?: number; existingLeases?: unknown[] } = {},
+  ) {
+    const { maxConcurrent = 2, existingLeases = [] } = opts;
+    const workerInfo = makeWorkerInfo({ maxConcurrent });
+
+    (
+      workerRegistry.getWorkersForHost as ReturnType<typeof vi.fn>
+    ).mockReturnValue([workerInfo]);
+    (workerRegistry.getWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+      workerInfo,
+    );
+    (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+      existingLeases,
+    );
+  }
+
+  describe("remote dispatch", () => {
     it("should dispatch task with remote host to worker", async () => {
       const workerRegistry = createMockWorkerRegistry();
       const leaseManager = createMockLeaseManager();
@@ -2495,6 +2496,569 @@ describe("Orchestrator", () => {
           e.newState === "claimed",
       );
       expect(claimedEvents.length).toBe(1);
+    });
+  });
+
+  describe("lease recovery & reconciliation", () => {
+    // --- reconcileWorkerHealth tests ---
+
+    it("should detect disconnected workers and release their task claims", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-recover-1",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      // First refresh: dispatch the task remotely
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify task was claimed
+      const snapshot1 = orchestrator.getSnapshot();
+      expect(snapshot1.claimed).toContain("task-recover-1");
+
+      // Now configure the worker as disconnected for the second refresh
+      const disconnectedWorker = makeWorkerInfo({
+        workerId: "worker-1",
+        status: "disconnected",
+      });
+      (
+        workerRegistry.detectDisconnected as ReturnType<typeof vi.fn>
+      ).mockReturnValue([disconnectedWorker]);
+
+      // getByWorker returns the lease for the task dispatched to this worker
+      const leaseForTask = {
+        leaseToken: "test-lease-token",
+        taskId: "task-recover-1",
+        workerId: "worker-1",
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      };
+      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue([
+        leaseForTask,
+      ]);
+
+      // Clear events before second refresh
+      events.length = 0;
+
+      // Second refresh: reconcile detects the disconnected worker
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: leaseManager.revoke was called with the lease token
+      expect(leaseManager.revoke).toHaveBeenCalledWith("test-lease-token");
+
+      // Verify: task-status-update event emitted with oldState: "claimed", newState: "unclaimed"
+      const unclaimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-recover-1" &&
+          "oldState" in e &&
+          e.oldState === "claimed" &&
+          "newState" in e &&
+          e.newState === "unclaimed",
+      );
+      expect(unclaimedEvents.length).toBe(1);
+    });
+
+    it("should send lease-revoked message to disconnected worker", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-revoke-msg",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+
+      // First refresh: dispatch remotely
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Configure disconnect scenario
+      const disconnectedWorker = makeWorkerInfo({
+        workerId: "worker-1",
+        status: "disconnected",
+      });
+      (
+        workerRegistry.detectDisconnected as ReturnType<typeof vi.fn>
+      ).mockReturnValue([disconnectedWorker]);
+
+      const leaseForTask = {
+        leaseToken: "test-lease-token",
+        taskId: "task-revoke-msg",
+        workerId: "worker-1",
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      };
+      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue([
+        leaseForTask,
+      ]);
+
+      // Clear sendToWorker call history from the dispatch phase
+      wsServer.sendToWorker.mockClear();
+
+      // Second refresh: reconcile
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: wsServer.sendToWorker was called with lease-revoked message
+      expect(wsServer.sendToWorker).toHaveBeenCalledWith(
+        "worker-1",
+        expect.objectContaining({
+          type: "lease-revoked",
+          leaseToken: "test-lease-token",
+          taskId: "task-revoke-msg",
+        }),
+      );
+    });
+
+    it("should be no-op when no workerRegistry is provided", async () => {
+      // Use standard deps without workerRegistry (local-only config)
+      const task = makeTask({
+        id: "task-no-registry",
+        state: "unclaimed",
+        host: "",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      // Should not crash or emit worker-health-related events
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // No unclaimed events from worker health reconciliation
+      // (only claimed/running events from normal dispatch)
+      const workerHealthEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "oldState" in e &&
+          e.oldState === "claimed" &&
+          "newState" in e &&
+          e.newState === "unclaimed",
+      );
+      expect(workerHealthEvents.length).toBe(0);
+    });
+
+    // --- reconcileExpiredLeases tests ---
+
+    it("should collect expired leases and release task claims", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+
+      // No remote tasks to dispatch in this test; we directly simulate expired leases
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+
+      // Manually add a task to the claimed set to simulate a previously dispatched task
+      const claimedSet = (orchestrator as unknown as { claimed: Set<string> })
+        .claimed;
+      claimedSet.add("task-expired-1");
+
+      // Configure collectExpired to return one expired lease
+      const expiredLease = {
+        leaseToken: "expired-lease-token",
+        taskId: "task-expired-1",
+        workerId: "worker-1",
+        issuedAt: new Date(Date.now() - 600000).toISOString(),
+        expiresAt: new Date(Date.now() - 100).toISOString(),
+        ttlMs: 300000,
+      };
+      (leaseManager.collectExpired as ReturnType<typeof vi.fn>).mockReturnValue(
+        [expiredLease],
+      );
+
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: task-status-update event emitted with newState: "unclaimed"
+      const unclaimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-expired-1" &&
+          "newState" in e &&
+          e.newState === "unclaimed",
+      );
+      expect(unclaimedEvents.length).toBe(1);
+
+      // Verify: claimed set no longer contains the task
+      expect(claimedSet.has("task-expired-1")).toBe(false);
+    });
+
+    it("should send lease-revoked to worker for expired lease", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+
+      // Simulate a claimed task
+      const claimedSet = (orchestrator as unknown as { claimed: Set<string> })
+        .claimed;
+      claimedSet.add("task-expired-ws");
+
+      const expiredLease = {
+        leaseToken: "expired-ws-token",
+        taskId: "task-expired-ws",
+        workerId: "worker-2",
+        issuedAt: new Date(Date.now() - 600000).toISOString(),
+        expiresAt: new Date(Date.now() - 100).toISOString(),
+        ttlMs: 300000,
+      };
+      (leaseManager.collectExpired as ReturnType<typeof vi.fn>).mockReturnValue(
+        [expiredLease],
+      );
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: wsServer.sendToWorker called with the expired worker's ID and lease-revoked
+      expect(wsServer.sendToWorker).toHaveBeenCalledWith(
+        "worker-2",
+        expect.objectContaining({
+          type: "lease-revoked",
+          leaseToken: "expired-ws-token",
+          taskId: "task-expired-ws",
+        }),
+      );
+    });
+
+    it("should handle multiple expired leases from different workers", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+
+      // Simulate two claimed tasks from different workers
+      const claimedSet = (orchestrator as unknown as { claimed: Set<string> })
+        .claimed;
+      claimedSet.add("task-multi-1");
+      claimedSet.add("task-multi-2");
+
+      const expiredLease1 = {
+        leaseToken: "multi-token-1",
+        taskId: "task-multi-1",
+        workerId: "worker-a",
+        issuedAt: new Date(Date.now() - 600000).toISOString(),
+        expiresAt: new Date(Date.now() - 100).toISOString(),
+        ttlMs: 300000,
+      };
+      const expiredLease2 = {
+        leaseToken: "multi-token-2",
+        taskId: "task-multi-2",
+        workerId: "worker-b",
+        issuedAt: new Date(Date.now() - 600000).toISOString(),
+        expiresAt: new Date(Date.now() - 100).toISOString(),
+        ttlMs: 300000,
+      };
+      (leaseManager.collectExpired as ReturnType<typeof vi.fn>).mockReturnValue(
+        [expiredLease1, expiredLease2],
+      );
+
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: both tasks emitted unclaimed events
+      const unclaimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "newState" in e &&
+          e.newState === "unclaimed" &&
+          "oldState" in e &&
+          e.oldState === "claimed",
+      );
+      expect(unclaimedEvents.length).toBe(2);
+
+      // Verify: sendToWorker called for both workers
+      expect(wsServer.sendToWorker).toHaveBeenCalledWith(
+        "worker-a",
+        expect.objectContaining({
+          type: "lease-revoked",
+          leaseToken: "multi-token-1",
+          taskId: "task-multi-1",
+        }),
+      );
+      expect(wsServer.sendToWorker).toHaveBeenCalledWith(
+        "worker-b",
+        expect.objectContaining({
+          type: "lease-revoked",
+          leaseToken: "multi-token-2",
+          taskId: "task-multi-2",
+        }),
+      );
+
+      // Verify: both tasks removed from claimed set
+      expect(claimedSet.has("task-multi-1")).toBe(false);
+      expect(claimedSet.has("task-multi-2")).toBe(false);
+    });
+
+    it("should allow re-dispatch of recovered task on next tick", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-redispatch-1",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      // listTasks always returns the task as unclaimed (it hasn't changed on disk)
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      // Step 1: First refresh — dispatches task remotely to "macbook" worker
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify task was claimed and leaseManager.issue called once
+      const snapshot1 = orchestrator.getSnapshot();
+      expect(snapshot1.claimed).toContain("task-redispatch-1");
+      expect(leaseManager.issue).toHaveBeenCalledTimes(1);
+
+      // Step 2: Configure disconnect scenario for second refresh
+      // reconcileWorkerHealth will detect the disconnect and release the claim.
+      // Then, within the SAME tick, fetchCandidates + dispatch will re-claim the task.
+      const disconnectedWorker = makeWorkerInfo({
+        workerId: "worker-1",
+        status: "disconnected",
+      });
+      (
+        workerRegistry.detectDisconnected as ReturnType<typeof vi.fn>
+      ).mockReturnValue([disconnectedWorker]);
+
+      const leaseForTask = {
+        leaseToken: "test-lease-token",
+        taskId: "task-redispatch-1",
+        workerId: "worker-1",
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      };
+      (
+        leaseManager.getByWorker as ReturnType<typeof vi.fn>
+      ).mockReturnValueOnce([leaseForTask]);
+
+      // After reconciliation releases the claim, the dispatch phase needs
+      // the worker to be available again. Reset getByWorker for the capacity check.
+      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+        [],
+      );
+
+      // Prepare a new lease token for the re-dispatch
+      (leaseManager.issue as ReturnType<typeof vi.fn>).mockReturnValue({
+        leaseToken: "new-lease-token",
+        taskId: "task-redispatch-1",
+        workerId: "worker-1",
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      });
+
+      // Step 3: Second refresh — reconcile releases claim, then dispatch re-claims in the same tick
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: leaseManager.revoke was called for the old lease
+      expect(leaseManager.revoke).toHaveBeenCalledWith("test-lease-token");
+
+      // Verify: leaseManager.issue was called again (second time) — task re-dispatched
+      expect(leaseManager.issue).toHaveBeenCalledTimes(2);
+
+      // Verify: task is back in the claimed set after re-dispatch
+      const snapshot2 = orchestrator.getSnapshot();
+      expect(snapshot2.claimed).toContain("task-redispatch-1");
+    });
+
+    it("should not re-dispatch recovered task if it was marked completed externally", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-done-ext",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      // First refresh: listTasks returns the task as unclaimed
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      // Step 1: First refresh — dispatches task remotely
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify task was claimed
+      expect(orchestrator.getSnapshot().claimed).toContain("task-done-ext");
+      expect(leaseManager.issue).toHaveBeenCalledTimes(1);
+
+      // Step 2: Configure disconnect scenario for the second refresh.
+      // Between first and second refresh, the task was completed externally.
+      // listTasks now returns the task as "done".
+      const doneTask = makeTask({
+        id: "task-done-ext",
+        state: "done",
+        host: "macbook",
+      });
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([doneTask]);
+
+      const disconnectedWorker = makeWorkerInfo({
+        workerId: "worker-1",
+        status: "disconnected",
+      });
+      (
+        workerRegistry.detectDisconnected as ReturnType<typeof vi.fn>
+      ).mockReturnValue([disconnectedWorker]);
+
+      const leaseForTask = {
+        leaseToken: "test-lease-token",
+        taskId: "task-done-ext",
+        workerId: "worker-1",
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      };
+      (
+        leaseManager.getByWorker as ReturnType<typeof vi.fn>
+      ).mockReturnValueOnce([leaseForTask]);
+      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+        [],
+      );
+
+      // Step 3: Second refresh — reconcile releases claim, then fetchCandidates
+      // sees the task as "done" (not "unclaimed") so it is NOT re-dispatched.
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Verify: leaseManager.revoke was called (reconciliation happened)
+      expect(leaseManager.revoke).toHaveBeenCalledWith("test-lease-token");
+
+      // Verify: leaseManager.issue was called only once (original dispatch, no re-dispatch)
+      expect(leaseManager.issue).toHaveBeenCalledTimes(1);
+
+      // Verify: task is not in the claimed set (reconciliation released it, dispatch didn't re-claim)
+      expect(orchestrator.getSnapshot().claimed).not.toContain("task-done-ext");
     });
   });
 });
