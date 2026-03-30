@@ -5,6 +5,8 @@ import type { InboxEntry } from "./inbox-entry.js";
 import { inboxEntrySchema } from "./inbox-entry.js";
 import type { TaskState } from "./task-state.js";
 import { taskStateSchema } from "./task-state.js";
+import type { WorkerStatus } from "./worker.js";
+import { workerStatusSchema } from "./worker.js";
 
 export interface TaskStatusUpdate {
   type: "task-status-update";
@@ -39,6 +41,14 @@ export interface RunningSessionSummary {
   elapsedMs: number;
 }
 
+export interface WorkerSummary {
+  workerId: string;
+  hostname: string;
+  status: WorkerStatus;
+  runningCount: number;
+  lastHeartbeatAt: string;
+}
+
 export interface HeartbeatSummary {
   type: "heartbeat-summary";
   runningCount: number;
@@ -47,6 +57,8 @@ export interface HeartbeatSummary {
   retryQueueCount: number;
   tokenTotals: TokenUsage;
   runningSessions: RunningSessionSummary[];
+  workerCount?: number;
+  workers?: WorkerSummary[];
   timestamp: string;
 }
 
@@ -98,6 +110,14 @@ const runningSessionSummarySchema = z.object({
   elapsedMs: z.number().nonnegative(),
 });
 
+export const workerSummarySchema = z.object({
+  workerId: z.string(),
+  hostname: z.string(),
+  status: workerStatusSchema,
+  runningCount: z.number(),
+  lastHeartbeatAt: z.string().datetime(),
+});
+
 const heartbeatSummarySchema = z.object({
   type: z.literal("heartbeat-summary"),
   runningCount: z.number().nonnegative(),
@@ -106,6 +126,8 @@ const heartbeatSummarySchema = z.object({
   retryQueueCount: z.number().nonnegative().default(0),
   tokenTotals: tokenUsageSchema.default({ input: 0, output: 0, total: 0 }),
   runningSessions: z.array(runningSessionSummarySchema).default([]),
+  workerCount: z.number().default(0),
+  workers: z.array(workerSummarySchema).default([]),
   timestamp: z.string().datetime(),
 });
 

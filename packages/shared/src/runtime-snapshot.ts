@@ -19,6 +19,8 @@ import type { RunAttempt } from "./run-attempt.js";
 import { runAttemptSchema } from "./run-attempt.js";
 import type { TaskMarkdown } from "./task-markdown.js";
 import { taskMarkdownSchema } from "./task-markdown.js";
+import type { LeaseInfo, WorkerInfo } from "./worker.js";
+import { leaseInfoSchema, workerInfoSchema } from "./worker.js";
 
 export interface TriageResult {
   entry: InboxEntry;
@@ -83,6 +85,8 @@ export interface RuntimeSnapshot {
   completed: string[];
   codexTotals: AggregateTotals;
   codexRateLimits: RateLimitSnapshot | null;
+  workers?: WorkerInfo[];
+  leases?: LeaseInfo[];
 }
 
 export const runtimeSnapshotSchema = z.object({
@@ -98,4 +102,6 @@ export const runtimeSnapshotSchema = z.object({
   completed: z.array(z.string()),
   codexTotals: aggregateTotalsSchema,
   codexRateLimits: rateLimitSnapshotSchema.nullable(),
+  workers: z.array(workerInfoSchema).optional(),
+  leases: z.array(leaseInfoSchema).optional(),
 });
