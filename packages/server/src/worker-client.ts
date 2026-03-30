@@ -12,6 +12,7 @@ import type {
 } from "@symphony/shared";
 import { orchestratorMessageSchema } from "@symphony/shared";
 import WebSocket from "ws";
+import { safeParseJson } from "./safe-parse-json.js";
 
 export interface WorkerClientConfig {
   serverUrl: string;
@@ -123,16 +124,8 @@ export class WorkerClient extends EventEmitter {
   }
 
   private handleMessage(data: string): void {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(data);
-    } catch {
-      return;
-    }
-    const result = orchestratorMessageSchema.safeParse(parsed);
-    if (!result.success) return;
-
-    const msg = result.data;
+    const msg = safeParseJson(data, orchestratorMessageSchema);
+    if (!msg) return;
     switch (msg.type) {
       case "worker-registered":
         this.onWorkerRegistered(msg);

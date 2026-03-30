@@ -8,6 +8,7 @@ import type {
 import { workerMessageSchema } from "@symphony/shared";
 import { WebSocket, WebSocketServer } from "ws";
 import type { LeaseManager } from "./lease-manager.js";
+import { safeParseJson } from "./safe-parse-json.js";
 import type { WorkerMessageHandler } from "./worker-message-handler.js";
 import type { WorkerRegistry } from "./worker-registry.js";
 
@@ -87,21 +88,12 @@ export class WsServer {
       // Remove this one-shot listener; further messages are handled differently.
       ws.removeListener("message", onFirstMessage);
 
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(typeof data === "string" ? data : data.toString());
-      } catch {
-        // Invalid JSON — treat as UI client, ignore the message.
+      const message = safeParseJson(data, workerMessageSchema);
+      if (!message) {
+        // Invalid JSON or not a valid WorkerMessage — treat as UI client.
         return;
       }
 
-      const result = workerMessageSchema.safeParse(parsed);
-      if (!result.success) {
-        // Not a valid WorkerMessage — treat as UI client.
-        return;
-      }
-
-      const message = result.data;
       if (message.type !== "worker-register") {
         // First message is not worker-register — treat as UI client.
         return;
@@ -170,17 +162,10 @@ export class WsServer {
   ): void {
     if (!this.messageHandler) return;
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(typeof data === "string" ? data : data.toString());
-    } catch {
-      return; // Invalid JSON — ignore.
-    }
+    const message = safeParseJson(data, workerMessageSchema);
+    if (!message) return;
 
-    const result = workerMessageSchema.safeParse(parsed);
-    if (!result.success) return; // Invalid message — ignore.
-
-    const response = this.messageHandler.handle(workerId, result.data);
+    const response = this.messageHandler.handle(workerId, message);
     if (response && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(response));
     }
