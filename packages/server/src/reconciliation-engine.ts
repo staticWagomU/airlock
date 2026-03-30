@@ -97,18 +97,7 @@ export class ReconciliationEngine {
         });
 
         // Schedule retry with exponential backoff (not continuation)
-        const previousAttempt =
-          this.deps.retryManager.getHistoryCount(taskId) ?? 0;
-        const attempt = previousAttempt + 1;
-        this.deps.retryManager.setHistoryCount(taskId, attempt);
-
-        this.deps.retryManager.scheduleRetry(
-          taskId,
-          entry.task.id,
-          attempt,
-          "Agent stalled",
-          false,
-        );
+        this.deps.retryManager.scheduleWithBackoff(taskId, entry.task.id, "Agent stalled", false);
 
         this.deps.emitEvent({
           type: "task-status-update",
@@ -150,14 +139,7 @@ export class ReconciliationEngine {
         });
 
         // SPEC §7.3: Normal exit → continuation retry (fixed 1s delay)
-        this.deps.retryManager.setHistoryCount(taskId, 1);
-        this.deps.retryManager.scheduleRetry(
-          taskId,
-          entry.task.id,
-          1,
-          null,
-          true,
-        );
+        this.deps.retryManager.scheduleWithBackoff(taskId, entry.task.id, null, true);
       } else if (status === "failed") {
         this.cancelAndRemoveRunning(taskId, {
           cancel: false,
@@ -165,18 +147,7 @@ export class ReconciliationEngine {
         });
 
         // SPEC §7.3: Abnormal exit → exponential backoff retry
-        const previousAttempt =
-          this.deps.retryManager.getHistoryCount(taskId) ?? 0;
-        const attempt = previousAttempt + 1;
-        this.deps.retryManager.setHistoryCount(taskId, attempt);
-
-        this.deps.retryManager.scheduleRetry(
-          taskId,
-          entry.task.id,
-          attempt,
-          "Agent execution failed",
-          false,
-        );
+        this.deps.retryManager.scheduleWithBackoff(taskId, entry.task.id, "Agent execution failed", false);
 
         this.deps.emitEvent({
           type: "task-status-update",

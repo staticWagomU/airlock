@@ -97,6 +97,23 @@ export class RetryManager {
     }
   }
 
+  /**
+   * Increment history count and schedule a retry in one call.
+   * For continuation retries (isContinuation=true), attempt is always 1.
+   */
+  scheduleWithBackoff(
+    taskId: string,
+    identifier: string,
+    error: string | null,
+    isContinuation: boolean,
+  ): void {
+    const attempt = isContinuation
+      ? 1
+      : (this.getHistoryCount(taskId) ?? 0) + 1;
+    this.setHistoryCount(taskId, attempt);
+    this.scheduleRetry(taskId, identifier, attempt, error, isContinuation);
+  }
+
   clearRetry(taskId: string): void {
     const entry = this.retryAttempts.get(taskId);
     if (entry?.timerHandle != null) {
