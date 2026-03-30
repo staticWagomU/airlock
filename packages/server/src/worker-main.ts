@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+/**
+ * Symphony Worker CLI
+ * Connects to an Orchestrator as a remote worker and executes assigned tasks.
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import type { AgentRunner } from "@symphony/shared";
+import { MockAgentRunner } from "./agent-runner-mock.js";
+import { ClaudeCodeRunner } from "./claude-code-runner.js";
+import { WorkerClient } from "./worker-client.js";
+
+// Read version from package.json
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(
+  readFileSync(join(__dirname, "..", "package.json"), "utf-8"),
+);
+
+function printHelp(): void {
+  console.log(
+    `
+symphony-worker - Symphony Remote Worker
+
+Usage: symphony-worker [options]
+
+Options:
+  --server <url>          Orchestrator WebSocket URL (env: SYMPHONY_SERVER_URL)
+  --hostname <name>       Worker hostname (env: SYMPHONY_HOSTNAME)
+  --agent-runner <type>   Agent runner type: mock|claude-code (env: SYMPHONY_AGENT_RUNNER, default: mock)
+  --max-concurrent <n>    Max concurrent tasks (env: SYMPHONY_MAX_CONCURRENT, default: 2)
+  --workspace-root <path> Root directory for workspaces (env: SYMPHONY_WORKSPACE_ROOT, default: ./workspaces)
+  -h, --help              Show this help
+  -v, --version           Show version
+
+Environment variables override defaults. CLI arguments override environment variables.
+  `.trim(),
+  );
+}
+
+function printVersion(): void {
+  console.log(pkg.version);
+}
+
+function createWorkerAgentRunner(type: string): AgentRunner {
+  switch (type) {
+    case "claude-code": {
+      // Filter process.env to Record<string, string> (drop undefined values)
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined) {
+          env[key] = value;
+        }
+      }
+      return new ClaudeCodeRunner({
+        cliPath: process.env.SYMPHONY_CLAUDE_CLI_PATH,
+        env,
+      });
+    }
+    default:
+      return new MockAgentRunner();
+  }
+}
+
+async function main(): Promise<void> {
+  let values: ReturnType<typeof parseArgs>["values"];
+  try {
+    ({ values } = parseArgs({
+      options: {
+        server: { type: "string" },
+        hostname: { type: "string" },
+        "agent-runner": { type: "string" },
+        "max-concurrent": { type: "string" },
+        "workspace-root": { type: "string" },
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean", short: "v" },
+      },
+      strict: true,
+    }));
+  } catch (err) {
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+
+  if (values.help) {
+    printHelp();
+    process.exit(0);
+  }
+
+  if (values.version) {
+    printVersion();
+    process.exit(0);
+  }
+
+  // Resolve config from CLI args and env vars (CLI takes priority)
+  const serverUrl =
+    (values.server as string | undefined) ?? process.env.SYMPHONY_SERVER_URL;
+  if (!serverUrl) {
+    console.error("Error: --server <url> or SYMPHONY_SERVER_URL is required");
+    process.exit(1);
+  }
+
+  const hostname =
+    (values.hostname as string | undefined) ?? process.env.SYMPHONY_HOSTNAME;
+  if (!hostname) {
+    console.error("Error: --hostname <name> or SYMPHONY_HOSTNAME is required");
+    process.exit(1);
+  }
+
+  const runnerType =
+    (values["agent-runner"] as string | undefined) ??
+    process.env.SYMPHONY_AGENT_RUNNER ??
+    "mock";
+  const maxConcurrent = Number.parseInt(
+    (values["max-concurrent"] as string | undefined) ??
+      process.env.SYMPHONY_MAX_CONCURRENT ??
+      "2",
+    10,
+  );
+  const workspaceRoot =
+    (values["workspace-root"] as string | undefined) ??
+    process.env.SYMPHONY_WORKSPACE_ROOT ??
+    "./workspaces";
+
+  // Create agent runner based on type
+  const agentRunner = createWorkerAgentRunner(runnerType);
+
+  const client = new WorkerClient({
+    serverUrl,
+    hostname,
+    capabilities: [runnerType],
+    maxConcurrent,
+    agentRunner,
+    workspaceRoot,
+  });
+
+  // Event logging
+  client.on("connected", () =>
+    console.log(`[worker] Connected to ${serverUrl}`),
+  );
+  client.on("registered", ({ workerId }: { workerId: string }) =>
+    console.log(`[worker] Registered as ${workerId}`),
+  );
+  client.on("disconnected", () => console.log("[worker] Disconnected"));
+  client.on(
+    "reconnecting",
+    ({ attempt, delay }: { attempt: number; delay: number }) =>
+      console.log(
+        `[worker] Reconnecting (attempt ${attempt}, delay ${delay}ms)`,
+      ),
+  );
+  client.on("error", (err: unknown) => console.error("[worker] Error:", err));
+
+  // Graceful shutdown
+  const shutdown = async () => {
+    console.log("[worker] Shutting down...");
+    await client.disconnect();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+
+  // Connect
+  console.log(
+    `[worker] Connecting to ${serverUrl} as "${hostname}" (runner: ${runnerType}, max: ${maxConcurrent})...`,
+  );
+  console.log(`[worker] Workspace root: ${workspaceRoot}`);
+  await client.connect();
+}
+
+main().catch((error) => {
+  console.error("[worker] Fatal error:", error);
+  process.exit(1);
+});
