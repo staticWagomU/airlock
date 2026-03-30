@@ -11,7 +11,7 @@ import {
   type MemoryStore,
   type RateLimitSnapshot,
   type RunAttempt,
-  type RunAttemptPhase,
+
   type RunningEntry,
   type RuntimeSnapshot,
   type ServerEvent,
@@ -383,7 +383,7 @@ export class Orchestrator extends EventEmitter {
     await this.reconciliationEngine.reconcile();
 
     // Step 2: Validate config (skip dispatch on failure)
-    if (!this.validateConfig()) {
+    if (!validateConfigPure(this.deps.config).valid) {
       return;
     }
 
@@ -392,16 +392,8 @@ export class Orchestrator extends EventEmitter {
 
     // Step 4-6: Fetch, sort, dispatch
     const candidates = await this.fetchCandidates();
-    const sorted = this.sortForDispatch(candidates);
+    const sorted = sortForDispatchPure(candidates);
     await this.dispatch(sorted);
-  }
-
-  /**
-   * Validate runtime configuration.
-   * SPEC §8.1 step 2: skip dispatch if config is invalid.
-   */
-  private validateConfig(): boolean {
-    return validateConfigPure(this.deps.config).valid;
   }
 
   /**
@@ -463,16 +455,6 @@ export class Orchestrator extends EventEmitter {
     } catch {
       return [];
     }
-  }
-
-  /**
-   * Sort candidates per SPEC §8.2:
-   * 1. priority ascending (null sorts last)
-   * 2. created_at oldest first
-   * 3. identifier (id) lexicographic tie-breaker
-   */
-  private sortForDispatch(candidates: TaskMarkdown[]): TaskMarkdown[] {
-    return sortForDispatchPure(candidates);
   }
 
   /**
@@ -646,13 +628,6 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
-   * Map an error to its corresponding RunAttempt terminal phase.
-   */
-  private mapErrorToPhase(error: unknown): RunAttemptPhase {
-    return mapErrorToPhasePure(error);
-  }
-
-  /**
    * Execute a worker attempt through 11 phases.
    * SPEC §7.2: Each phase transitions the RunAttempt explicitly.
    */
@@ -769,7 +744,7 @@ export class Orchestrator extends EventEmitter {
       // Phase 7: succeeded
       runAttempt.phase = "succeeded";
     } catch (error) {
-      runAttempt.phase = this.mapErrorToPhase(error);
+      runAttempt.phase = mapErrorToPhasePure(error);
       runAttempt.error = error instanceof Error ? error.message : String(error);
     } finally {
       // Run after_run hook (best-effort)
