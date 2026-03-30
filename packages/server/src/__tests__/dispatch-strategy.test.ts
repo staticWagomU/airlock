@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
 import type { TaskMarkdown, WorkerInfo } from "@symphony/shared";
+import { describe, expect, it } from "vitest";
 import { resolveDispatchTarget } from "../dispatch-strategy.js";
 import type { WorkerRegistry } from "../worker-registry.js";
 
@@ -28,9 +28,7 @@ function makeTask(overrides: Partial<TaskMarkdown> = {}): TaskMarkdown {
   };
 }
 
-function makeWorker(
-  overrides: Partial<WorkerInfo> = {},
-): WorkerInfo {
+function makeWorker(overrides: Partial<WorkerInfo> = {}): WorkerInfo {
   return {
     workerId: "w-001",
     hostname: "macbook",
@@ -44,9 +42,7 @@ function makeWorker(
 }
 
 /** Create a minimal mock WorkerRegistry with only getWorkersForHost. */
-function mockRegistry(
-  workersForHost: WorkerInfo[],
-): WorkerRegistry {
+function mockRegistry(workersForHost: WorkerInfo[]): WorkerRegistry {
   return {
     getWorkersForHost: () => workersForHost,
   } as unknown as WorkerRegistry;
@@ -145,11 +141,7 @@ describe("resolveDispatchTarget", () => {
 
     it("returns null when no workers are registered for the host", () => {
       const task = makeTask({ host: "macbook" });
-      const result = resolveDispatchTarget(
-        task,
-        "desktop",
-        mockRegistry([]),
-      );
+      const result = resolveDispatchTarget(task, "desktop", mockRegistry([]));
 
       expect(result).toBeNull();
     });

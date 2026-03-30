@@ -2119,9 +2119,12 @@ describe("Orchestrator", () => {
     ): OrchestratorDeps {
       return {
         ...deps,
-        workerRegistry: createMockWorkerRegistry() as any,
-        leaseManager: createMockLeaseManager() as any,
-        wsServer: createMockWsServer() as any,
+        workerRegistry:
+          createMockWorkerRegistry() as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          createMockLeaseManager() as unknown as OrchestratorDeps["leaseManager"],
+        wsServer:
+          createMockWsServer() as unknown as OrchestratorDeps["wsServer"],
         localHostname: "desktop",
         ...overrides,
       };
@@ -2140,9 +2143,9 @@ describe("Orchestrator", () => {
       const { maxConcurrent = 2, existingLeases = [] } = opts;
       const workerInfo = makeWorkerInfo({ maxConcurrent });
 
-      (workerRegistry.getWorkersForHost as ReturnType<typeof vi.fn>).mockReturnValue([
-        workerInfo,
-      ]);
+      (
+        workerRegistry.getWorkersForHost as ReturnType<typeof vi.fn>
+      ).mockReturnValue([workerInfo]);
       (workerRegistry.getWorker as ReturnType<typeof vi.fn>).mockReturnValue(
         workerInfo,
       );
@@ -2168,9 +2171,11 @@ describe("Orchestrator", () => {
       ).mockResolvedValue([task]);
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
       });
 
       const orchestrator = new Orchestrator(remoteDeps);
@@ -2209,9 +2214,11 @@ describe("Orchestrator", () => {
       ).mockResolvedValue([task]);
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
       });
 
       const orchestrator = new Orchestrator(remoteDeps);
@@ -2243,9 +2250,11 @@ describe("Orchestrator", () => {
       // No workers available for macbook (default mock returns [])
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
       });
 
       const orchestrator = new Orchestrator(remoteDeps);
@@ -2303,9 +2312,11 @@ describe("Orchestrator", () => {
       ).mockResolvedValue([task]);
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
       });
 
       const orchestrator = new Orchestrator(remoteDeps);
@@ -2333,12 +2344,16 @@ describe("Orchestrator", () => {
       ).mockResolvedValue([task]);
 
       // sendToWorker returns false (worker disconnected)
-      (wsServer.sendToWorker as ReturnType<typeof vi.fn>).mockReturnValue(false);
+      (wsServer.sendToWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+        false,
+      );
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
       });
 
       const orchestrator = new Orchestrator(remoteDeps);
@@ -2376,9 +2391,11 @@ describe("Orchestrator", () => {
       ).mockResolvedValue([task]);
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
       });
 
       const orchestrator = new Orchestrator(remoteDeps);
@@ -2420,9 +2437,11 @@ describe("Orchestrator", () => {
       ).mockResolvedValue([task]);
 
       const remoteDeps = buildRemoteDeps({
-        workerRegistry: workerRegistry as any,
-        leaseManager: leaseManager as any,
-        wsServer: wsServer as any,
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+        wsServer: wsServer as unknown as OrchestratorDeps["wsServer"],
         taskLock: mockLock,
       });
 
