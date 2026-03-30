@@ -1,11 +1,10 @@
 import { z } from "zod";
-import type { TaskMode } from "./task-state.js";
-import { taskModeSchema, taskStateSchema } from "./task-state.js";
+import { type TaskMode, type TaskState, taskModeSchema, taskStateSchema } from "./task-state.js";
 
 export interface TaskMarkdown {
   id: string;
   source_line: string;
-  state: import("./task-state.js").TaskState;
+  state: TaskState;
   mode: TaskMode;
   repo: string;
   host: string;

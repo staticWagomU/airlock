@@ -4,6 +4,7 @@ import {
   type InboxEntry,
   isValidTransition,
   type TaskMarkdown,
+  type TaskMode,
   type TaskState,
   taskMarkdownSchema,
 } from "@symphony/shared";
@@ -71,7 +72,7 @@ export class TaskMarkdownManager {
    * Reassign a task: change its mode and reset state to pending_triage.
    * Only allowed from "unclaimed" state.
    */
-  async reassignTask(filePath: string, newMode: "ai" | "human"): Promise<void> {
+  async reassignTask(filePath: string, newMode: TaskMode): Promise<void> {
     const task = await this.readTask(filePath);
 
     if (!isValidTransition(task.state, "pending_triage")) {

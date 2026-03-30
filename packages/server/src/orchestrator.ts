@@ -18,6 +18,8 @@ import {
   type SubAgentTask,
   type TaskLock,
   type TaskMarkdown,
+  type TaskMode,
+  type TaskState,
   type TokenUsage,
   type TriageResult,
   type WorkflowConfig,
@@ -305,7 +307,7 @@ export class Orchestrator extends EventEmitter {
    * Reassign a task: change its mode and reset to pending_triage.
    * Only works for unclaimed tasks.
    */
-  async reassignTask(taskId: string, newMode: "ai" | "human"): Promise<void> {
+  async reassignTask(taskId: string, newMode: TaskMode): Promise<void> {
     const allTasks = await this.listAllTasks();
     const task = allTasks.find((t) => t.id === taskId);
     if (!task) {
@@ -847,8 +849,8 @@ export class Orchestrator extends EventEmitter {
    */
   private emitStatusChange(
     taskId: string,
-    oldState: string,
-    newState: string,
+    oldState: TaskState,
+    newState: TaskState,
   ): void {
     this.emitEvent({
       type: "task-status-update",

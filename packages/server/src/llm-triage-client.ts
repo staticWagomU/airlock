@@ -3,6 +3,7 @@
  * Provides intelligent task classification beyond simple rule-based heuristics.
  */
 
+import type { TaskMode } from "@symphony/shared";
 import {
   AI_STRONG_KEYWORDS,
   AI_WEAK_KEYWORDS,
@@ -15,7 +16,7 @@ import {
  * Result shape returned by LLM triage analysis.
  */
 export interface LLMTriageResponse {
-  suggestion: "ai" | "human";
+  suggestion: TaskMode;
   confidence: "high" | "medium" | "low";
   reason: string;
 }
