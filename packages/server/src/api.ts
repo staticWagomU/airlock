@@ -2,9 +2,11 @@ import { type MemoryStore, reassignRequestSchema } from "@symphony/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import type { LeaseManager } from "./lease-manager.js";
 import type { Orchestrator } from "./orchestrator.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
+import type { WorkerRegistry } from "./worker-registry.js";
 
 export interface ApiDeps {
   orchestrator: Orchestrator;
@@ -12,6 +14,8 @@ export interface ApiDeps {
   tasksDir: string;
   subAgentManager?: SubAgentManager;
   memoryStore?: MemoryStore;
+  workerRegistry?: WorkerRegistry;
+  leaseManager?: LeaseManager;
 }
 
 /**
@@ -233,6 +237,56 @@ export function createApp(deps: ApiDeps): Hono {
         500,
       );
     }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Worker endpoints
+  // ---------------------------------------------------------------------------
+
+  // GET /api/v1/workers — List connected workers
+  app.get("/api/v1/workers", (c) => {
+    if (!deps.workerRegistry) {
+      return c.json([]);
+    }
+    return c.json(deps.workerRegistry.getActiveWorkers());
+  });
+
+  // GET /api/v1/workers/:id — Get specific worker
+  app.get("/api/v1/workers/:id", (c) => {
+    if (!deps.workerRegistry) {
+      return c.json({ error: "Worker registry not available" }, 404);
+    }
+    const worker = deps.workerRegistry.getWorker(c.req.param("id"));
+    if (!worker) {
+      return c.json({ error: "Worker not found" }, 404);
+    }
+    return c.json(worker);
+  });
+
+  // POST /api/v1/workers/:id/drain — Set worker to draining state
+  app.post("/api/v1/workers/:id/drain", (c) => {
+    if (!deps.workerRegistry) {
+      return c.json({ error: "Worker registry not available" }, 404);
+    }
+    const worker = deps.workerRegistry.getWorker(c.req.param("id"));
+    if (!worker) {
+      return c.json({ error: "Worker not found" }, 404);
+    }
+    worker.status = "draining";
+    return c.json({ ok: true });
+  });
+
+  // GET /api/v1/leases — List active leases
+  app.get("/api/v1/leases", (c) => {
+    if (!deps.leaseManager) {
+      return c.json([]);
+    }
+    const workers = deps.workerRegistry?.getActiveWorkers() ?? [];
+    const allLeases = [];
+    for (const worker of workers) {
+      allLeases.push(...deps.leaseManager.getByWorker(worker.workerId));
+    }
+    return c.json(allLeases);
   });
 
   return app;

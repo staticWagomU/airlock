@@ -6,6 +6,7 @@ import {
   createLiveSession,
   type InboxEntry,
   isTerminalState,
+  type LeaseInfo,
   type LiveSession,
   type MemoryStore,
   type RateLimitSnapshot,
@@ -143,6 +144,15 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
+   * Set the WsServer after construction (circular dependency resolution).
+   * Orchestrator needs WsServer for remoteDispatch/sendToWorker,
+   * but WsServer needs WorkerMessageHandler which may reference Orchestrator.
+   */
+  setWsServer(wsServer: WsServer): void {
+    (this.deps as { wsServer?: WsServer }).wsServer = wsServer;
+  }
+
+  /**
    * Start the polling loop.
    */
   start(): void {
@@ -212,6 +222,18 @@ export class Orchestrator extends EventEmitter {
 
     if (this.deps.subAgentManager) {
       snapshot.subAgents = this.deps.subAgentManager.list();
+    }
+
+    if (this.deps.workerRegistry) {
+      snapshot.workers = this.deps.workerRegistry.getActiveWorkers();
+    }
+    if (this.deps.leaseManager) {
+      const workers = this.deps.workerRegistry?.getActiveWorkers() ?? [];
+      const allLeases: LeaseInfo[] = [];
+      for (const worker of workers) {
+        allLeases.push(...this.deps.leaseManager.getByWorker(worker.workerId));
+      }
+      snapshot.leases = allLeases;
     }
 
     return snapshot;

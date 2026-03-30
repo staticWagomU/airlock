@@ -232,6 +232,14 @@ export class WsServer {
         status: "running" | "completed" | "failed";
         elapsedMs: number;
       }>;
+      workerCount?: number;
+      workers?: Array<{
+        workerId: string;
+        hostname: string;
+        status: "active" | "draining" | "disconnected";
+        runningCount: number;
+        lastHeartbeatAt: string;
+      }>;
     },
   ): void {
     this.heartbeatInterval = setInterval(() => {
@@ -244,6 +252,8 @@ export class WsServer {
         retryQueueCount: snap.retryQueueCount,
         tokenTotals: snap.tokenTotals,
         runningSessions: snap.runningSessions,
+        workerCount: snap.workerCount ?? 0,
+        workers: snap.workers ?? [],
         timestamp: new Date().toISOString(),
       };
       this.broadcast(event);

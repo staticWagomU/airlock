@@ -8,10 +8,13 @@ import { AmbientMonitor } from "./ambient-monitor.js";
 import { createApp } from "./api.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
+import { LeaseManager } from "./lease-manager.js";
 import { OpenAITriageClient } from "./llm-triage-client.js";
 import { Orchestrator } from "./orchestrator.js";
 import { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { TriageEngine } from "./triage-engine.js";
+import { WorkerMessageHandler } from "./worker-message-handler.js";
+import { WorkerRegistry } from "./worker-registry.js";
 import { loadWorkflow } from "./workflow-loader.js";
 import { WorkflowWatcher } from "./workflow-watcher.js";
 import { WorkspaceManager } from "./workspace-manager.js";
@@ -194,6 +197,10 @@ export function createServer(config: ServerConfig): ServerHandle {
       });
       const agentRunner = createAgentRunner(config);
 
+      // Worker infrastructure
+      const workerRegistry = new WorkerRegistry();
+      const leaseManager = new LeaseManager();
+
       orchestrator = new Orchestrator({
         monitor,
         triage,
@@ -202,6 +209,9 @@ export function createServer(config: ServerConfig): ServerHandle {
         agentRunner,
         config: workflow.config,
         tasksDir: config.tasksDir,
+        workerRegistry,
+        leaseManager,
+        localHostname: process.env.SYMPHONY_HOSTNAME ?? "",
       });
 
       // Create WorkflowWatcher for dynamic reload
@@ -221,7 +231,44 @@ export function createServer(config: ServerConfig): ServerHandle {
         );
       });
 
-      wsServer = new WsServer();
+      // Create message handler with callbacks
+      const messageHandler = new WorkerMessageHandler(
+        workerRegistry,
+        leaseManager,
+        {
+          heartbeatIntervalMs:
+            workflow.config.worker?.heartbeat_interval_ms ?? 30000,
+          leaseTtlMs: workflow.config.worker?.lease_ttl_ms ?? 300000,
+          leaseRenewalMarginMs:
+            workflow.config.worker?.lease_renewal_margin_ms ?? 60000,
+        },
+        {
+          onTaskComplete: (_taskId, _result, _message) => {
+            // Release claim when worker reports completion
+            // The orchestrator's reconcile will handle state transition
+          },
+          onTaskFailed: (_taskId, _error, _phase) => {
+            // Release claim when worker reports failure
+          },
+        },
+      );
+
+      // Create WsServer WITH worker support
+      wsServer = new WsServer({
+        workerRegistry,
+        leaseManager,
+        messageHandler,
+        workerConfig: {
+          heartbeatIntervalMs:
+            workflow.config.worker?.heartbeat_interval_ms ?? 30000,
+          leaseTtlMs: workflow.config.worker?.lease_ttl_ms ?? 300000,
+          leaseRenewalMarginMs:
+            workflow.config.worker?.lease_renewal_margin_ms ?? 60000,
+        },
+      });
+
+      // Wire wsServer back to orchestrator (circular dep resolution)
+      orchestrator.setWsServer(wsServer);
 
       // Pipe orchestrator events to WebSocket
       orchestrator.on("event", (event: ServerEvent) => {
@@ -246,6 +293,14 @@ export function createServer(config: ServerConfig): ServerHandle {
               elapsedMs: now - new Date(entry.startedAt).getTime(),
             }),
           ),
+          workerCount: snap.workers?.length ?? 0,
+          workers: (snap.workers ?? []).map((w) => ({
+            workerId: w.workerId,
+            hostname: w.hostname,
+            status: w.status,
+            runningCount: leaseManager.getByWorker(w.workerId).length,
+            lastHeartbeatAt: w.lastHeartbeatAt,
+          })),
         };
       });
 
@@ -253,6 +308,8 @@ export function createServer(config: ServerConfig): ServerHandle {
         orchestrator,
         taskManager,
         tasksDir: config.tasksDir,
+        workerRegistry,
+        leaseManager,
       });
 
       httpServer = createNodeServer(getRequestListener(app.fetch));
