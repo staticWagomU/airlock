@@ -42,6 +42,14 @@ export const cancelRequestSchema = z.object({
   reason: z.string().optional(),
 });
 
+export interface ReassignRequest {
+  mode: "ai" | "human";
+}
+
+export const reassignRequestSchema = z.object({
+  mode: z.enum(["ai", "human"]),
+});
+
 export interface RetryRequest {
   force?: boolean;
 }

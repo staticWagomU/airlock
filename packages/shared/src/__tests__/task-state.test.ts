@@ -112,6 +112,10 @@ describe("TaskState", () => {
       expect(isValidTransition("running", "claimed")).toBe(false);
       expect(isValidTransition("review", "claimed")).toBe(false);
     });
+
+    it("should allow unclaimed -> pending_triage (reassign)", () => {
+      expect(isValidTransition("unclaimed", "pending_triage")).toBe(true);
+    });
   });
 
   describe("isTerminalState", () => {

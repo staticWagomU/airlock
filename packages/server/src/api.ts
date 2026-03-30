@@ -1,4 +1,4 @@
-import type { MemoryStore } from "@symphony/shared";
+import { type MemoryStore, reassignRequestSchema } from "@symphony/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -100,6 +100,30 @@ export function createApp(deps: ApiDeps): Hono {
       return c.json({ ok: true });
     } catch (err) {
       return handleTriageError(c, err);
+    }
+  });
+
+  // POST /api/v1/tasks/:id/reassign - Reassign a task's mode
+  app.post("/api/v1/tasks/:id/reassign", async (c) => {
+    try {
+      const body = await c.req.json();
+      const parsed = reassignRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          { error: "Invalid request: mode must be 'ai' or 'human'" },
+          400,
+        );
+      }
+
+      const { id } = c.req.param();
+      await deps.orchestrator.reassignTask(id, parsed.data.mode);
+      return c.json({ ok: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      if (message.includes("Task not found")) {
+        return c.json({ error: message }, 404);
+      }
+      return c.json({ error: message }, 400);
     }
   });
 

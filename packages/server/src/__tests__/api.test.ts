@@ -178,6 +178,77 @@ describe("API", () => {
     });
   });
 
+  describe("POST /api/v1/tasks/:id/reassign", () => {
+    it("should reassign a task with valid mode", async () => {
+      (deps.orchestrator as unknown as Record<string, unknown>).reassignTask =
+        vi.fn().mockResolvedValue(undefined);
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/task-001/reassign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "ai" }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(
+        (deps.orchestrator as unknown as Record<string, ReturnType<typeof vi.fn>>)
+          .reassignTask,
+      ).toHaveBeenCalledWith("task-001", "ai");
+    });
+
+    it("should return 400 for missing mode", async () => {
+      (deps.orchestrator as unknown as Record<string, unknown>).reassignTask =
+        vi.fn().mockResolvedValue(undefined);
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/task-001/reassign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("should return 400 for invalid mode", async () => {
+      (deps.orchestrator as unknown as Record<string, unknown>).reassignTask =
+        vi.fn().mockResolvedValue(undefined);
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/task-001/reassign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "bot" }),
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("should return 404 for non-existent task", async () => {
+      (deps.orchestrator as unknown as Record<string, unknown>).reassignTask =
+        vi.fn().mockRejectedValue(new Error("Task not found: bad-id"));
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/bad-id/reassign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "ai" }),
+      });
+
+      expect(res.status).toBe(404);
+    });
+
+    it("should return 400 for task in non-reassignable state", async () => {
+      (deps.orchestrator as unknown as Record<string, unknown>).reassignTask =
+        vi.fn().mockRejectedValue(new Error("Cannot reassign task in state"));
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/tasks/task-001/reassign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "human" }),
+      });
+
+      expect(res.status).toBe(400);
+    });
+  });
+
   describe("POST /api/v1/refresh", () => {
     it("should trigger a refresh and return 202", async () => {
       const app = createApp(deps);

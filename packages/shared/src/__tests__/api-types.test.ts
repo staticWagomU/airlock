@@ -3,6 +3,7 @@ import {
   approveRequestSchema,
   cancelRequestSchema,
   errorResponseSchema,
+  reassignRequestSchema,
   rejectRequestSchema,
   retryRequestSchema,
   taskDetailResponseSchema,
@@ -121,6 +122,28 @@ describe("API Types", () => {
 
     it("should reject non-boolean force", () => {
       expect(() => retryRequestSchema.parse({ force: "yes" })).toThrow();
+    });
+  });
+
+  describe("reassignRequestSchema", () => {
+    it("should validate with mode ai", () => {
+      expect(reassignRequestSchema.parse({ mode: "ai" })).toEqual({
+        mode: "ai",
+      });
+    });
+
+    it("should validate with mode human", () => {
+      expect(reassignRequestSchema.parse({ mode: "human" })).toEqual({
+        mode: "human",
+      });
+    });
+
+    it("should reject missing mode", () => {
+      expect(() => reassignRequestSchema.parse({})).toThrow();
+    });
+
+    it("should reject invalid mode", () => {
+      expect(() => reassignRequestSchema.parse({ mode: "bot" })).toThrow();
     });
   });
 

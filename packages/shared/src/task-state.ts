@@ -19,7 +19,7 @@ export const taskStateSchema = z.enum(TASK_STATES);
 const VALID_TRANSITIONS: Record<TaskState, TaskState[]> = {
   pending_triage: ["awaiting_decision"],
   awaiting_decision: ["unclaimed", "cancelled"],
-  unclaimed: ["claimed"],
+  unclaimed: ["claimed", "pending_triage"],
   claimed: ["running"],
   running: ["review", "retry_queued", "done", "cancelled"],
   retry_queued: ["claimed", "cancelled"],

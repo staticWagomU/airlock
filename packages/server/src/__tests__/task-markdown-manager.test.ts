@@ -239,6 +239,94 @@ describe("TaskMarkdownManager", () => {
     });
   });
 
+  describe("reassignTask", () => {
+    it("should change mode and reset state to pending_triage for unclaimed task", async () => {
+      const filePath = join(tempDir, "task-reassign.md");
+      const task: TaskMarkdown = {
+        ...sampleTask,
+        id: "reassign1",
+        state: "unclaimed",
+        mode: "human",
+      };
+      await manager.writeTask(filePath, task, "Some task");
+
+      await manager.reassignTask(filePath, "ai");
+
+      const readBack = await manager.readTask(filePath);
+      expect(readBack.state).toBe("pending_triage");
+      expect(readBack.mode).toBe("ai");
+    });
+
+    it("should change mode from ai to human", async () => {
+      const filePath = join(tempDir, "task-reassign-h.md");
+      const task: TaskMarkdown = {
+        ...sampleTask,
+        id: "reassign2",
+        state: "unclaimed",
+        mode: "ai",
+      };
+      await manager.writeTask(filePath, task, "Some task");
+
+      await manager.reassignTask(filePath, "human");
+
+      const readBack = await manager.readTask(filePath);
+      expect(readBack.state).toBe("pending_triage");
+      expect(readBack.mode).toBe("human");
+    });
+
+    it("should update updated_at timestamp", async () => {
+      const filePath = join(tempDir, "task-reassign-ts.md");
+      const task: TaskMarkdown = {
+        ...sampleTask,
+        id: "reassign3",
+        state: "unclaimed",
+        mode: "human",
+      };
+      await manager.writeTask(filePath, task, "Some task");
+      const before = await manager.readTask(filePath);
+
+      await new Promise((r) => setTimeout(r, 10));
+      await manager.reassignTask(filePath, "ai");
+
+      const after = await manager.readTask(filePath);
+      expect(new Date(after.updated_at).getTime()).toBeGreaterThan(
+        new Date(before.updated_at).getTime(),
+      );
+    });
+
+    it("should reject reassign from non-unclaimed state", async () => {
+      const filePath = join(tempDir, "task-reassign-bad.md");
+      const task: TaskMarkdown = {
+        ...sampleTask,
+        id: "reassign4",
+        state: "running",
+        mode: "ai",
+      };
+      await manager.writeTask(filePath, task, "Running task");
+
+      await expect(manager.reassignTask(filePath, "human")).rejects.toThrow();
+    });
+
+    it("should preserve body content after reassign", async () => {
+      const filePath = join(tempDir, "task-reassign-body.md");
+      const task: TaskMarkdown = {
+        ...sampleTask,
+        id: "reassign5",
+        state: "unclaimed",
+        mode: "human",
+      };
+      const body = "Detailed description of the task";
+      await manager.writeTask(filePath, task, body);
+
+      await manager.reassignTask(filePath, "ai");
+
+      const content = await import("node:fs/promises").then((fs) =>
+        fs.readFile(filePath, "utf-8"),
+      );
+      expect(content).toContain(body);
+    });
+  });
+
   describe("createTaskFromInboxEntry edge cases", () => {
     it("should generate unique IDs for multiple tasks from the same entry", async () => {
       const entry: InboxEntry = {

@@ -68,6 +68,28 @@ export class TaskMarkdownManager {
   }
 
   /**
+   * Reassign a task: change its mode and reset state to pending_triage.
+   * Only allowed from "unclaimed" state.
+   */
+  async reassignTask(filePath: string, newMode: "ai" | "human"): Promise<void> {
+    const task = await this.readTask(filePath);
+
+    if (!isValidTransition(task.state, "pending_triage")) {
+      throw new Error(
+        `Cannot reassign task in state "${task.state}": only "unclaimed" tasks can be reassigned`,
+      );
+    }
+
+    task.state = "pending_triage";
+    task.mode = newMode;
+    task.updated_at = new Date().toISOString();
+
+    const content = await readFile(filePath, "utf-8");
+    const { body } = splitFrontMatter(content);
+    await this.writeTask(filePath, task, body || undefined);
+  }
+
+  /**
    * List all task markdown files in a directory.
    */
   async listTasks(dir: string): Promise<TaskMarkdown[]> {
