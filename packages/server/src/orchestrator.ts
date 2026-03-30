@@ -296,23 +296,11 @@ export class Orchestrator extends EventEmitter {
       );
       this.awaitingDecision.delete(taskId);
 
-      this.emitEvent({
-        type: "task-status-update",
-        taskId: task.id,
-        oldState: "pending_triage",
-        newState: "unclaimed",
-        timestamp: new Date().toISOString(),
-      });
+      this.emitStatusChange(task.id, "pending_triage", "unclaimed");
     } else if (decision === "reject") {
       this.awaitingDecision.delete(taskId);
 
-      this.emitEvent({
-        type: "task-status-update",
-        taskId,
-        oldState: "awaiting_decision",
-        newState: "cancelled",
-        timestamp: new Date().toISOString(),
-      });
+      this.emitStatusChange(taskId, "awaiting_decision", "cancelled");
     }
     // "hold" keeps the entry in awaitingDecision
   }
@@ -331,13 +319,7 @@ export class Orchestrator extends EventEmitter {
     const filePath = `${this.deps.tasksDir}/task-${taskId}.md`;
     await this.deps.taskManager.reassignTask(filePath, newMode);
 
-    this.emitEvent({
-      type: "task-status-update",
-      taskId,
-      oldState: task.state,
-      newState: "pending_triage",
-      timestamp: new Date().toISOString(),
-    });
+    this.emitStatusChange(taskId, task.state, "pending_triage");
   }
 
   /**
@@ -533,13 +515,7 @@ export class Orchestrator extends EventEmitter {
     }
 
     this.claimed.add(task.id);
-    this.emitEvent({
-      type: "task-status-update",
-      taskId: task.id,
-      oldState: "unclaimed",
-      newState: "claimed",
-      timestamp: new Date().toISOString(),
-    });
+    this.emitStatusChange(task.id, "unclaimed", "claimed");
 
     return true;
   }
@@ -697,13 +673,7 @@ export class Orchestrator extends EventEmitter {
         startedAt,
       });
 
-      this.emitEvent({
-        type: "task-status-update",
-        taskId: task.id,
-        oldState: "claimed",
-        newState: "running",
-        timestamp: new Date().toISOString(),
-      });
+      this.emitStatusChange(task.id, "claimed", "running");
 
       // Phase 5: streaming_turn (multi-turn loop)
       runAttempt.phase = "streaming_turn";
@@ -864,6 +834,23 @@ export class Orchestrator extends EventEmitter {
       ls.outputTokens += output;
       ls.totalTokens += total;
     }
+  }
+
+  /**
+   * Emit a task-status-update event with consistent shape.
+   */
+  private emitStatusChange(
+    taskId: string,
+    oldState: string,
+    newState: string,
+  ): void {
+    this.emitEvent({
+      type: "task-status-update",
+      taskId,
+      oldState,
+      newState,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   /**
