@@ -109,9 +109,7 @@ export class Orchestrator extends EventEmitter {
     this.retryManager = new RetryManager({
       maxRetryBackoffMs: this.deps.config.agent.max_retry_backoff_ms,
       fetchTask: async (taskId) => {
-        const allTasks = await this.deps.taskManager.listTasks(
-          this.deps.tasksDir,
-        );
+        const allTasks = await this.listAllTasks();
         return allTasks.find((t) => t.id === taskId);
       },
       isActiveState: (state) =>
@@ -210,9 +208,7 @@ export class Orchestrator extends EventEmitter {
    */
   private async startupTerminalCleanup(): Promise<void> {
     try {
-      const allTasks = await this.deps.taskManager.listTasks(
-        this.deps.tasksDir,
-      );
+      const allTasks = await this.listAllTasks();
       for (const task of allTasks) {
         if (isTerminalState(task.state)) {
           try {
@@ -310,7 +306,7 @@ export class Orchestrator extends EventEmitter {
    * Only works for unclaimed tasks.
    */
   async reassignTask(taskId: string, newMode: "ai" | "human"): Promise<void> {
-    const allTasks = await this.deps.taskManager.listTasks(this.deps.tasksDir);
+    const allTasks = await this.listAllTasks();
     const task = allTasks.find((t) => t.id === taskId);
     if (!task) {
       throw new Error(`Task not found: ${taskId}`);
@@ -417,13 +413,18 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
+   * List all tasks from the configured tasks directory.
+   */
+  private listAllTasks(): Promise<TaskMarkdown[]> {
+    return this.deps.taskManager.listTasks(this.deps.tasksDir);
+  }
+
+  /**
    * Fetch unclaimed tasks from the tasks directory.
    */
   private async fetchCandidates(): Promise<TaskMarkdown[]> {
     try {
-      const allTasks = await this.deps.taskManager.listTasks(
-        this.deps.tasksDir,
-      );
+      const allTasks = await this.listAllTasks();
       const taskMap = new Map(allTasks.map((t) => [t.id, t]));
       const getTaskState = (taskId: string) => taskMap.get(taskId)?.state;
       const runningIds = new Set(this.running.keys());
@@ -693,9 +694,7 @@ export class Orchestrator extends EventEmitter {
 
         // Check if task state changed externally
         try {
-          const allTasks = await this.deps.taskManager.listTasks(
-            this.deps.tasksDir,
-          );
+          const allTasks = await this.listAllTasks();
           const currentTask = allTasks.find((t) => t.id === task.id);
           if (
             !currentTask ||
