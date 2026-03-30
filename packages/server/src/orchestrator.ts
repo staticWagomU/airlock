@@ -10,7 +10,6 @@ import {
   type LiveSession,
   type MemoryStore,
   type RateLimitSnapshot,
-  type RetryEntry,
   type RunAttempt,
   type RunAttemptPhase,
   type RunningEntry,
@@ -36,6 +35,7 @@ import {
 import type { LeaseManager } from "./lease-manager.js";
 import type { MCPManager } from "./mcp-manager.js";
 import type { PromptBuilder } from "./prompt-builder.js";
+import { RetryManager } from "./retry-manager.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import {
@@ -86,8 +86,7 @@ export class Orchestrator extends EventEmitter {
   // In-memory state
   private running: Map<string, RunningEntry> = new Map();
   private claimed: Set<string> = new Set();
-  private retryAttempts: Map<string, RetryEntry> = new Map();
-  private retryHistory: Map<string, number> = new Map();
+  private readonly retryManager: RetryManager;
   private _pendingTriage: InboxEntry[] = [];
   private awaitingDecision: Map<string, TriageResult> = new Map();
   private tokenTotals: TokenUsage = { input: 0, output: 0, total: 0 };
@@ -104,6 +103,21 @@ export class Orchestrator extends EventEmitter {
     super();
     this.deps = deps;
     this.localHostname = deps.localHostname ?? "";
+
+    this.retryManager = new RetryManager({
+      maxRetryBackoffMs: this.deps.config.agent.max_retry_backoff_ms,
+      fetchTask: async (taskId) => {
+        const allTasks = await this.deps.taskManager.listTasks(
+          this.deps.tasksDir,
+        );
+        return allTasks.find((t) => t.id === taskId);
+      },
+      isActiveState: (state) =>
+        this.deps.config.tracker.active_states.includes(state),
+      hasAvailableSlot: (task) => this.hasAvailableSlot(task),
+      dispatch: (tasks) => this.dispatch(tasks),
+      releaseClaim: (taskId) => this.releaseClaim(taskId),
+    });
 
     // Subscribe to monitor for new inbox entries
     this.deps.monitor.onNewEntries((entries) => {
@@ -210,7 +224,7 @@ export class Orchestrator extends EventEmitter {
       maxConcurrentAgents: this.deps.config.agent.max_concurrent_agents,
       running: Object.fromEntries(this.running),
       claimed: Array.from(this.claimed),
-      retryAttempts: Object.fromEntries(this.retryAttempts),
+      retryAttempts: Object.fromEntries(this.retryManager.getRetryAttempts()),
       pendingTriage: [...this._pendingTriage],
       awaitingDecision: Array.from(this.awaitingDecision.values()),
       tokenTotals: { ...this.tokenTotals },
@@ -458,11 +472,11 @@ export class Orchestrator extends EventEmitter {
         });
 
         // Schedule retry with exponential backoff (not continuation)
-        const previousAttempt = this.retryHistory.get(taskId) ?? 0;
+        const previousAttempt = this.retryManager.getHistoryCount(taskId) ?? 0;
         const attempt = previousAttempt + 1;
-        this.retryHistory.set(taskId, attempt);
+        this.retryManager.setHistoryCount(taskId, attempt);
 
-        this.scheduleRetry(
+        this.retryManager.scheduleRetry(
           taskId,
           entry.task.id,
           attempt,
@@ -510,8 +524,8 @@ export class Orchestrator extends EventEmitter {
         });
 
         // SPEC §7.3: Normal exit → continuation retry (fixed 1s delay)
-        this.retryHistory.set(taskId, 1);
-        this.scheduleRetry(taskId, entry.task.id, 1, null, true);
+        this.retryManager.setHistoryCount(taskId, 1);
+        this.retryManager.scheduleRetry(taskId, entry.task.id, 1, null, true);
       } else if (status === "failed") {
         this.cancelAndRemoveRunning(taskId, {
           cancel: false,
@@ -519,11 +533,11 @@ export class Orchestrator extends EventEmitter {
         });
 
         // SPEC §7.3: Abnormal exit → exponential backoff retry
-        const previousAttempt = this.retryHistory.get(taskId) ?? 0;
+        const previousAttempt = this.retryManager.getHistoryCount(taskId) ?? 0;
         const attempt = previousAttempt + 1;
-        this.retryHistory.set(taskId, attempt);
+        this.retryManager.setHistoryCount(taskId, attempt);
 
-        this.scheduleRetry(
+        this.retryManager.scheduleRetry(
           taskId,
           entry.task.id,
           attempt,
@@ -667,102 +681,13 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
-   * Schedule a retry for a task.
-   * SPEC §8.4: continuation = fixed 1s delay, failure = exponential backoff.
-   */
-  private scheduleRetry(
-    taskId: string,
-    identifier: string,
-    attempt: number,
-    error: string | null,
-    isContinuation: boolean,
-  ): void {
-    // Cancel existing timer (SPEC §8.4)
-    const existing = this.retryAttempts.get(taskId);
-    if (existing?.timerHandle != null) {
-      clearTimeout(existing.timerHandle as ReturnType<typeof setTimeout>);
-    }
-
-    const delay = isContinuation
-      ? 1000 // SPEC: fixed 1s for continuation
-      : Math.min(
-          10000 * 2 ** (attempt - 1),
-          this.deps.config.agent.max_retry_backoff_ms,
-        );
-
-    const timerHandle = setTimeout(() => {
-      this.handleRetryFired(taskId).catch(() => {});
-    }, delay);
-
-    this.retryAttempts.set(taskId, {
-      taskId,
-      identifier,
-      attempt,
-      dueAtMs: Date.now() + delay,
-      timerHandle,
-      error,
-      isContinuation,
-    });
-  }
-
-  /**
-   * Handle a retry timer firing.
-   * SPEC §8.4: re-evaluate eligibility before dispatching.
-   */
-  private async handleRetryFired(taskId: string): Promise<void> {
-    this.retryAttempts.delete(taskId);
-
-    try {
-      const allTasks = await this.deps.taskManager.listTasks(
-        this.deps.tasksDir,
-      );
-      const task = allTasks.find((t) => t.id === taskId);
-
-      if (!task) {
-        // Task no longer exists → release claim
-        this.releaseClaim(taskId);
-        return;
-      }
-
-      const activeStates = this.deps.config.tracker.active_states;
-      if (!activeStates.includes(task.state)) {
-        // Task is no longer active → release claim
-        this.releaseClaim(taskId);
-        return;
-      }
-
-      if (this.hasAvailableSlot(task)) {
-        // Dispatch directly
-        await this.dispatch([task]);
-      } else {
-        // No slots available → requeue
-        const attempt = this.retryHistory.get(taskId) ?? 1;
-        this.scheduleRetry(
-          taskId,
-          task.id,
-          attempt,
-          "no available slots",
-          false,
-        );
-      }
-    } catch {
-      // On error → release claim
-      this.releaseClaim(taskId);
-    }
-  }
-
-  /**
    * Release all claims and tracking for a task.
    * SPEC §8.4: cleanup when task is no longer eligible.
    */
   private releaseClaim(taskId: string): void {
     this.claimed.delete(taskId);
     this.running.delete(taskId);
-    const entry = this.retryAttempts.get(taskId);
-    if (entry?.timerHandle != null) {
-      clearTimeout(entry.timerHandle as ReturnType<typeof setTimeout>);
-    }
-    this.retryAttempts.delete(taskId);
+    this.retryManager.clearRetry(taskId);
     this.completed.add(taskId);
 
     // Release lock if TaskLock is available
@@ -839,7 +764,7 @@ export class Orchestrator extends EventEmitter {
           continue;
         }
 
-        const attempt = this.retryHistory.get(task.id) ?? null;
+        const attempt = this.retryManager.getHistoryCount(task.id) ?? null;
         // Fire and forget
         this.workerAttempt(task, attempt).catch(() => {});
       } else {
@@ -927,7 +852,7 @@ export class Orchestrator extends EventEmitter {
   ): Promise<void> {
     if (!this.deps.leaseManager || !this.deps.wsServer) {
       // Fallback to local if infra missing
-      const attempt = this.retryHistory.get(task.id) ?? null;
+      const attempt = this.retryManager.getHistoryCount(task.id) ?? null;
       this.workerAttempt(task, attempt).catch(() => {});
       return;
     }
@@ -1131,7 +1056,7 @@ export class Orchestrator extends EventEmitter {
    */
   private async buildPrompt(task: TaskMarkdown): Promise<string> {
     if (!this.deps.promptBuilder) return "";
-    const attempt = this.retryHistory.get(task.id) ?? 0;
+    const attempt = this.retryManager.getHistoryCount(task.id) ?? 0;
     // Use a simple default template; in production this would come from WorkflowDefinition
     const template =
       "Task: {{ task.source_line }}\nPriority: {{ task.priority }}{% if attempt %}\nAttempt: {{ attempt }}{% endif %}{% if memory %}\nMemory:\n{{ memory }}{% endif %}{% if available_tools.size > 0 %}\nTools: {{ available_tools | join: ', ' }}{% endif %}";

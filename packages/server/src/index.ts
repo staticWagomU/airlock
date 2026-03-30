@@ -69,6 +69,8 @@ export type { MCPConnection, MCPTransport } from "./mcp-manager.js";
 export { MCPManager, MockMCPTransport } from "./mcp-manager.js";
 export type { OrchestratorDeps } from "./orchestrator.js";
 export { Orchestrator } from "./orchestrator.js";
+export type { RetryManagerDeps } from "./retry-manager.js";
+export { RetryManager } from "./retry-manager.js";
 export { PromptBuilder } from "./prompt-builder.js";
 export { SqliteMemoryStore } from "./sqlite-memory-store.js";
 export type {
