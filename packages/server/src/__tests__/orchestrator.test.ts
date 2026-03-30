@@ -3061,4 +3061,83 @@ describe("Orchestrator", () => {
       expect(orchestrator.getSnapshot().claimed).not.toContain("task-done-ext");
     });
   });
+
+  describe("snapshot with workers", () => {
+    it("getSnapshot() should include workers when WorkerRegistry is provided", () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const worker1 = makeWorkerInfo({
+        workerId: "w-1",
+        hostname: "host-a",
+        status: "active",
+      });
+      const worker2 = makeWorkerInfo({
+        workerId: "w-2",
+        hostname: "host-b",
+        status: "active",
+      });
+      (
+        workerRegistry.getActiveWorkers as ReturnType<typeof vi.fn>
+      ).mockReturnValue([worker1, worker2]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+      });
+      const orchestrator = new Orchestrator(remoteDeps);
+      const snapshot = orchestrator.getSnapshot();
+
+      expect(snapshot.workers).toBeDefined();
+      expect(snapshot.workers).toHaveLength(2);
+      expect(snapshot.workers?.[0].workerId).toBe("w-1");
+      expect(snapshot.workers?.[0].hostname).toBe("host-a");
+      expect(snapshot.workers?.[0].status).toBe("active");
+      expect(snapshot.workers?.[1].workerId).toBe("w-2");
+      expect(snapshot.workers?.[1].hostname).toBe("host-b");
+    });
+
+    it("getSnapshot() should include leases when LeaseManager is provided", () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const worker1 = makeWorkerInfo({ workerId: "w-1" });
+      (
+        workerRegistry.getActiveWorkers as ReturnType<typeof vi.fn>
+      ).mockReturnValue([worker1]);
+
+      const lease1 = {
+        leaseToken: "lease-abc",
+        taskId: "task-42",
+        workerId: "w-1",
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        ttlMs: 300000,
+      };
+      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue([
+        lease1,
+      ]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry:
+          workerRegistry as unknown as OrchestratorDeps["workerRegistry"],
+        leaseManager:
+          leaseManager as unknown as OrchestratorDeps["leaseManager"],
+      });
+      const orchestrator = new Orchestrator(remoteDeps);
+      const snapshot = orchestrator.getSnapshot();
+
+      expect(snapshot.leases).toBeDefined();
+      expect(snapshot.leases).toHaveLength(1);
+      expect(snapshot.leases?.[0].leaseToken).toBe("lease-abc");
+      expect(snapshot.leases?.[0].taskId).toBe("task-42");
+      expect(snapshot.leases?.[0].workerId).toBe("w-1");
+    });
+
+    it("getSnapshot() should not include workers/leases without registry", () => {
+      // Use standard deps WITHOUT workerRegistry
+      const orchestrator = new Orchestrator(deps);
+      const snapshot = orchestrator.getSnapshot();
+
+      expect(snapshot.workers).toBeUndefined();
+      expect(snapshot.leases).toBeUndefined();
+    });
+  });
 });
