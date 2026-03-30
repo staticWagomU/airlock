@@ -355,59 +355,7 @@ export class Orchestrator extends EventEmitter {
     this.reconcileStalls();
 
     // Part B: Status reconciliation
-    for (const [taskId, entry] of this.running) {
-      const status = await this.deps.agentRunner.getStatus(entry.session);
-
-      if (status === "completed") {
-        this.cancelAndRemoveRunning(taskId, {
-          cancel: false,
-          cleanupSubAgents: true,
-        });
-
-        const usage = await this.deps.agentRunner.getTokenUsage(entry.session);
-        this.tokenTotals.input += usage.input;
-        this.tokenTotals.output += usage.output;
-        this.tokenTotals.total += usage.total;
-
-        this.emitEvent({
-          type: "task-status-update",
-          taskId,
-          oldState: "running",
-          newState: "done",
-          timestamp: new Date().toISOString(),
-        });
-
-        // SPEC §7.3: Normal exit → continuation retry (fixed 1s delay)
-        this.retryHistory.set(taskId, 1);
-        this.scheduleRetry(taskId, entry.task.id, 1, null, true);
-      } else if (status === "failed") {
-        this.cancelAndRemoveRunning(taskId, {
-          cancel: false,
-          cleanupSubAgents: true,
-        });
-
-        // SPEC §7.3: Abnormal exit → exponential backoff retry
-        const previousAttempt = this.retryHistory.get(taskId) ?? 0;
-        const attempt = previousAttempt + 1;
-        this.retryHistory.set(taskId, attempt);
-
-        this.scheduleRetry(
-          taskId,
-          entry.task.id,
-          attempt,
-          "Agent execution failed",
-          false,
-        );
-
-        this.emitEvent({
-          type: "task-status-update",
-          taskId,
-          oldState: "running",
-          newState: "retry_queued",
-          timestamp: new Date().toISOString(),
-        });
-      }
-    }
+    await this.reconcileAgentStatuses();
 
     // Part C: Tracker state refresh (SPEC §8.5 Part B)
     await this.reconcileTrackerStates();
@@ -468,6 +416,67 @@ export class Orchestrator extends EventEmitter {
           entry.task.id,
           attempt,
           "Agent stalled",
+          false,
+        );
+
+        this.emitEvent({
+          type: "task-status-update",
+          taskId,
+          oldState: "running",
+          newState: "retry_queued",
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+  }
+
+  /**
+   * Check agent statuses for running tasks and handle completed/failed states.
+   * SPEC §8.5: Status reconciliation — handles normal exit (continuation retry)
+   * and abnormal exit (exponential backoff retry).
+   */
+  private async reconcileAgentStatuses(): Promise<void> {
+    for (const [taskId, entry] of this.running) {
+      const status = await this.deps.agentRunner.getStatus(entry.session);
+
+      if (status === "completed") {
+        this.cancelAndRemoveRunning(taskId, {
+          cancel: false,
+          cleanupSubAgents: true,
+        });
+
+        const usage = await this.deps.agentRunner.getTokenUsage(entry.session);
+        this.tokenTotals.input += usage.input;
+        this.tokenTotals.output += usage.output;
+        this.tokenTotals.total += usage.total;
+
+        this.emitEvent({
+          type: "task-status-update",
+          taskId,
+          oldState: "running",
+          newState: "done",
+          timestamp: new Date().toISOString(),
+        });
+
+        // SPEC §7.3: Normal exit → continuation retry (fixed 1s delay)
+        this.retryHistory.set(taskId, 1);
+        this.scheduleRetry(taskId, entry.task.id, 1, null, true);
+      } else if (status === "failed") {
+        this.cancelAndRemoveRunning(taskId, {
+          cancel: false,
+          cleanupSubAgents: true,
+        });
+
+        // SPEC §7.3: Abnormal exit → exponential backoff retry
+        const previousAttempt = this.retryHistory.get(taskId) ?? 0;
+        const attempt = previousAttempt + 1;
+        this.retryHistory.set(taskId, attempt);
+
+        this.scheduleRetry(
+          taskId,
+          entry.task.id,
+          attempt,
+          "Agent execution failed",
           false,
         );
 
