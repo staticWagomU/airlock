@@ -259,6 +259,29 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
+   * Reassign a task: change its mode and reset to pending_triage.
+   * Only works for unclaimed tasks.
+   */
+  async reassignTask(taskId: string, newMode: "ai" | "human"): Promise<void> {
+    const allTasks = await this.deps.taskManager.listTasks(this.deps.tasksDir);
+    const task = allTasks.find((t) => t.id === taskId);
+    if (!task) {
+      throw new Error(`Task not found: ${taskId}`);
+    }
+
+    const filePath = `${this.deps.tasksDir}/task-${taskId}.md`;
+    await this.deps.taskManager.reassignTask(filePath, newMode);
+
+    this.emitEvent({
+      type: "task-status-update",
+      taskId,
+      oldState: task.state,
+      newState: "pending_triage",
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  /**
    * Hot-reload configuration from WORKFLOW.md.
    * Restarts polling loop if interval changed.
    * Updates max concurrent agents and retry backoff.
@@ -359,6 +382,12 @@ export class Orchestrator extends EventEmitter {
 
     // Part C: Tracker state refresh (SPEC §8.5 Part B)
     await this.reconcileTrackerStates();
+
+    // Part D: Worker health check (Phase 4)
+    this.reconcileWorkerHealth();
+
+    // Part E: Expired lease recovery (Phase 4)
+    this.reconcileExpiredLeases();
   }
 
   /**
@@ -542,6 +571,76 @@ export class Orchestrator extends EventEmitter {
         // Still active → update in-memory task snapshot
         Object.assign(entry, { task: currentTask });
       } catch {}
+    }
+  }
+
+  /**
+   * Reclaim a single leased task: notify worker, release claim & lock, emit event.
+   * Shared by reconcileWorkerHealth and reconcileExpiredLeases.
+   */
+  private reclaimTask(
+    lease: { leaseToken: string; taskId: string; workerId: string },
+    reason: string,
+  ): void {
+    // Send lease-revoked to worker (best-effort, worker may be unreachable)
+    this.deps.wsServer?.sendToWorker(lease.workerId, {
+      type: "lease-revoked",
+      leaseToken: lease.leaseToken,
+      taskId: lease.taskId,
+      reason,
+    });
+
+    // Release the task claim so it can be re-dispatched
+    this.claimed.delete(lease.taskId);
+    this.deps.taskLock?.release(lease.taskId, this.lockHolder);
+
+    // Emit event for UI notification
+    this.emitEvent({
+      type: "task-status-update",
+      taskId: lease.taskId,
+      oldState: "claimed",
+      newState: "unclaimed",
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * Detect disconnected workers and recover their tasks.
+   * Called during each tick cycle when WorkerRegistry is available.
+   */
+  private reconcileWorkerHealth(): void {
+    if (!this.deps.workerRegistry || !this.deps.leaseManager) return;
+
+    // Default heartbeat timeout: 90 seconds (matching PLANS.md)
+    const timeoutMs = 90_000;
+
+    const disconnected = this.deps.workerRegistry.detectDisconnected(timeoutMs);
+
+    for (const worker of disconnected) {
+      // Get all leases held by this disconnected worker
+      const leases = this.deps.leaseManager.getByWorker(worker.workerId);
+
+      for (const lease of leases) {
+        this.deps.leaseManager.revoke(lease.leaseToken);
+        this.reclaimTask(
+          lease,
+          `Worker ${worker.workerId} disconnected (heartbeat timeout)`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Collect expired leases and recover their tasks.
+   * Handles cases where lease TTL expires before worker reports back.
+   */
+  private reconcileExpiredLeases(): void {
+    if (!this.deps.leaseManager) return;
+
+    const expired = this.deps.leaseManager.collectExpired();
+
+    for (const lease of expired) {
+      this.reclaimTask(lease, "Lease expired");
     }
   }
 
