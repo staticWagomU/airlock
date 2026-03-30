@@ -37,3 +37,7 @@ export function isValidTransition(from: TaskState, to: TaskState): boolean {
 export function isTerminalState(state: TaskState): boolean {
   return TERMINAL_STATES.includes(state);
 }
+
+export const TASK_MODES = ["ai", "human"] as const;
+export const taskModeSchema = z.enum(TASK_MODES);
+export type TaskMode = z.infer<typeof taskModeSchema>;

@@ -1,10 +1,12 @@
 import { z } from "zod";
+import type { TaskMode } from "./task-state.js";
+import { taskModeSchema } from "./task-state.js";
 
 export interface InboxEntry {
   description: string;
   repo?: string;
   host?: string;
-  mode?: "ai" | "human";
+  mode?: TaskMode;
   raw: string;
 }
 
@@ -12,7 +14,7 @@ export const inboxEntrySchema = z.object({
   description: z.string().min(1),
   repo: z.string().optional(),
   host: z.string().optional(),
-  mode: z.enum(["ai", "human"]).optional(),
+  mode: taskModeSchema.optional(),
   raw: z.string(),
 });
 
@@ -36,7 +38,7 @@ export function parseInboxLine(line: string): InboxEntry {
   const lastHost =
     hostMatches.length > 0 ? hostMatches[hostMatches.length - 1][1] : undefined;
 
-  let mode: "ai" | "human" | undefined;
+  let mode: TaskMode | undefined;
   if (AI_TAG.test(line)) {
     mode = "ai";
   } else if (HUMAN_TAG.test(line)) {

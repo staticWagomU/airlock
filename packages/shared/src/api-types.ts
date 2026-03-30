@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { TaskMode } from "./task-state.js";
+import { taskModeSchema } from "./task-state.js";
 import type { TaskMarkdown } from "./task-markdown.js";
 import { taskMarkdownSchema } from "./task-markdown.js";
 
@@ -43,11 +45,11 @@ export const cancelRequestSchema = z.object({
 });
 
 export interface ReassignRequest {
-  mode: "ai" | "human";
+  mode: TaskMode;
 }
 
 export const reassignRequestSchema = z.object({
-  mode: z.enum(["ai", "human"]),
+  mode: taskModeSchema,
 });
 
 export interface RetryRequest {

@@ -7,6 +7,8 @@ import {
 } from "./agent-runner.js";
 import type { InboxEntry } from "./inbox-entry.js";
 import { inboxEntrySchema } from "./inbox-entry.js";
+import type { TaskMode } from "./task-state.js";
+import { taskModeSchema } from "./task-state.js";
 import type {
   AggregateTotals,
   RateLimitSnapshot,
@@ -24,14 +26,14 @@ import { leaseInfoSchema, workerInfoSchema } from "./worker.js";
 
 export interface TriageResult {
   entry: InboxEntry;
-  suggestion: "ai" | "human";
+  suggestion: TaskMode;
   confidence: "high" | "medium" | "low";
   reason: string;
 }
 
 export const triageResultSchema = z.object({
   entry: inboxEntrySchema,
-  suggestion: z.enum(["ai", "human"]),
+  suggestion: taskModeSchema,
   confidence: z.enum(["high", "medium", "low"]),
   reason: z.string(),
 });

@@ -3,8 +3,8 @@ import type { AgentStatus, TokenUsage } from "./agent-runner.js";
 import { agentStatusSchema, tokenUsageSchema } from "./agent-runner.js";
 import type { InboxEntry } from "./inbox-entry.js";
 import { inboxEntrySchema } from "./inbox-entry.js";
-import type { TaskState } from "./task-state.js";
-import { taskStateSchema } from "./task-state.js";
+import type { TaskMode, TaskState } from "./task-state.js";
+import { taskModeSchema, taskStateSchema } from "./task-state.js";
 import type { WorkerStatus } from "./worker.js";
 import { workerStatusSchema } from "./worker.js";
 
@@ -28,7 +28,7 @@ export interface NeedsDecision {
   type: "needs-decision";
   taskId: string;
   entry: InboxEntry;
-  suggestion: "ai" | "human";
+  suggestion: TaskMode;
   confidence: "high" | "medium" | "low";
   reason: string;
   timestamp: string;
@@ -97,7 +97,7 @@ const needsDecisionSchema = z.object({
   type: z.literal("needs-decision"),
   taskId: z.string().min(1),
   entry: inboxEntrySchema,
-  suggestion: z.enum(["ai", "human"]),
+  suggestion: taskModeSchema,
   confidence: z.enum(["high", "medium", "low"]),
   reason: z.string(),
   timestamp: z.string().datetime(),

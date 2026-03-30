@@ -111,6 +111,9 @@ export {
 export {
   isTerminalState,
   isValidTransition,
+  TASK_MODES,
+  type TaskMode,
+  taskModeSchema,
   TASK_STATES,
   type TaskState,
   TERMINAL_STATES,
