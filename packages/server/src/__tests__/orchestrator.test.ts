@@ -2059,4 +2059,423 @@ describe("Orchestrator", () => {
       expect(deps.agentRunner.initialize).toHaveBeenCalled();
     });
   });
+
+  describe("remote dispatch", () => {
+    function createMockWorkerRegistry() {
+      return {
+        register: vi.fn(),
+        deregister: vi.fn(),
+        heartbeat: vi.fn().mockReturnValue(true),
+        getWorker: vi.fn().mockReturnValue(null),
+        getActiveWorkers: vi.fn().mockReturnValue([]),
+        getWorkersForHost: vi.fn().mockReturnValue([]),
+        detectDisconnected: vi.fn().mockReturnValue([]),
+      };
+    }
+
+    function createMockLeaseManager() {
+      return {
+        issue: vi.fn().mockReturnValue({
+          leaseToken: "test-lease-token",
+          taskId: "task-1",
+          workerId: "worker-1",
+          issuedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 300000).toISOString(),
+          ttlMs: 300000,
+        }),
+        renew: vi.fn().mockReturnValue(true),
+        revoke: vi.fn().mockReturnValue(true),
+        validate: vi.fn().mockReturnValue(true),
+        getByTask: vi.fn().mockReturnValue(null),
+        getByWorker: vi.fn().mockReturnValue([]),
+        collectExpired: vi.fn().mockReturnValue([]),
+      };
+    }
+
+    function createMockWsServer() {
+      return {
+        sendToWorker: vi.fn().mockReturnValue(true),
+        broadcast: vi.fn(),
+      };
+    }
+
+    /** Create a worker info object with sensible defaults. */
+    function makeWorkerInfo(overrides: Record<string, unknown> = {}) {
+      return {
+        workerId: "worker-1",
+        hostname: "macbook",
+        capabilities: [],
+        maxConcurrent: 2,
+        registeredAt: new Date().toISOString(),
+        lastHeartbeatAt: new Date().toISOString(),
+        status: "active",
+        ...overrides,
+      };
+    }
+
+    /** Build OrchestratorDeps with remote dispatch infrastructure. */
+    function buildRemoteDeps(
+      overrides: Partial<OrchestratorDeps> = {},
+    ): OrchestratorDeps {
+      return {
+        ...deps,
+        workerRegistry: createMockWorkerRegistry() as any,
+        leaseManager: createMockLeaseManager() as any,
+        wsServer: createMockWsServer() as any,
+        localHostname: "desktop",
+        ...overrides,
+      };
+    }
+
+    /**
+     * Configure registry mocks so that "macbook" has one active worker
+     * with the given maxConcurrent, and leaseManager.getByWorker returns
+     * the provided existing leases (default: none).
+     */
+    function setupActiveWorker(
+      workerRegistry: ReturnType<typeof createMockWorkerRegistry>,
+      leaseManager: ReturnType<typeof createMockLeaseManager>,
+      opts: { maxConcurrent?: number; existingLeases?: unknown[] } = {},
+    ) {
+      const { maxConcurrent = 2, existingLeases = [] } = opts;
+      const workerInfo = makeWorkerInfo({ maxConcurrent });
+
+      (workerRegistry.getWorkersForHost as ReturnType<typeof vi.fn>).mockReturnValue([
+        workerInfo,
+      ]);
+      (workerRegistry.getWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+        workerInfo,
+      );
+      (leaseManager.getByWorker as ReturnType<typeof vi.fn>).mockReturnValue(
+        existingLeases,
+      );
+    }
+
+    it("should dispatch task with remote host to worker", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-remote-1",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // leaseManager.issue should have been called with taskId and workerId
+      expect(leaseManager.issue).toHaveBeenCalledWith(
+        "task-remote-1",
+        "worker-1",
+      );
+
+      // wsServer.sendToWorker should have been called
+      expect(wsServer.sendToWorker).toHaveBeenCalledWith(
+        "worker-1",
+        expect.objectContaining({
+          type: "task-assign",
+          leaseToken: "test-lease-token",
+        }),
+      );
+    });
+
+    it("should dispatch task with local host locally", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+
+      const task = makeTask({
+        id: "task-local-1",
+        state: "unclaimed",
+        host: "desktop",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Local dispatch: agentRunner.initialize should be called
+      expect(deps.agentRunner.initialize).toHaveBeenCalled();
+
+      // Remote dispatch should NOT have happened
+      expect(leaseManager.issue).not.toHaveBeenCalled();
+    });
+
+    it("should leave task unclaimed when no worker available for remote host", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+
+      const task = makeTask({
+        id: "task-no-worker",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      // No workers available for macbook (default mock returns [])
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // No lease should have been issued
+      expect(leaseManager.issue).not.toHaveBeenCalled();
+
+      // No sendToWorker should have been called
+      expect(wsServer.sendToWorker).not.toHaveBeenCalled();
+
+      // No claimed event should have been emitted for this task
+      const claimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-no-worker" &&
+          "newState" in e &&
+          e.newState === "claimed",
+      );
+      expect(claimedEvents.length).toBe(0);
+    });
+
+    it("should skip remote dispatch when worker is at capacity", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+
+      setupActiveWorker(workerRegistry, leaseManager, {
+        maxConcurrent: 1,
+        existingLeases: [
+          {
+            leaseToken: "existing-lease",
+            taskId: "other-task",
+            workerId: "worker-1",
+            issuedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 300000).toISOString(),
+            ttlMs: 300000,
+          },
+        ],
+      });
+
+      const task = makeTask({
+        id: "task-at-capacity",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // leaseManager.issue should NOT have been called (worker at capacity)
+      expect(leaseManager.issue).not.toHaveBeenCalled();
+    });
+
+    it("should cleanup lease when sendToWorker fails", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-send-fail",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      // sendToWorker returns false (worker disconnected)
+      (wsServer.sendToWorker as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Lease should have been issued first
+      expect(leaseManager.issue).toHaveBeenCalledWith(
+        "task-send-fail",
+        "worker-1",
+      );
+
+      // Then revoked because sendToWorker failed
+      expect(leaseManager.revoke).toHaveBeenCalledWith("test-lease-token");
+
+      // Task should no longer be in claimed set
+      const snapshot = orchestrator.getSnapshot();
+      expect(snapshot.claimed).not.toContain("task-send-fail");
+    });
+
+    it("should emit claimed event for remote dispatch", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const task = makeTask({
+        id: "task-remote-event",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Should have emitted a claimed event
+      const claimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-remote-event" &&
+          "newState" in e &&
+          e.newState === "claimed",
+      );
+      expect(claimedEvents.length).toBe(1);
+    });
+
+    it("should skip remote dispatch when task lock cannot be acquired", async () => {
+      const workerRegistry = createMockWorkerRegistry();
+      const leaseManager = createMockLeaseManager();
+      const wsServer = createMockWsServer();
+      setupActiveWorker(workerRegistry, leaseManager);
+
+      const mockLock = createMockTaskLock();
+      (mockLock.acquire as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+      const task = makeTask({
+        id: "task-remote-lock-fail",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const remoteDeps = buildRemoteDeps({
+        workerRegistry: workerRegistry as any,
+        leaseManager: leaseManager as any,
+        wsServer: wsServer as any,
+        taskLock: mockLock,
+      });
+
+      const orchestrator = new Orchestrator(remoteDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // acquire should have been called
+      expect(mockLock.acquire).toHaveBeenCalledWith(
+        "task-remote-lock-fail",
+        expect.any(String),
+        expect.any(Number),
+      );
+
+      // leaseManager.issue should NOT have been called (lock not acquired)
+      expect(leaseManager.issue).not.toHaveBeenCalled();
+
+      // wsServer.sendToWorker should NOT have been called
+      expect(wsServer.sendToWorker).not.toHaveBeenCalled();
+    });
+
+    it("should dispatch all tasks locally when no WorkerRegistry is provided (backward compatibility)", async () => {
+      // deps does NOT include workerRegistry, leaseManager, or wsServer
+      const task = makeTask({
+        id: "task-compat",
+        state: "unclaimed",
+        host: "macbook",
+      });
+
+      (
+        deps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const orchestrator = new Orchestrator(deps);
+      const events: ServerEvent[] = [];
+      orchestrator.on("event", (e: ServerEvent) => events.push(e));
+
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Without workerRegistry, all tasks dispatch locally
+      expect(deps.agentRunner.initialize).toHaveBeenCalled();
+
+      // Task should be claimed
+      const claimedEvents = events.filter(
+        (e) =>
+          e.type === "task-status-update" &&
+          "taskId" in e &&
+          e.taskId === "task-compat" &&
+          "newState" in e &&
+          e.newState === "claimed",
+      );
+      expect(claimedEvents.length).toBe(1);
+    });
+  });
 });

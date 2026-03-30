@@ -41,6 +41,8 @@ export type { CliOverrides } from "./config-loader.js";
 export { loadConfig, loadConfigFromEnv } from "./config-loader.js";
 export { validateConfig } from "./config-validator.js";
 export { ContextCompressor } from "./context-compressor.js";
+export type { DispatchTarget } from "./dispatch-strategy.js";
+export { resolveDispatchTarget } from "./dispatch-strategy.js";
 export {
   mapErrorToPhase,
   ReadTimeoutError,

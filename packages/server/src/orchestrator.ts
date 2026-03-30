@@ -26,10 +26,13 @@ import type { AmbientMonitor } from "./ambient-monitor.js";
 import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 import { validateConfig as validateConfigPure } from "./config-validator.js";
 import type { ContextCompressor } from "./context-compressor.js";
+import type { DispatchTarget } from "./dispatch-strategy.js";
+import { resolveDispatchTarget } from "./dispatch-strategy.js";
 import {
   mapErrorToPhase as mapErrorToPhasePure,
   TurnTimeoutError,
 } from "./errors.js";
+import type { LeaseManager } from "./lease-manager.js";
 import type { MCPManager } from "./mcp-manager.js";
 import type { PromptBuilder } from "./prompt-builder.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
@@ -40,7 +43,9 @@ import {
   sortForDispatch as sortForDispatchPure,
 } from "./task-selector.js";
 import type { TriageEngine } from "./triage-engine.js";
+import type { WorkerRegistry } from "./worker-registry.js";
 import type { WorkspaceManager } from "./workspace-manager.js";
+import type { WsServer } from "./ws-server.js";
 
 export interface OrchestratorDeps {
   monitor: AmbientMonitor;
@@ -58,6 +63,12 @@ export interface OrchestratorDeps {
   memoryStore?: MemoryStore;
   contextCompressor?: ContextCompressor;
   taskLock?: TaskLock;
+
+  // Remote dispatch dependencies (all optional for backward compatibility)
+  workerRegistry?: WorkerRegistry;
+  leaseManager?: LeaseManager;
+  wsServer?: WsServer;
+  localHostname?: string; // defaults to "" (all tasks run locally)
 }
 
 /**
@@ -68,6 +79,7 @@ export class Orchestrator extends EventEmitter {
   private readonly deps: OrchestratorDeps;
   private readonly lockHolder = "orchestrator";
   private readonly lockTtlMs = 300_000; // 5 minutes default
+  private readonly localHostname: string;
   private intervalId: ReturnType<typeof setInterval> | null = null;
 
   // In-memory state
@@ -90,6 +102,7 @@ export class Orchestrator extends EventEmitter {
   constructor(deps: OrchestratorDeps) {
     super();
     this.deps = deps;
+    this.localHostname = deps.localHostname ?? "";
 
     // Subscribe to monitor for new inbox entries
     this.deps.monitor.onNewEntries((entries) => {
@@ -673,39 +686,159 @@ export class Orchestrator extends EventEmitter {
   }
 
   /**
-   * Dispatch tasks to agent runners via workerAttempt.
+   * Dispatch tasks to agent runners via workerAttempt (local) or remoteDispatch (remote).
    * SPEC §8.3: check per-candidate slot availability.
+   * Phase 3: host routing via resolveDispatchTarget.
    */
   private async dispatch(candidates: TaskMarkdown[]): Promise<void> {
     for (const task of candidates) {
-      if (!this.hasAvailableSlot(task)) {
+      // Resolve dispatch target based on task.host
+      const target = this.resolveTarget(task);
+
+      if (target === null) {
+        // No worker available for this host; leave task unclaimed
         continue;
       }
 
-      // Try to acquire lock if TaskLock is available
-      if (this.deps.taskLock) {
-        const acquired = this.deps.taskLock.acquire(
-          task.id,
-          this.lockHolder,
-          this.lockTtlMs,
-        );
-        if (!acquired) {
-          continue; // Lock held by someone else, skip
+      if (target.type === "local") {
+        if (!this.hasAvailableSlot(task)) {
+          continue;
         }
-      }
 
-      this.claimed.add(task.id);
-      this.emitEvent({
-        type: "task-status-update",
-        taskId: task.id,
-        oldState: "unclaimed",
-        newState: "claimed",
-        timestamp: new Date().toISOString(),
+        if (!this.acquireAndClaim(task)) {
+          continue;
+        }
+
+        const attempt = this.retryHistory.get(task.id) ?? null;
+        // Fire and forget
+        this.workerAttempt(task, attempt).catch(() => {});
+      } else {
+        // target.type === "remote"
+        const workerId = target.workerId;
+        if (!workerId) continue; // defensive: should not happen for remote targets
+
+        if (!this.hasRemoteSlot(workerId)) {
+          continue; // Worker at capacity, try next candidate
+        }
+
+        if (!this.acquireAndClaim(task)) {
+          continue;
+        }
+
+        // Fire and forget
+        this.remoteDispatch(task, workerId).catch(() => {});
+      }
+    }
+  }
+
+  /**
+   * Try to acquire the task lock, mark the task as claimed, and emit a claimed event.
+   * Returns true if the task was successfully claimed, false if the lock could not be acquired.
+   */
+  private acquireAndClaim(task: TaskMarkdown): boolean {
+    if (this.deps.taskLock) {
+      const acquired = this.deps.taskLock.acquire(
+        task.id,
+        this.lockHolder,
+        this.lockTtlMs,
+      );
+      if (!acquired) {
+        return false;
+      }
+    }
+
+    this.claimed.add(task.id);
+    this.emitEvent({
+      type: "task-status-update",
+      taskId: task.id,
+      oldState: "unclaimed",
+      newState: "claimed",
+      timestamp: new Date().toISOString(),
+    });
+
+    return true;
+  }
+
+  /**
+   * Resolve the dispatch target for a task.
+   * When no WorkerRegistry is injected, all tasks dispatch locally (backward compatible).
+   */
+  private resolveTarget(task: TaskMarkdown): DispatchTarget | null {
+    if (!this.deps.workerRegistry) {
+      return { type: "local" }; // no registry = always local
+    }
+    return resolveDispatchTarget(
+      task,
+      this.localHostname,
+      this.deps.workerRegistry,
+    );
+  }
+
+  /**
+   * Check if a remote worker has capacity for another task.
+   * Compares current lease count against the worker's maxConcurrent setting.
+   */
+  private hasRemoteSlot(workerId: string): boolean {
+    if (!this.deps.workerRegistry || !this.deps.leaseManager) return false;
+    const worker = this.deps.workerRegistry.getWorker(workerId);
+    if (!worker) return false;
+    const currentLeases = this.deps.leaseManager.getByWorker(workerId);
+    return currentLeases.length < worker.maxConcurrent;
+  }
+
+  /**
+   * Dispatch a task to a remote worker via WebSocket.
+   * Issues a lease, builds the prompt, and sends a task-assign message.
+   * Falls back to local execution if remote infrastructure is missing.
+   */
+  private async remoteDispatch(
+    task: TaskMarkdown,
+    workerId: string,
+  ): Promise<void> {
+    if (!this.deps.leaseManager || !this.deps.wsServer) {
+      // Fallback to local if infra missing
+      const attempt = this.retryHistory.get(task.id) ?? null;
+      this.workerAttempt(task, attempt).catch(() => {});
+      return;
+    }
+
+    try {
+      // 1. Issue lease
+      const lease = this.deps.leaseManager.issue(task.id, workerId);
+
+      // 2. Build prompt (reuse existing promptBuilder if available)
+      const prompt = this.deps.promptBuilder
+        ? await this.deps.promptBuilder.build(
+            task,
+            "Task: {{ task.source_line }}\nPriority: {{ task.priority }}",
+          )
+        : task.source_line;
+
+      // 3. Send task-assign to worker
+      const sent = this.deps.wsServer.sendToWorker(workerId, {
+        type: "task-assign",
+        task,
+        leaseToken: lease.leaseToken,
+        leaseTtlMs: lease.ttlMs,
+        prompt,
+        agentRunner: task.agent || "claude-code",
       });
 
-      const attempt = this.retryHistory.get(task.id) ?? null;
-      // Fire and forget
-      this.workerAttempt(task, attempt).catch(() => {});
+      if (!sent) {
+        // Worker disconnected between selection and send
+        this.deps.leaseManager.revoke(lease.leaseToken);
+        this.claimed.delete(task.id);
+        this.deps.taskLock?.release(task.id, this.lockHolder);
+        return;
+      }
+
+      // 4. Track as remotely dispatched
+      // We don't add to this.running since there's no local session.
+      // The task stays in claimed set until worker reports completion.
+    } catch {
+      // Cleanup on error
+      this.claimed.delete(task.id);
+      this.deps.taskLock?.release(task.id, this.lockHolder);
     }
   }
 
