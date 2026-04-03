@@ -1,9 +1,15 @@
 import { z } from "zod";
-import { type TaskMode, type TaskState, taskModeSchema, taskStateSchema } from "./task-state.js";
+import {
+  type TaskMode,
+  type TaskState,
+  taskModeSchema,
+  taskStateSchema,
+} from "./task-state.js";
 
 export interface TaskMarkdown {
   id: string;
   source_line: string;
+  source_repo_path?: string;
   state: TaskState;
   mode: TaskMode;
   repo: string;
@@ -22,6 +28,7 @@ export interface TaskMarkdown {
 export const taskMarkdownSchema = z.object({
   id: z.string().min(1),
   source_line: z.string(),
+  source_repo_path: z.string().min(1).optional(),
   state: taskStateSchema,
   mode: taskModeSchema,
   repo: z.string(),

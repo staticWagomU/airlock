@@ -77,6 +77,32 @@ describe("buildTaskPacketFromAmbientTask", () => {
     expect(packet.outputs.requirePatch).toBe(false);
   });
 
+  it("derives execution target when omitted", () => {
+    const packet = buildTaskPacketFromAmbientTask(
+      createAmbientTask({
+        dispatch: {
+          preferredExecution: "none",
+        },
+        original: {
+          text: "コード修正とテストを含む長い作業".repeat(20),
+          title: "コード修正",
+        },
+        enrichment: {
+          summary: "コード修正とテストを含む長い作業",
+          nextActions: ["修正", "テスト", "検証", "報告"],
+          relatedLinks: ["https://example.com/task/1"],
+          confidence: 0.9,
+        },
+      }),
+      {
+        repoPath: "/tmp/repo",
+      },
+    );
+
+    expect(packet.executionTarget).toBe("remote");
+    expect(packet.packetId).toContain("-remote");
+  });
+
   it("rejects ambiguous tasks", () => {
     expect(() =>
       buildTaskPacketFromAmbientTask(
@@ -87,5 +113,21 @@ describe("buildTaskPacketFromAmbientTask", () => {
         },
       ),
     ).toThrow("Ambiguous tasks cannot be converted");
+  });
+
+  it("redacts overly long packet fields", () => {
+    const packet = buildTaskPacketFromAmbientTask(createAmbientTask(), {
+      repoPath: "/tmp/repo",
+      title: "T".repeat(200),
+      description: "D ".repeat(400),
+      successCriteria: Array.from({ length: 20 }, (_, i) => `criterion ${i}`),
+      relevantFacts: Array.from({ length: 20 }, (_, i) => `fact ${i}`),
+      relatedLinks: Array.from({ length: 20 }, (_, i) => `https://example.com/${i}`),
+    });
+
+    expect(packet.objective.title.length).toBeLessThanOrEqual(120);
+    expect(packet.objective.successCriteria.length).toBeLessThanOrEqual(12);
+    expect(packet.context.relevantFacts.length).toBeLessThanOrEqual(12);
+    expect(packet.context.relatedLinks.length).toBeLessThanOrEqual(12);
   });
 });

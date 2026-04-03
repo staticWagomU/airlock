@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { actionPolicyRuleSchema } from "../ambient-policy.js";
 import { longTermMemoryEntrySchema, shortTermMemoryEntrySchema } from "../ambient-memory.js";
-import { ambientTaskSchema } from "../ambient-task.js";
+import {
+  ambientTaskSchema,
+  deriveAmbientTaskDispatchPreference,
+  deriveAmbientTaskExecutionTarget,
+} from "../ambient-task.js";
 import { boundarySchema } from "../boundary.js";
 import { connectorCapabilitySchema } from "../connector-capability.js";
 import { executorResultSchema } from "../executor-result.js";
-import { taskPacketSchema } from "../task-packet.js";
+import { taskPacketSchema, validateTaskPacketPolicy } from "../task-packet.js";
 
 describe("Ambient domain schemas", () => {
   it("validates boundaries", () => {
@@ -85,6 +89,84 @@ describe("Ambient domain schemas", () => {
 
     expect(result.boundary).toBe("work");
     expect(result.enrichment.confidence).toBeCloseTo(0.86);
+  });
+
+  it("derives dispatch preference from task signals", () => {
+    const localTask = ambientTaskSchema.parse({
+      id: "task-ambient-003",
+      boundary: "work",
+      source: {
+        kind: "todo_text",
+        sourceId: "todo:3",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: {
+        text: "返信草案を作る",
+      },
+      state: {
+        kind: "enriched",
+        approvalStatus: "auto",
+      },
+      enrichment: {
+        summary: "Slack返信の下書きを整理する",
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.7,
+      },
+      evidence: [],
+      memoryRefs: {
+        shortTerm: [],
+        longTerm: [],
+      },
+      dispatch: {
+        preferredExecution: "none",
+      },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    });
+
+    expect(deriveAmbientTaskDispatchPreference(localTask)).toBe("local");
+    expect(deriveAmbientTaskExecutionTarget(localTask)).toBe("local");
+
+    const remoteTask = ambientTaskSchema.parse({
+      id: "task-ambient-004",
+      boundary: "work",
+      source: {
+        kind: "todo_text",
+        sourceId: "todo:4",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: {
+        text: "長いコード修正とテスト追加が必要".repeat(20),
+      },
+      state: {
+        kind: "enriched",
+        approvalStatus: "auto",
+      },
+      enrichment: {
+        summary: "コード修正とテスト追加を行う",
+        nextActions: ["修正", "テスト", "検証", "報告"],
+        relatedLinks: ["https://example.com/repo"],
+        confidence: 0.9,
+      },
+      evidence: [],
+      memoryRefs: {
+        shortTerm: [],
+        longTerm: [],
+      },
+      dispatch: {
+        preferredExecution: "none",
+      },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    });
+
+    expect(deriveAmbientTaskDispatchPreference(remoteTask)).toBe("remote");
+    expect(deriveAmbientTaskExecutionTarget(remoteTask)).toBe("remote");
   });
 
   it("rejects ambient task confidence out of range", () => {
@@ -242,6 +324,53 @@ describe("Ambient domain schemas", () => {
         },
       }),
     ).toThrow();
+  });
+
+  it("flags incoherent task packet policies", () => {
+    const issues = validateTaskPacketPolicy(
+      taskPacketSchema.parse({
+        packetId: "packet-003",
+        boundary: "work",
+        requester: "work_crew",
+        executionTarget: "remote",
+        repo: { path: "/tmp/repo" },
+        objective: {
+          title: "investigate",
+          description: "investigate",
+          successCriteria: [],
+        },
+        context: {
+          summary: "investigate",
+          relevantFacts: [],
+          relatedLinks: ["https://example.com/task/1"],
+        },
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        permissions: {
+          filesystem: "read_only",
+          network: "none",
+          git: "read_only",
+          externalComms: "forbidden",
+        },
+        tools: { allow: ["codex"] },
+        outputs: {
+          requirePatch: true,
+          requireSummary: true,
+          requireTestResults: true,
+        },
+        provenance: {
+          taskId: "task-ambient-003",
+          createdAt: "2026-04-03T00:00:00Z",
+        },
+      }),
+    );
+
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.some((issue) => issue.field === "permissions.filesystem")).toBe(
+      true,
+    );
   });
 
   it("validates executor results", () => {

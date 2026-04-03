@@ -1,4 +1,8 @@
-import type { AmbientTask } from "./ambient-task.js";
+import {
+  deriveAmbientTaskExecutionTarget,
+  type AmbientTask,
+} from "./ambient-task.js";
+import { redactTaskPacket } from "./task-packet.js";
 import type {
   ExecutionTarget,
   ExecutorTool,
@@ -9,7 +13,7 @@ import type {
 } from "./task-packet.js";
 
 export interface BuildTaskPacketOptions {
-  executionTarget: ExecutionTarget;
+  executionTarget?: ExecutionTarget;
   repoPath: string;
   branch?: string;
   title?: string;
@@ -40,12 +44,14 @@ export function buildTaskPacketFromAmbientTask(
   }
 
   const createdAt = options.createdAt ?? new Date().toISOString();
+  const executionTarget =
+    options.executionTarget ?? deriveAmbientTaskExecutionTarget(task);
 
-  return {
-    packetId: `packet-${task.id}-${options.executionTarget}`,
+  return redactTaskPacket({
+    packetId: `packet-${task.id}-${executionTarget}`,
     boundary: task.boundary,
     requester: mapBoundaryToRequester(task.boundary),
-    executionTarget: options.executionTarget,
+    executionTarget,
     repo: {
       path: options.repoPath,
       branch: options.branch,
@@ -82,6 +88,5 @@ export function buildTaskPacketFromAmbientTask(
       taskId: task.id,
       createdAt,
     },
-  };
+  });
 }
-

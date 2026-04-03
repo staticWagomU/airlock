@@ -3,6 +3,7 @@ import { taskApprovalStatusSchema } from "./ambient-policy.js";
 import { taskMemoryRefsSchema } from "./ambient-memory.js";
 import { boundarySchema } from "./boundary.js";
 import { connectorKindSchema } from "./connector-capability.js";
+import type { ExecutionTarget } from "./task-packet.js";
 
 export const ambientTaskSourceKindSchema = z.enum([
   "todo_text",
@@ -101,3 +102,108 @@ export const ambientTaskSchema = z.object({
 });
 export type AmbientTask = z.infer<typeof ambientTaskSchema>;
 
+const CODE_KEYWORDS = [
+  "code",
+  "coding",
+  "コード",
+  "修正",
+  "実装",
+  "調査",
+  "検証",
+  "implement",
+  "fix",
+  "bug",
+  "refactor",
+  "test",
+  "debug",
+  "build",
+  "dependency",
+  "repository",
+  "repo",
+  "branch",
+  "pull request",
+  "pr",
+  "ci",
+  "migration",
+  "script",
+];
+
+const DRAFT_KEYWORDS = [
+  "reply",
+  "返信",
+  "draft",
+  "下書き",
+  "summary",
+  "要約",
+  "memo",
+  "note",
+  "整理",
+];
+
+function collectTaskSignals(task: Pick<AmbientTask, "original" | "enrichment" | "evidence">) {
+  return [
+    task.original.text,
+    task.original.title ?? "",
+    task.enrichment.summary ?? "",
+    task.enrichment.goal ?? "",
+    task.enrichment.replyDraft ?? "",
+    task.enrichment.researchMemo ?? "",
+    ...task.evidence.flatMap((entry) => [
+      entry.excerpt ?? "",
+      entry.rationale,
+      entry.sourceRef,
+    ]),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+function hasAnyKeyword(text: string, keywords: string[]): boolean {
+  return keywords.some((keyword) => text.includes(keyword));
+}
+
+function isTaskReadyForDispatch(task: AmbientTask): boolean {
+  return (
+    task.boundary !== "ambiguous" &&
+    task.state.kind !== "new" &&
+    task.state.kind !== "awaiting_review" &&
+    task.state.kind !== "cancelled" &&
+    task.state.kind !== "completed" &&
+    task.state.approvalStatus !== "forbidden"
+  );
+}
+
+export function deriveAmbientTaskDispatchPreference(
+  task: AmbientTask,
+): DispatchPreference {
+  if (!isTaskReadyForDispatch(task)) {
+    return "none";
+  }
+
+  if (task.dispatch.preferredExecution !== "none") {
+    return task.dispatch.preferredExecution;
+  }
+
+  const text = collectTaskSignals(task);
+  const codeSignal = hasAnyKeyword(text, CODE_KEYWORDS);
+  const draftSignal = hasAnyKeyword(text, DRAFT_KEYWORDS);
+  const isLongTask = text.length > 220 || task.enrichment.nextActions.length > 2;
+
+  if (codeSignal) {
+    return isLongTask ? "remote" : "local";
+  }
+
+  if (draftSignal) {
+    return "local";
+  }
+
+  return task.enrichment.confidence >= 0.7 ? "local" : "none";
+}
+
+export function deriveAmbientTaskExecutionTarget(
+  task: AmbientTask,
+): ExecutionTarget {
+  const preference = deriveAmbientTaskDispatchPreference(task);
+  if (preference === "remote") return "remote";
+  return "local";
+}

@@ -51,7 +51,22 @@ export {
   taskEvidenceSchema,
   type TaskEvidenceSourceKind,
   taskEvidenceSourceKindSchema,
+  deriveAmbientTaskDispatchPreference,
+  deriveAmbientTaskExecutionTarget,
 } from "./ambient-task.js";
+export {
+  type AmbientIntakeEvent,
+  ambientIntakeEventSchema,
+} from "./ambient-intake.js";
+export {
+  type AmbientRoutingConfidence,
+  ambientRoutingConfidenceSchema,
+  type AmbientRoutingDecision,
+  ambientRoutingDecisionSchema,
+  type AmbientRoutingInput,
+  ambientRoutingInputSchema,
+  routeAmbientInput,
+} from "./ambient-routing.js";
 export {
   type AgentEvent,
   type AgentEventType,
@@ -80,6 +95,20 @@ export {
   tokenUsageSchema,
 } from "./agent-runner.js";
 export {
+  type AmbientControlPlaneSnapshot,
+  ambientControlPlaneSnapshotSchema,
+} from "./ambient-control-plane.js";
+export {
+  type AmbientIngestRequest,
+  type AmbientCreateShortTermMemoryRequest,
+  ambientCreateShortTermMemoryRequestSchema,
+  type AmbientPromoteMemoryRequest,
+  ambientPromoteMemoryRequestSchema,
+  type AmbientTaskReviewRequest,
+  ambientTaskReviewRequestSchema,
+  type AmbientDispatchRequest,
+  ambientDispatchRequestSchema,
+  ambientIngestRequestSchema,
   type ApproveRequest,
   approveRequestSchema,
   type CancelRequest,
@@ -128,7 +157,11 @@ export {
   connectorIdentitySchema,
   type ConnectorKind,
   connectorKindSchema,
+  buildDefaultConnectorConfigurations,
   hasConnectorCapability,
+  isConnectorModePolicyAllowed,
+  sanitizeConnectorConfiguration,
+  sanitizeConnectorModes,
 } from "./connector-capability.js";
 export {
   type ExecutorCompletionState,
@@ -210,6 +243,8 @@ export {
   networkPermissionSchema,
   type TaskPacket,
   taskPacketSchema,
+  redactTaskPacket,
+  type TaskPacketPolicyIssue,
   type TaskPacketContext,
   taskPacketContextSchema,
   type TaskPacketObjective,
@@ -224,6 +259,7 @@ export {
   taskPacketRepoSchema,
   type TaskPacketTools,
   taskPacketToolsSchema,
+  validateTaskPacketPolicy,
 } from "./task-packet.js";
 export {
   buildTaskPacketFromAmbientTask,
