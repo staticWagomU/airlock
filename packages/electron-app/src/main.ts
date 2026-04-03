@@ -21,6 +21,14 @@ import {
   nativeImage,
   Tray,
 } from "electron";
+import type {
+  AmbientTask,
+  Boundary,
+  ConnectorConfiguration,
+  LongTermMemoryEntry,
+  ShortTermMemoryEntry,
+} from "@symphony/shared";
+import { LocalControlPlane } from "./local-control-plane.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -126,7 +134,20 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let currentTriageCount = 0;
 let isQuitting = false;
+let localControlPlane: LocalControlPlane | null = null;
 const config: ElectronAppConfig = { ...DEFAULT_CONFIG };
+
+function getControlPlaneStatePath(): string {
+  return join(app.getPath("userData"), "local-control-plane");
+}
+
+function emitLocalControlPlaneState(): void {
+  if (!mainWindow || !localControlPlane) return;
+  mainWindow.webContents.send(
+    "symphony:local-control-plane-state",
+    localControlPlane.getSnapshot(),
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Tray
@@ -261,6 +282,7 @@ function createWindow(): void {
     mainWindow?.webContents.send("symphony:server-config", {
       serverUrl: config.serverUrl,
     });
+    emitLocalControlPlaneState();
     mainWindow?.show();
   });
 
@@ -434,6 +456,72 @@ function setupIpcHandlers(): void {
   ipcMain.handle("ipc:update-tray", (_event, count: number) => {
     updateTray(count);
   });
+
+  ipcMain.handle("ipc:get-local-control-plane-state", () => {
+    return localControlPlane?.getSnapshot() ?? null;
+  });
+
+  ipcMain.handle("ipc:set-local-control-plane-boundary", (_event, boundary: Boundary) => {
+    const snapshot = localControlPlane?.setSelectedBoundary(boundary) ?? null;
+    emitLocalControlPlaneState();
+    return snapshot;
+  });
+
+  ipcMain.handle(
+    "ipc:replace-connector-configurations",
+    (_event, configurations: ConnectorConfiguration[]) => {
+      const snapshot =
+        localControlPlane?.replaceConnectorConfigurations(configurations) ??
+        null;
+      emitLocalControlPlaneState();
+      return snapshot;
+    },
+  );
+
+  ipcMain.handle(
+    "ipc:upsert-connector-configuration",
+    (_event, configuration: ConnectorConfiguration) => {
+      const snapshot =
+        localControlPlane?.upsertConnectorConfiguration(configuration) ?? null;
+      emitLocalControlPlaneState();
+      return snapshot;
+    },
+  );
+
+  ipcMain.handle("ipc:upsert-ambient-task", (_event, task: AmbientTask) => {
+    const snapshot = localControlPlane?.upsertAmbientTask(task) ?? null;
+    emitLocalControlPlaneState();
+    return snapshot;
+  });
+
+  ipcMain.handle(
+    "ipc:replace-short-term-memory",
+    (_event, entries: ShortTermMemoryEntry[]) => {
+      const snapshot =
+        localControlPlane?.replaceShortTermMemoryEntries(entries) ?? null;
+      emitLocalControlPlaneState();
+      return snapshot;
+    },
+  );
+
+  ipcMain.handle(
+    "ipc:replace-long-term-memory",
+    (_event, entries: LongTermMemoryEntry[]) => {
+      const snapshot =
+        localControlPlane?.replaceLongTermMemoryEntries(entries) ?? null;
+      emitLocalControlPlaneState();
+      return snapshot;
+    },
+  );
+
+  ipcMain.handle(
+    "ipc:ingest-text-capture",
+    (_event, input: string, boundary: Boundary) => {
+      const snapshot = localControlPlane?.ingestTextCapture(input, boundary) ?? null;
+      emitLocalControlPlaneState();
+      return snapshot;
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -456,6 +544,7 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(() => {
+    localControlPlane = new LocalControlPlane(getControlPlaneStatePath());
     setupIpcHandlers();
     createWindow();
     setupTray();
