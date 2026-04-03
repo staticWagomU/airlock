@@ -4,6 +4,7 @@ import type {
   AmbientTask,
   Boundary,
   LongTermMemoryEntry,
+  PromotionCandidate,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
 import type BetterSqlite3 from "better-sqlite3";
@@ -42,6 +43,14 @@ export class SqliteAmbientStore implements AmbientStore {
         boundary TEXT NOT NULL,
         payload TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ambient_promotion_candidates (
+        id TEXT PRIMARY KEY,
+        boundary TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        payload TEXT NOT NULL,
+        created_at TEXT NOT NULL
       );
     `);
   }
@@ -165,6 +174,48 @@ export class SqliteAmbientStore implements AmbientStore {
     this.db
       .prepare("DELETE FROM ambient_long_term_memory WHERE id = ?")
       .run(entryId);
+  }
+
+  listPromotionCandidates(boundary?: Boundary): PromotionCandidate[] {
+    const stmt = boundary
+      ? this.db.prepare(
+          "SELECT payload FROM ambient_promotion_candidates WHERE boundary = ? ORDER BY created_at DESC",
+        )
+      : this.db.prepare(
+          "SELECT payload FROM ambient_promotion_candidates ORDER BY created_at DESC",
+        );
+    const rows = (boundary ? stmt.all(boundary) : stmt.all()) as Array<{
+      payload: string;
+    }>;
+    return rows.map((row) => JSON.parse(row.payload) as PromotionCandidate);
+  }
+
+  savePromotionCandidate(candidate: PromotionCandidate): void {
+    this.db
+      .prepare(
+        `
+          INSERT INTO ambient_promotion_candidates (id, boundary, status, payload, created_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            boundary = excluded.boundary,
+            status = excluded.status,
+            payload = excluded.payload,
+            created_at = excluded.created_at
+        `,
+      )
+      .run(
+        candidate.id,
+        candidate.boundary,
+        candidate.status,
+        JSON.stringify(candidate),
+        candidate.createdAt,
+      );
+  }
+
+  deletePromotionCandidate(candidateId: string): void {
+    this.db
+      .prepare("DELETE FROM ambient_promotion_candidates WHERE id = ?")
+      .run(candidateId);
   }
 
   close(): void {

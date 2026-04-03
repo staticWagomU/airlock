@@ -1,7 +1,8 @@
-import type { AmbientTask, LongTermMemoryEntry } from "@symphony/shared";
+import type { AmbientTask, LongTermMemoryEntry, PromotionCandidate } from "@symphony/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAmbientStore } from "../ambient-store.js";
 import {
+  AUTO_PROMOTION_CONFIDENCE_THRESHOLD,
   createInitialShortTermMemoryForTask,
   findSimilarLongTermEntry,
   isNoisyContent,
@@ -68,12 +69,23 @@ describe("ambient-memory-service", () => {
     expect(store.listShortTermMemory("work")).toHaveLength(1);
   });
 
-  it("auto-promotes repeated short-term memory observations", () => {
+  it("auto-promotes repeated short-term memory observations (high confidence)", () => {
     const store = new InMemoryAmbientStore();
-    saveTaskWithInitialMemory(store, createAmbientTask({ id: "ambient-1" }));
+    const highConf = {
+      enrichment: {
+        summary: "作業メモを整理してまとめる",
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.9,
+      },
+    };
+    saveTaskWithInitialMemory(
+      store,
+      createAmbientTask({ id: "ambient-1", ...highConf }),
+    );
     const result = saveTaskWithInitialMemory(
       store,
-      createAmbientTask({ id: "ambient-2" }),
+      createAmbientTask({ id: "ambient-2", ...highConf }),
     );
 
     expect(result.longTermEntry).toBeDefined();
@@ -239,23 +251,36 @@ describe("ambient-memory-service", () => {
 
   it("merges sourceRefs and increments observedCount on duplicate promotion", () => {
     const store = new InMemoryAmbientStore();
-    const content = "作業メモを整理してまとめる";
+    const highConf = {
+      enrichment: {
+        summary: "作業メモを整理してまとめる",
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.9,
+      },
+    };
 
     // First two tasks trigger auto-promotion
-    saveTaskWithInitialMemory(store, createAmbientTask({ id: "ambient-dup-1" }));
+    saveTaskWithInitialMemory(
+      store,
+      createAmbientTask({ id: "ambient-dup-1", ...highConf }),
+    );
     const result2 = saveTaskWithInitialMemory(
       store,
-      createAmbientTask({ id: "ambient-dup-2" }),
+      createAmbientTask({ id: "ambient-dup-2", ...highConf }),
     );
     expect(result2.longTermEntry).toBeDefined();
     const firstLtm = result2.longTermEntry!;
     const initialCount = firstLtm.observedCount;
 
     // Third and fourth tasks also trigger auto-promotion of same content
-    saveTaskWithInitialMemory(store, createAmbientTask({ id: "ambient-dup-3" }));
-    const result4 = saveTaskWithInitialMemory(
+    saveTaskWithInitialMemory(
       store,
-      createAmbientTask({ id: "ambient-dup-4" }),
+      createAmbientTask({ id: "ambient-dup-3", ...highConf }),
+    );
+    saveTaskWithInitialMemory(
+      store,
+      createAmbientTask({ id: "ambient-dup-4", ...highConf }),
     );
 
     // Should still be only 1 long-term entry, not 2
@@ -264,6 +289,77 @@ describe("ambient-memory-service", () => {
 
     // ObservedCount should have increased
     expect(allLtm[0].observedCount).toBeGreaterThan(initialCount);
+  });
+
+  describe("confidence-based promotion", () => {
+    it("auto-promotes high confidence tasks directly", () => {
+      const store = new InMemoryAmbientStore();
+      const highConfidenceTask = createAmbientTask({
+        id: "ambient-high-conf-1",
+        enrichment: {
+          summary: "作業メモを整理してまとめる",
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.9, // > 0.8 threshold
+        },
+      });
+      const highConfidenceTask2 = createAmbientTask({
+        id: "ambient-high-conf-2",
+        enrichment: {
+          summary: "作業メモを整理してまとめる",
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.9,
+        },
+      });
+
+      saveTaskWithInitialMemory(store, highConfidenceTask);
+      const result = saveTaskWithInitialMemory(store, highConfidenceTask2);
+
+      expect(result.longTermEntry).toBeDefined();
+      expect(store.listLongTermMemory("work")).toHaveLength(1);
+      expect(store.listPromotionCandidates("work")).toHaveLength(0);
+    });
+
+    it("queues low confidence tasks as PromotionCandidate", () => {
+      const store = new InMemoryAmbientStore();
+      const lowConfidenceTask = createAmbientTask({
+        id: "ambient-low-conf-1",
+        enrichment: {
+          summary: "作業メモを整理してまとめる",
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.4, // < 0.8 threshold
+        },
+      });
+      const lowConfidenceTask2 = createAmbientTask({
+        id: "ambient-low-conf-2",
+        enrichment: {
+          summary: "作業メモを整理してまとめる",
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.4,
+        },
+      });
+
+      saveTaskWithInitialMemory(store, lowConfidenceTask);
+      const result = saveTaskWithInitialMemory(store, lowConfidenceTask2);
+
+      // Should NOT be directly promoted
+      expect(result.longTermEntry).toBeUndefined();
+      expect(store.listLongTermMemory("work")).toHaveLength(0);
+
+      // Should be queued as promotion candidate
+      const candidates = store.listPromotionCandidates("work");
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].status).toBe("pending");
+      expect(candidates[0].confidence).toBeCloseTo(0.4);
+      expect(candidates[0].suggestedFact).toBe("作業メモを整理してまとめる");
+    });
+
+    it("exports AUTO_PROMOTION_CONFIDENCE_THRESHOLD constant", () => {
+      expect(AUTO_PROMOTION_CONFIDENCE_THRESHOLD).toBe(0.8);
+    });
   });
 
   it("promotes short-term memory entries into long-term memory", () => {

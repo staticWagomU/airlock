@@ -2,6 +2,7 @@ import type {
   AmbientTask,
   Boundary,
   LongTermMemoryEntry,
+  PromotionCandidate,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
 
@@ -13,12 +14,15 @@ export interface AmbientStore {
   saveShortTermMemory(entry: ShortTermMemoryEntry): void;
   listLongTermMemory(boundary?: Boundary): LongTermMemoryEntry[];
   saveLongTermMemory(entry: LongTermMemoryEntry): void;
+  listPromotionCandidates(boundary?: Boundary): PromotionCandidate[];
+  savePromotionCandidate(candidate: PromotionCandidate): void;
 }
 
 export class InMemoryAmbientStore implements AmbientStore {
   private readonly tasks = new Map<string, AmbientTask>();
   private readonly shortTermMemory = new Map<string, ShortTermMemoryEntry>();
   private readonly longTermMemory = new Map<string, LongTermMemoryEntry>();
+  private readonly promotionCandidates = new Map<string, PromotionCandidate>();
 
   listTasks(boundary?: Boundary): AmbientTask[] {
     const tasks = Array.from(this.tasks.values());
@@ -60,5 +64,16 @@ export class InMemoryAmbientStore implements AmbientStore {
 
   saveLongTermMemory(entry: LongTermMemoryEntry): void {
     this.longTermMemory.set(entry.id, entry);
+  }
+
+  listPromotionCandidates(boundary?: Boundary): PromotionCandidate[] {
+    const candidates = Array.from(this.promotionCandidates.values());
+    return boundary
+      ? candidates.filter((c) => c.boundary === boundary)
+      : candidates;
+  }
+
+  savePromotionCandidate(candidate: PromotionCandidate): void {
+    this.promotionCandidates.set(candidate.id, candidate);
   }
 }

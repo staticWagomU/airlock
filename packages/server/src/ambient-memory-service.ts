@@ -4,6 +4,7 @@ import type {
   Boundary,
   LongTermMemoryEntry,
   LongTermMemoryKind,
+  PromotionCandidate,
   ShortTermMemoryEntry,
   ShortTermMemoryKind,
 } from "@symphony/shared";
@@ -11,6 +12,13 @@ import type { AmbientStore } from "./ambient-store.js";
 
 const DEFAULT_SHORT_TERM_TTL_HOURS = 72;
 const AUTO_PROMOTION_OBSERVED_THRESHOLD = 2;
+
+/**
+ * Confidence threshold for auto-promotion.
+ * Tasks above this threshold are promoted directly to long-term memory.
+ * Tasks below are queued as PromotionCandidates for user review.
+ */
+export const AUTO_PROMOTION_CONFIDENCE_THRESHOLD = 0.8;
 
 /**
  * Patterns that indicate noisy/low-value content that should not be
@@ -217,13 +225,35 @@ export function autoPromoteShortTermMemory(args: {
     return null;
   }
 
-  return promoteShortTermMemory({
-    store: args.store,
-    entryIds: [args.entry.id, ...matchingEntries.map((entry) => entry.id)],
-    fact: args.entry.content,
-    kind: inferLongTermKindFromShortTerm(args.task, args.entry),
-    now: args.entry.updatedAt,
-  });
+  const entryIds = [args.entry.id, ...matchingEntries.map((entry) => entry.id)];
+  const kind = inferLongTermKindFromShortTerm(args.task, args.entry);
+  const confidence = args.task.enrichment.confidence;
+
+  // High confidence: promote directly to long-term memory
+  if (confidence >= AUTO_PROMOTION_CONFIDENCE_THRESHOLD) {
+    return promoteShortTermMemory({
+      store: args.store,
+      entryIds,
+      fact: args.entry.content,
+      kind,
+      now: args.entry.updatedAt,
+    });
+  }
+
+  // Low confidence: queue as promotion candidate for user review
+  const boundary = args.entry.boundary as Exclude<typeof args.entry.boundary, "ambiguous">;
+  const candidate: PromotionCandidate = {
+    id: `pc-${hashId([boundary, kind, args.entry.content.trim()])}`,
+    boundary,
+    entries: entryIds,
+    suggestedFact: args.entry.content.trim(),
+    suggestedKind: kind,
+    confidence,
+    status: "pending",
+    createdAt: args.entry.updatedAt,
+  };
+  args.store.savePromotionCandidate(candidate);
+  return null;
 }
 
 export function saveTaskWithInitialMemory(
