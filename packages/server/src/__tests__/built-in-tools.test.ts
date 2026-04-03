@@ -1,8 +1,16 @@
-import type { MemoryEntry, MemoryStore } from "@symphony/shared";
+import type {
+  AgentTool,
+  ExecutorTool,
+  MemoryEntry,
+  MemoryStore,
+  TaskPacketPermissions,
+  TaskPacketTools,
+} from "@symphony/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   createMemoryTools,
   createSubAgentTools,
+  filterToolsByPacket,
   type RunnableAgentTool,
 } from "../built-in-tools.js";
 import type { SubAgentManager } from "../sub-agent-manager.js";
@@ -263,5 +271,64 @@ describe("createSubAgentTools", () => {
       const result = await spawnTool.run("invalid json");
       expect(result).toContain("Error");
     });
+  });
+});
+
+// ---------- filterToolsByPacket ----------
+
+function makePermissions(
+  overrides: Partial<TaskPacketPermissions> = {},
+): TaskPacketPermissions {
+  return {
+    filesystem: "workspace_write",
+    network: "normal",
+    git: "branch_write",
+    externalComms: "forbidden",
+    ...overrides,
+  };
+}
+
+function makeTools(allow: ExecutorTool[]): TaskPacketTools {
+  return { allow };
+}
+
+function makeTool(name: string): AgentTool {
+  return { name, description: `Tool ${name}`, parameters: {}, safe: true };
+}
+
+describe("filterToolsByPacket", () => {
+  it("should filter tools to only those in the allow list", () => {
+    const available = [
+      makeTool("claude_code"),
+      makeTool("codex"),
+      makeTool("shell"),
+      makeTool("tests"),
+    ];
+    const filtered = filterToolsByPacket(
+      available,
+      makePermissions(),
+      makeTools(["claude_code", "tests"]),
+    );
+    expect(filtered.map((t) => t.name)).toEqual(["claude_code", "tests"]);
+  });
+
+  it("should return all tools when allow list is empty", () => {
+    const available = [makeTool("claude_code"), makeTool("shell")];
+    const filtered = filterToolsByPacket(
+      available,
+      makePermissions(),
+      makeTools([]),
+    );
+    expect(filtered).toHaveLength(2);
+  });
+
+  it("should return empty array when no tools match", () => {
+    const available = [makeTool("claude_code"), makeTool("shell")];
+    const filtered = filterToolsByPacket(
+      available,
+      makePermissions(),
+      makeTools(["tests"]),
+    );
+    expect(filtered).toHaveLength(0);
   });
 });

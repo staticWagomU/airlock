@@ -40,6 +40,7 @@ import {
   buildPacketPolicySummary,
   readPacketTaskRuntimeHints,
 } from "./packet-task-runtime.js";
+import { PermissionGuard } from "./permission-guard.js";
 import type { PromptBuilder } from "./prompt-builder.js";
 import { ReconciliationEngine } from "./reconciliation-engine.js";
 import { RetryManager } from "./retry-manager.js";
@@ -715,6 +716,44 @@ export class Orchestrator extends EventEmitter {
         packetRuntime?.filesystem,
       );
       this.assertLocalSandboxSupportsTask(task, effectiveSandboxMode);
+
+      // Create PermissionGuard from packet runtime hints for physical enforcement
+      if (packetRuntime) {
+        const permissions = {
+          filesystem: packetRuntime.filesystem ?? "workspace_write",
+          network: packetRuntime.network ?? "normal",
+          git: packetRuntime.git ?? "branch_write",
+          externalComms: packetRuntime.externalComms ?? "forbidden",
+        } as const;
+        const toolsConfig = {
+          allow: packetRuntime.allowedTools ?? [],
+        };
+        const guard = new PermissionGuard(permissions, toolsConfig);
+
+        // Log permission constraints for observability
+        this.emitEvent({
+          type: "agent-log-stream",
+          taskId: task.id,
+          sessionId: "",
+          message: `PermissionGuard created: network=${permissions.network}, git=${permissions.git}, tools=[${toolsConfig.allow.join(", ")}]`,
+          timestamp: new Date().toISOString(),
+        });
+
+        // Filter tools registered with PromptBuilder if available
+        if (this.deps.promptBuilder) {
+          const registeredTools = this.deps.promptBuilder.getTools?.() ?? [];
+          const filtered = guard.filterTools(registeredTools);
+          if (filtered.length < registeredTools.length) {
+            this.emitEvent({
+              type: "agent-log-stream",
+              taskId: task.id,
+              sessionId: "",
+              message: `PermissionGuard filtered tools: ${registeredTools.length} -> ${filtered.length}`,
+              timestamp: new Date().toISOString(),
+            });
+          }
+        }
+      }
 
       // Phase 3: launching_agent_process
       runAttempt.phase = "launching_agent_process";

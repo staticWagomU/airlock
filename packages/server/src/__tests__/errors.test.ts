@@ -5,7 +5,9 @@ import {
   StallError,
   TurnTimeoutError,
   UserInputRequiredError,
+  mapErrorToPhase,
 } from "../errors.js";
+import { PermissionViolationError } from "../permission-guard.js";
 
 describe("Custom error classes", () => {
   describe("TurnTimeoutError", () => {
@@ -114,6 +116,32 @@ describe("Custom error classes", () => {
 
     it("should be instanceof Error", () => {
       expect(new UserInputRequiredError()).toBeInstanceOf(Error);
+    });
+  });
+
+  describe("mapErrorToPhase", () => {
+    it("should map TurnTimeoutError to timed_out", () => {
+      expect(mapErrorToPhase(new TurnTimeoutError())).toBe("timed_out");
+    });
+
+    it("should map StallError to stalled", () => {
+      expect(mapErrorToPhase(new StallError())).toBe("stalled");
+    });
+
+    it("should map ReconciliationCancelError to canceled_by_reconciliation", () => {
+      expect(mapErrorToPhase(new ReconciliationCancelError())).toBe(
+        "canceled_by_reconciliation",
+      );
+    });
+
+    it("should map PermissionViolationError to failed", () => {
+      const err = new PermissionViolationError("network", "fetch", "none");
+      expect(mapErrorToPhase(err)).toBe("failed");
+    });
+
+    it("should map unknown errors to failed", () => {
+      expect(mapErrorToPhase(new Error("unexpected"))).toBe("failed");
+      expect(mapErrorToPhase("string error")).toBe("failed");
     });
   });
 });

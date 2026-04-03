@@ -1,6 +1,9 @@
 import type { AgentTool, MemoryStore } from "@symphony/shared";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 
+// Re-export for backward compatibility and convenience
+export { filterToolsByPacket } from "./permission-guard.js";
+
 /**
  * AgentTool に run 関数を付加した型。
  * shared の AgentTool 型には run がないため、Built-in Tools 内でローカルに拡張する。
@@ -151,3 +154,4 @@ export function createSubAgentTools(
     },
   ];
 }
+
