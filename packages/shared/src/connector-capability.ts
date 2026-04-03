@@ -37,3 +37,31 @@ export const connectorIdentitySchema = z.object({
 });
 export type ConnectorIdentity = z.infer<typeof connectorIdentitySchema>;
 
+export const connectorConfigSourceSchema = z.enum([
+  "default",
+  "user",
+  "imported",
+]);
+export type ConnectorConfigSource = z.infer<typeof connectorConfigSourceSchema>;
+
+export const connectorConfigurationSchema = z.object({
+  id: z.string().min(1),
+  connector: connectorKindSchema,
+  boundary: boundarySchema,
+  accountId: z.string().min(1),
+  label: z.string().min(1),
+  enabled: z.boolean().default(true),
+  modes: z.array(connectorCapabilityModeSchema).default([]),
+  source: connectorConfigSourceSchema.default("default"),
+  notes: z.string().optional(),
+});
+export type ConnectorConfiguration = z.infer<
+  typeof connectorConfigurationSchema
+>;
+
+export function hasConnectorCapability(
+  configuration: Pick<ConnectorConfiguration, "enabled" | "modes">,
+  mode: ConnectorCapabilityMode,
+): boolean {
+  return configuration.enabled && configuration.modes.includes(mode);
+}

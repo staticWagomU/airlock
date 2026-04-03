@@ -120,10 +120,15 @@ export {
   connectorCapabilitySchema,
   type ConnectorCapabilityMode,
   connectorCapabilityModeSchema,
+  type ConnectorConfiguration,
+  connectorConfigurationSchema,
+  type ConnectorConfigSource,
+  connectorConfigSourceSchema,
   type ConnectorIdentity,
   connectorIdentitySchema,
   type ConnectorKind,
   connectorKindSchema,
+  hasConnectorCapability,
 } from "./connector-capability.js";
 export {
   type ExecutorCompletionState,
