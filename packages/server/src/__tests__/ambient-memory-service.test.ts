@@ -1,8 +1,9 @@
-import type { AmbientTask } from "@symphony/shared";
+import type { AmbientTask, LongTermMemoryEntry } from "@symphony/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAmbientStore } from "../ambient-store.js";
 import {
   createInitialShortTermMemoryForTask,
+  findSimilarLongTermEntry,
   isNoisyContent,
   promoteShortTermMemory,
   saveTaskWithInitialMemory,
@@ -161,6 +162,108 @@ describe("ambient-memory-service", () => {
     expect(result1.longTermEntry).toBeUndefined();
     expect(result2.longTermEntry).toBeUndefined();
     expect(store.listLongTermMemory("work")).toHaveLength(0);
+  });
+
+  describe("findSimilarLongTermEntry (duplicate merge)", () => {
+    it("returns null when no long-term entries exist", () => {
+      const store = new InMemoryAmbientStore();
+      const result = findSimilarLongTermEntry(store, "work", "タスク管理を改善する方法を検討する");
+      expect(result).toBeNull();
+    });
+
+    it("finds entry with normalized match (case, whitespace)", () => {
+      const store = new InMemoryAmbientStore();
+      const existing: LongTermMemoryEntry = {
+        id: "ltm-existing-1",
+        boundary: "work",
+        kind: "rule_fact",
+        fact: "TDD approach is preferred for development",
+        sourceRefs: ["task-1"],
+        observedCount: 2,
+        promotedFrom: ["stm-1"],
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      };
+      store.saveLongTermMemory(existing);
+
+      // Same content with different case and extra whitespace
+      const result = findSimilarLongTermEntry(
+        store,
+        "work",
+        "  TDD  Approach  Is  Preferred  for  Development  ",
+      );
+      expect(result).not.toBeNull();
+      expect(result?.id).toBe("ltm-existing-1");
+    });
+
+    it("returns null for different content", () => {
+      const store = new InMemoryAmbientStore();
+      store.saveLongTermMemory({
+        id: "ltm-existing-2",
+        boundary: "work",
+        kind: "rule_fact",
+        fact: "Use vitest for testing",
+        sourceRefs: ["task-1"],
+        observedCount: 1,
+        promotedFrom: ["stm-1"],
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      });
+
+      const result = findSimilarLongTermEntry(store, "work", "全く異なる内容のファクト");
+      expect(result).toBeNull();
+    });
+
+    it("does not match across boundaries", () => {
+      const store = new InMemoryAmbientStore();
+      store.saveLongTermMemory({
+        id: "ltm-private-1",
+        boundary: "private",
+        kind: "rule_fact",
+        fact: "Personal preference for morning work",
+        sourceRefs: [],
+        observedCount: 1,
+        promotedFrom: [],
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      });
+
+      const result = findSimilarLongTermEntry(
+        store,
+        "work",
+        "personal preference for morning work",
+      );
+      expect(result).toBeNull();
+    });
+  });
+
+  it("merges sourceRefs and increments observedCount on duplicate promotion", () => {
+    const store = new InMemoryAmbientStore();
+    const content = "作業メモを整理してまとめる";
+
+    // First two tasks trigger auto-promotion
+    saveTaskWithInitialMemory(store, createAmbientTask({ id: "ambient-dup-1" }));
+    const result2 = saveTaskWithInitialMemory(
+      store,
+      createAmbientTask({ id: "ambient-dup-2" }),
+    );
+    expect(result2.longTermEntry).toBeDefined();
+    const firstLtm = result2.longTermEntry!;
+    const initialCount = firstLtm.observedCount;
+
+    // Third and fourth tasks also trigger auto-promotion of same content
+    saveTaskWithInitialMemory(store, createAmbientTask({ id: "ambient-dup-3" }));
+    const result4 = saveTaskWithInitialMemory(
+      store,
+      createAmbientTask({ id: "ambient-dup-4" }),
+    );
+
+    // Should still be only 1 long-term entry, not 2
+    const allLtm = store.listLongTermMemory("work");
+    expect(allLtm).toHaveLength(1);
+
+    // ObservedCount should have increased
+    expect(allLtm[0].observedCount).toBeGreaterThan(initialCount);
   });
 
   it("promotes short-term memory entries into long-term memory", () => {

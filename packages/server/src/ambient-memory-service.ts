@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type {
   AmbientTask,
+  Boundary,
   LongTermMemoryEntry,
   LongTermMemoryKind,
   ShortTermMemoryEntry,
@@ -51,6 +52,35 @@ export function isNoisyContent(content: string): boolean {
   }
 
   return false;
+}
+
+/**
+ * Normalize content for comparison: lowercase, trim, collapse whitespace.
+ */
+function normalizeContent(content: string): string {
+  return content.toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Search existing long-term memory for a similar entry using normalized
+ * content matching (lowercase, trim, collapse whitespace).
+ * Returns the first matching entry or null.
+ */
+export function findSimilarLongTermEntry(
+  store: AmbientStore,
+  boundary: Boundary,
+  fact: string,
+): LongTermMemoryEntry | null {
+  if (boundary === "ambiguous") {
+    return null;
+  }
+
+  const normalized = normalizeContent(fact);
+  const entries = store.listLongTermMemory(boundary) ?? [];
+
+  return (
+    entries.find((entry) => normalizeContent(entry.fact) === normalized) ?? null
+  );
 }
 
 function hashId(parts: string[]): string {
@@ -244,11 +274,7 @@ export function promoteShortTermMemory(args: {
     throw new Error("Cannot promote ambiguous memory entries");
   }
   const now = args.now ?? new Date().toISOString();
-  const existing = args.store
-    .listLongTermMemory(boundary)
-    ?.find(
-      (entry) => entry.kind === args.kind && entry.fact.trim() === args.fact.trim(),
-    );
+  const existing = findSimilarLongTermEntry(args.store, boundary, args.fact);
 
   const sourceRefs = Array.from(
     new Set(entries.flatMap((entry) => entry.sourceRefs)),
