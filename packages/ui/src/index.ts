@@ -1,7 +1,27 @@
 // @symphony/ui - Shared React components
 
+export {
+  AmbientCaptureForm,
+  type AmbientCaptureFormProps,
+} from "./AmbientCaptureForm.js";
+export {
+  AmbientMemoryViewer,
+  type AmbientMemoryViewerProps,
+} from "./AmbientMemoryViewer.js";
+export {
+  AmbientReviewPanel,
+  type AmbientReviewPanelProps,
+} from "./AmbientReviewPanel.js";
+export {
+  AmbientTaskList,
+  type AmbientTaskListProps,
+} from "./AmbientTaskList.js";
 export { Button, type ButtonProps } from "./Button.js";
 export { Card, type CardProps } from "./Card.js";
+export {
+  ConnectorConfigurationPanel,
+  type ConnectorConfigurationPanelProps,
+} from "./ConnectorConfigurationPanel.js";
 export { Dashboard, type DashboardProps } from "./Dashboard.js";
 export { Layout, type LayoutProps, type ViewId } from "./Layout.js";
 export {
