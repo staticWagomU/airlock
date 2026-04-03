@@ -373,6 +373,114 @@ describe("Ambient domain schemas", () => {
     );
   });
 
+  it("accepts AmbientTask with optional classification field", () => {
+    const result = ambientTaskSchema.parse({
+      id: "task-ambient-classified",
+      boundary: "work",
+      source: {
+        kind: "todo_text",
+        sourceId: "todo:cls",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: {
+        text: "Classified task test",
+      },
+      state: {
+        kind: "enriched",
+        approvalStatus: "auto",
+      },
+      enrichment: {
+        summary: "Testing classification",
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.8,
+      },
+      evidence: [],
+      memoryRefs: { shortTerm: [], longTerm: [] },
+      dispatch: { preferredExecution: "none" },
+      classification: {
+        boundary: "work",
+        boundaryConfidence: "high",
+        executionMode: "ai",
+        modeConfidence: "medium",
+        classifiedAt: "2026-04-03T01:00:00Z",
+      },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T01:00:00Z",
+      },
+    });
+
+    expect(result.classification).toBeDefined();
+    expect(result.classification?.boundary).toBe("work");
+    expect(result.classification?.executionMode).toBe("ai");
+    expect(result.classification?.boundaryConfidence).toBe("high");
+    expect(result.classification?.modeConfidence).toBe("medium");
+  });
+
+  it("accepts AmbientTask without classification field (backward compat)", () => {
+    const result = ambientTaskSchema.parse({
+      id: "task-ambient-no-cls",
+      boundary: "private",
+      source: {
+        kind: "manual",
+        sourceId: "manual:nocls",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: { text: "No classification" },
+      state: { kind: "new", approvalStatus: "auto" },
+      enrichment: {
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.5,
+      },
+      evidence: [],
+      memoryRefs: { shortTerm: [], longTerm: [] },
+      dispatch: { preferredExecution: "none" },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    });
+
+    expect(result.classification).toBeUndefined();
+  });
+
+  it("rejects AmbientTask with invalid classification", () => {
+    expect(() =>
+      ambientTaskSchema.parse({
+        id: "task-ambient-bad-cls",
+        boundary: "work",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:badcls",
+          capturedAt: "2026-04-03T00:00:00Z",
+        },
+        original: { text: "Bad classification" },
+        state: { kind: "new", approvalStatus: "auto" },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.5,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        classification: {
+          boundary: "invalid_boundary",
+          boundaryConfidence: "high",
+          executionMode: "ai",
+          modeConfidence: "medium",
+          classifiedAt: "2026-04-03T00:00:00Z",
+        },
+        audit: {
+          createdAt: "2026-04-03T00:00:00Z",
+          updatedAt: "2026-04-03T00:00:00Z",
+        },
+      }),
+    ).toThrow();
+  });
+
   it("validates executor results", () => {
     const result = executorResultSchema.parse({
       packetId: "packet-001",

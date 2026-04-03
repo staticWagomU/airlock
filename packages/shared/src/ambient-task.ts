@@ -3,6 +3,7 @@ import { taskApprovalStatusSchema } from "./ambient-policy.js";
 import { taskMemoryRefsSchema } from "./ambient-memory.js";
 import { boundarySchema } from "./boundary.js";
 import { connectorKindSchema } from "./connector-capability.js";
+import { taskClassificationSchema } from "./task-classification.js";
 import type { ExecutionTarget } from "./task-packet.js";
 
 export const ambientTaskSourceKindSchema = z.enum([
@@ -98,6 +99,7 @@ export const ambientTaskSchema = z.object({
   evidence: z.array(taskEvidenceSchema).default([]),
   memoryRefs: taskMemoryRefsSchema,
   dispatch: taskDispatchSchema,
+  classification: taskClassificationSchema.optional(),
   audit: taskAuditSchema,
 });
 export type AmbientTask = z.infer<typeof ambientTaskSchema>;
