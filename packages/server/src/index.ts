@@ -67,26 +67,29 @@ export type { RunnableAgentTool } from "./built-in-tools.js";
 export { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 export type { ClaudeCodeRunnerOptions } from "./claude-code-runner.js";
 export { ClaudeCodeRunner } from "./claude-code-runner.js";
-export type {
-  ConnectorAccessProfile,
-  ConnectorCapability,
-  ConnectorOperation,
-  ConnectorRegistry,
-  ReadOnlyConnector,
-  ReadOnlyConnectorKind,
-} from "./connectors/read-only-connector.js";
 export {
+  // Types
+  type ConnectorAccessProfile,
+  type ConnectorCapability,
+  type ConnectorOperation,
+  type ConnectorRegistry,
+  type ReadOnlyConnector,
+  type ReadOnlyConnectorKind,
+  type ReadOnlyConnectorSource,
+  type ReadOnlyConnectorRecord,
+  // Implementations
   inferBoundaryHintFromAccountId,
   MockReadOnlyConnectorSource,
-} from "./connectors/mock-read-only-source.js";
-export { FileReadOnlyConnectorSource } from "./connectors/file-read-only-source.js";
-export {
+  FileReadOnlyConnectorSource,
   createReadOnlyConnector,
-  DEFAULT_READ_ONLY_CONNECTOR_CAPABILITIES,
   MockConnectorRegistry,
   READ_ONLY_CONNECTOR_KINDS,
+  DEFAULT_READ_ONLY_CONNECTOR_CAPABILITIES,
   supportsOperation,
-} from "./connectors/read-only-connector.js";
+  CapabilityAwareConnectorSource,
+  ConnectorOperationError,
+  validateConnectorCapabilities,
+} from "./connectors/index.js";
 export type {
   CliExitResult,
   CliOutputEvent,

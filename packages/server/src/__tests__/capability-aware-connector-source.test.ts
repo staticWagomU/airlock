@@ -2,16 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   MockConnectorRegistry,
   type ConnectorCapability,
-} from "../connectors/read-only-connector.js";
-import {
   MockReadOnlyConnectorSource,
   type ReadOnlyConnectorRecord,
-} from "../connectors/mock-read-only-source.js";
-import {
   CapabilityAwareConnectorSource,
   ConnectorOperationError,
   validateConnectorCapabilities,
-} from "../connectors/capability-aware-connector-source.js";
+} from "../connectors/index.js";
 
 const TEST_RECORDS: ReadOnlyConnectorRecord[] = [
   {

@@ -5,9 +5,6 @@ import {
   type ReadOnlyConnectorSource,
 } from "./types.js";
 
-export type { ReadOnlyConnectorSource, ReadOnlyConnectorRecord } from "./types.js";
-export { inferBoundaryHintFromAccountId } from "./types.js";
-
 const DEFAULT_RECORDS: ReadOnlyConnectorRecord[] = [
   {
     id: "email-1",

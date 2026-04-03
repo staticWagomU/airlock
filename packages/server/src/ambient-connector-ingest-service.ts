@@ -4,7 +4,7 @@ import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
 import {
   inferBoundaryHintFromAccountId,
   type ReadOnlyConnectorRecord,
-} from "./connectors/mock-read-only-source.js";
+} from "./connectors/index.js";
 import { AmbientRouter } from "./ambient-router.js";
 
 export async function ingestConnectorRecords(args: {

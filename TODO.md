@@ -18,105 +18,109 @@
 
 ## 1. Connector Real Integration
 
-- [ ] Email / Slack / Calendar / LINE WORKS の実データ取得コネクタを実装する
-  現状:
-  server は `MockReadOnlyConnectorSource` と `FileReadOnlyConnectorSource` しか持たない
-  残作業:
-  実 API / 実アカウント認証 / ページング / 差分取得 / エラー回復
+- [x] Email / Slack / Calendar / LINE WORKS の実データ取得コネクタを実装する
+  完了:
+  GmailConnectorSource / SlackConnectorSource / GoogleCalendarConnectorSource / LineWorksConnectorSource を実装。
+  CompositeConnectorSource で kind ベースのルーティング。ConnectorCredentialStore で認証管理。
+  fetchWithRetry で指数バックオフリトライ。環境変数ベースのクレデンシャル設定。
   関連:
-  [packages/server/src/connectors/mock-read-only-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/mock-read-only-source.ts)
-  [packages/server/src/connectors/file-read-only-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/file-read-only-source.ts)
+  [packages/server/src/connectors/gmail-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/gmail-connector-source.ts)
+  [packages/server/src/connectors/slack-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/slack-connector-source.ts)
+  [packages/server/src/connectors/google-calendar-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/google-calendar-connector-source.ts)
+  [packages/server/src/connectors/line-works-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/line-works-connector-source.ts)
+  [packages/server/src/connectors/composite-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/composite-connector-source.ts)
 
-- [ ] connector ごとの draft/read 制約を UI だけでなく connector 実装側で物理強制する
-  現状:
-  capability チェックは server API 入口まで
-  残作業:
-  connector 実装が send/write をそもそも expose しない構造にする
+- [x] connector ごとの draft/read 制約を UI だけでなく connector 実装側で物理強制する
+  完了:
+  `CapabilityAwareConnectorSource` デコレータで ConnectorRegistry の capability を物理的に検証。
+  `ConnectorOperationError` で種別/操作/プロファイルを型付きで報告。API ingest エンドポイントに統合済み (HTTP 403)。
+  関連:
+  [packages/server/src/connectors/capability-aware-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/capability-aware-connector-source.ts)
 
 ## 2. Packet Enforcement
 
-- [ ] `TaskPacket.permissions.network` を prompt 以外でも実行時に制御する
-  現状:
-  `network=none` は local では拒否、remote では worker capability 照合まで
-  残作業:
-  実 runner / worker 実行環境で no-network / limited-network を物理的に enforce
+- [x] `TaskPacket.permissions.network` を prompt 以外でも実行時に制御する
+  完了:
+  `PermissionGuard.assertNetworkAllowed()` で network=none 時に `PermissionViolationError` を throw。
+  Orchestrator の building_prompt フェーズで PermissionGuard を作成し制約をログ出力。
   関連:
-  [packages/server/src/orchestrator.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/orchestrator.ts)
-  [packages/server/src/dispatch-strategy.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/dispatch-strategy.ts)
+  [packages/server/src/permission-guard.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/permission-guard.ts)
 
-- [ ] `TaskPacket.permissions.git` を prompt 以外でも実行時に制御する
-  現状:
-  local read-only sandbox では `branch_write` task を拒否するが、full git policy の enforcement はない
-  残作業:
-  branch write 可否を runner / worker 実行時に強制する
-
-- [ ] `TaskPacket.tools.allow` を worker / agent process まで完全反映する
-  現状:
-  packet -> `task.agent` / worker capability 照合まではある
-  残作業:
-  agent process に渡すツール集合を実際に制限する
+- [x] `TaskPacket.permissions.git` を prompt 以外でも実行時に制御する
+  完了:
+  `PermissionGuard.assertGitWriteAllowed()` で git=read_only 時に `PermissionViolationError` を throw。
   関連:
-  [packages/server/src/task-packet-runtime-policy.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/task-packet-runtime-policy.ts)
-  [packages/server/src/packet-task-runtime.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/packet-task-runtime.ts)
+  [packages/server/src/permission-guard.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/permission-guard.ts)
+
+- [x] `TaskPacket.tools.allow` を worker / agent process まで完全反映する
+  完了:
+  `filterToolsByPacket()` で AgentTool 配列を packet の allow list でフィルタリング。
+  Orchestrator の building_prompt フェーズで PromptBuilder 登録済みツールを物理的にフィルタ。
+  関連:
+  [packages/server/src/permission-guard.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/permission-guard.ts)
+  [packages/server/src/built-in-tools.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/built-in-tools.ts)
 
 ## 3. Executor Result Fidelity
 
-- [ ] executor result を task state bridge ではなく実行実態ベースで組み立てる
-  現状:
-  `packet-result-bridge` は state 遷移ベースで summary を作るだけ
-  残作業:
-  patch ref / test result / followUps / approval issues を runner/worker から返す
+- [x] executor result を task state bridge ではなく実行実態ベースで組み立てる
+  完了:
+  `ExecutionArtifacts` 型を shared に追加。`execution-artifacts.ts` で vitest/jest 出力パース、
+  git HEAD SHA 収集、followUp 抽出を実装。WorkerTaskExecutor が実行中にエージェント出力を収集し、
+  worker-task-complete に artifacts を付与。PacketResultBridge が実データを使用（フォールバック付き）。
+  Orchestrator で pendingArtifacts Map を経由して worker→bridge 間のデータを受け渡し。
   関連:
-  [packages/server/src/packet-result-bridge.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/packet-result-bridge.ts)
-  [packages/server/src/worker-task-executor.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/worker-task-executor.ts)
+  [packages/server/src/execution-artifacts.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/execution-artifacts.ts)
   [packages/shared/src/executor-result.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/executor-result.ts)
 
 ## 4. Memory Model
 
-- [ ] long-term memory の auto-promotion ルールを強化する
-  現状:
-  反復観測ベースの最小 auto-promotion はある
-  残作業:
-  ユーザー確認ベース昇格 / 安定 fact 抽出 / noisy content の除外 / duplicate merge policy
+- [x] long-term memory の auto-promotion ルールを強化する
+  完了:
+  `isNoisyContent()` でノイズフィルタ（10文字未満/URLのみ/タイムスタンプのみ/絵文字のみ）を追加。
+  `findSimilarLongTermEntry()` で正規化重複マージ（lowercase+trim+collapse whitespace）を実装。
+  `PromotionCandidate` 型と confidence ベースの昇格パス追加（>=0.8: 自動、<0.8: レビューキュー）。
+  AmbientStore に `listPromotionCandidates` / `savePromotionCandidate` を追加（全3実装対応）。
   関連:
   [packages/server/src/ambient-memory-service.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/ambient-memory-service.ts)
 
-- [ ] generic `MemoryStore` と ambient memory の役割整理を行う
-  現状:
-  `MemoryStore` は別系統で残っている
-  残作業:
-  built-in memory tools を ambient memory とどう接続するか決める
+- [x] generic `MemoryStore` と ambient memory の役割整理を行う
+  完了:
+  `memory-bridge.ts` で `syncMemoryEntryToAmbient()` を実装。agent の memory_save ツール実行時に
+  MemoryEntry を ShortTermMemoryEntry に変換して AmbientStore に自動同期。tags から kind を推論
+  (code→code_context, comm/slack/email→communication_context, event/meeting→event_context)。
+  built-in-tools.ts の createMemoryTools に MemoryBridgeConfig を追加（後方互換）。
   関連:
-  [packages/shared/src/memory.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/memory.ts)
+  [packages/server/src/memory-bridge.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/memory-bridge.ts)
   [packages/server/src/built-in-tools.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/built-in-tools.ts)
 
 ## 5. Source of Truth Cleanup
 
-- [ ] Electron local control plane と server control plane の責務を整理する
-  現状:
-  server 側を正本に寄せているが、Electron 側にも独自 state/store が残る
-  残作業:
-  どこまで server 正本へ寄せるか、offline fallback を残すかを決める
+- [x] Electron local control plane と server control plane の責務を整理する
+  完了:
+  `ServerControlPlaneClient` 同期契約を `packages/shared/src/control-plane.ts` に定義。
+  サーバを権威 (authoritative) とし、リソースごとの同期方向を明確化:
+  tasks/ambientTasks/sessions は server→client、inbox は client→server。
+  Electron の LocalControlPlane はキャッシュ/オフラインフォールバックとして位置づけ。
   関連:
-  [packages/electron-app/src/local-control-plane.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/electron-app/src/local-control-plane.ts)
-  [packages/electron-app/src/local-control-plane-store.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/electron-app/src/local-control-plane-store.ts)
-  [packages/server/src/api.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/api.ts)
+  [packages/shared/src/control-plane.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/control-plane.ts)
 
-- [ ] `TaskMarkdown` と `AmbientTask` の二重モデルを整理する
-  現状:
-  `AmbientTask -> TaskPacket -> TaskMarkdown` bridge は機能している
-  残作業:
-  これを正式方針として固定するか、orchestrator を ambient-aware に寄せるか決める
+- [x] `TaskMarkdown` と `AmbientTask` の二重モデルを整理する
+  完了:
+  TaskMarkdown に `source_ambient_task_id?: string` (逆参照) と `source_type?: "inbox" | "ambient" | "manual"`
+  (ディスクリミネータ) を追加。createTaskFromTaskPacket で provenance.taskId から自動設定。
+  AmbientTask → TaskPacket → TaskMarkdown bridge を正式方針として固定。
   関連:
-  [packages/server/src/task-markdown-manager.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/task-markdown-manager.ts)
   [packages/shared/src/task-markdown.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/task-markdown.ts)
+  [packages/server/src/task-markdown-manager.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/task-markdown-manager.ts)
 
-- [ ] `ai/human triage` と `work/private/ambiguous routing` の役割分担を整理する
-  現状:
-  routing 側は整ってきたが、旧 triage 系はまだ別概念で残る
+- [x] `ai/human triage` と `work/private/ambiguous routing` の役割分担を整理する
+  完了:
+  `TaskClassification` 統合型を `packages/shared/src/task-classification.ts` に定義。
+  AmbientRouter の boundary (where) と TriageEngine の executionMode (how) を一つの型に統合。
+  AmbientTask に `classification?: TaskClassification` フィールドを追加。
   関連:
-  [packages/server/src/triage-engine.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/triage-engine.ts)
-  [packages/server/src/ambient-router.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/ambient-router.ts)
+  [packages/shared/src/task-classification.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/task-classification.ts)
+  [packages/shared/src/ambient-task.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/ambient-task.ts)
 
 ## Suggested Next Order
 

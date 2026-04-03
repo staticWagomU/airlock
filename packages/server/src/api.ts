@@ -27,17 +27,15 @@ import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import type { RuntimeAgentRunner } from "./task-packet-runtime-policy.js";
 import type { WorkerRegistry } from "./worker-registry.js";
 import { AmbientCrewRegistry } from "./ambient-crew.js";
-import type { ReadOnlyConnectorSource } from "./connectors/mock-read-only-source.js";
 import {
+  type ReadOnlyConnectorSource,
   READ_ONLY_CONNECTOR_KINDS,
   type ConnectorRegistry,
   type ConnectorOperation,
   type ReadOnlyConnectorKind,
-} from "./connectors/read-only-connector.js";
-import {
   CapabilityAwareConnectorSource,
   ConnectorOperationError,
-} from "./connectors/capability-aware-connector-source.js";
+} from "./connectors/index.js";
 import {
   createShortTermMemoryEntry,
   promoteShortTermMemory,
