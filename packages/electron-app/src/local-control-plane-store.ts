@@ -1,10 +1,12 @@
 import {
   existsSync,
   mkdirSync,
+  unlinkSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type {
   AmbientTask,
   Boundary,
@@ -12,6 +14,8 @@ import type {
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
+
+const AMBIENT_TASK_BOUNDARIES: Boundary[] = ["work", "private", "ambiguous"];
 
 export interface LocalControlPlaneStoreState {
   selectedBoundary: Boundary;
@@ -27,6 +31,177 @@ export interface LocalControlPlaneStore {
   save(state: LocalControlPlaneStoreState): void;
 }
 
+export class SqliteLocalControlPlaneStore implements LocalControlPlaneStore {
+  private readonly dbPath: string;
+
+  constructor(dbPath: string) {
+    this.dbPath = dbPath;
+    mkdirSync(dirname(dbPath), { recursive: true });
+    const db = this.open();
+    this.createTables(db);
+    db.close();
+  }
+
+  load(): LocalControlPlaneStoreState | null {
+    const db = this.open();
+    try {
+      const metadata = this.readJsonRow<{
+        selectedBoundary?: Boundary;
+        updatedAt?: string;
+      }>(db, "metadata");
+      const ambientTasks = this.readAmbientTasks(db);
+      const connectorConfigurations = this.readJsonArray<ConnectorConfiguration>(
+        db,
+        "connector_configurations",
+      );
+      const shortTermMemoryEntries = this.readJsonArray<ShortTermMemoryEntry>(
+        db,
+        "short_term_memory",
+      );
+      const longTermMemoryEntries = this.readJsonArray<LongTermMemoryEntry>(
+        db,
+        "long_term_memory",
+      );
+
+      if (
+        metadata == null &&
+        ambientTasks == null &&
+        connectorConfigurations == null &&
+        shortTermMemoryEntries == null &&
+        longTermMemoryEntries == null
+      ) {
+        return null;
+      }
+
+      return {
+        selectedBoundary: metadata?.selectedBoundary ?? "work",
+        ambientTasks: Array.isArray(ambientTasks) ? ambientTasks : [],
+        connectorConfigurations: Array.isArray(connectorConfigurations)
+          ? connectorConfigurations
+          : [],
+        shortTermMemoryEntries: Array.isArray(shortTermMemoryEntries)
+          ? shortTermMemoryEntries
+          : [],
+        longTermMemoryEntries: Array.isArray(longTermMemoryEntries)
+          ? longTermMemoryEntries
+          : [],
+        updatedAt:
+          typeof metadata?.updatedAt === "string"
+            ? metadata.updatedAt
+            : new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    } finally {
+      db.close();
+    }
+  }
+
+  save(state: LocalControlPlaneStoreState): void {
+    const db = this.open();
+    try {
+      this.writeJsonRow(db, "metadata", {
+        selectedBoundary: state.selectedBoundary,
+        updatedAt: state.updatedAt,
+      });
+      this.writeAmbientTasks(db, state.ambientTasks ?? []);
+      this.writeJsonArray(
+        db,
+        "connector_configurations",
+        state.connectorConfigurations ?? [],
+      );
+      this.writeJsonArray(
+        db,
+        "short_term_memory",
+        state.shortTermMemoryEntries ?? [],
+      );
+      this.writeJsonArray(
+        db,
+        "long_term_memory",
+        state.longTermMemoryEntries ?? [],
+      );
+    } finally {
+      db.close();
+    }
+  }
+
+  private open(): DatabaseSync {
+    return new DatabaseSync(this.dbPath);
+  }
+
+  private createTables(db: DatabaseSync): void {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS local_control_plane_store (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    `);
+  }
+
+  private readJsonRow<T>(db: DatabaseSync, key: string): T | null {
+    const row = db
+      .prepare("SELECT value FROM local_control_plane_store WHERE key = ?")
+      .get(key) as { value: string } | undefined;
+    if (!row) return null;
+    return JSON.parse(row.value) as T;
+  }
+
+  private readJsonArray<T>(db: DatabaseSync, key: string): T[] | null {
+    return this.readJsonRow<T[]>(db, key);
+  }
+
+  private readAmbientTasks(db: DatabaseSync): AmbientTask[] | null {
+    const partitionedTasks = AMBIENT_TASK_BOUNDARIES.map((boundary) =>
+      this.readJsonArray<AmbientTask>(db, this.ambientTaskKey(boundary)),
+    );
+
+    if (partitionedTasks.some((tasks) => tasks !== null)) {
+      return partitionedTasks.flatMap((tasks) => tasks ?? []);
+    }
+
+    return this.readJsonArray<AmbientTask>(db, "ambient_tasks");
+  }
+
+  private writeAmbientTasks(db: DatabaseSync, tasks: AmbientTask[]): void {
+    db.prepare("DELETE FROM local_control_plane_store WHERE key = ?").run(
+      "ambient_tasks",
+    );
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      db.prepare("DELETE FROM local_control_plane_store WHERE key = ?").run(
+        this.ambientTaskKey(boundary),
+      );
+    }
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      const partitionedTasks = tasks.filter(
+        (task) => task.boundary === boundary,
+      );
+      if (partitionedTasks.length > 0) {
+        this.writeJsonArray(db, this.ambientTaskKey(boundary), partitionedTasks);
+      }
+    }
+  }
+
+  private ambientTaskKey(boundary: Boundary): string {
+    return `ambient_tasks_${boundary}`;
+  }
+
+  private writeJsonRow(db: DatabaseSync, key: string, value: unknown): void {
+    db.prepare(
+      `
+        INSERT INTO local_control_plane_store (key, value)
+        VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+      `,
+    ).run(key, JSON.stringify(value));
+  }
+
+  private writeJsonArray(db: DatabaseSync, key: string, value: unknown[]): void {
+    this.writeJsonRow(db, key, value);
+  }
+}
+
 export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
   private readonly rootDir: string;
 
@@ -39,7 +214,7 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
       const metadata = this.readJson<Partial<LocalControlPlaneStoreState>>(
         "metadata.json",
       );
-      const ambientTasks = this.readJson<AmbientTask[]>("ambient-tasks.json");
+      const ambientTasks = this.readAmbientTasks();
       const connectorConfigurations = this.readJson<ConnectorConfiguration[]>(
         "connector-configurations.json",
       );
@@ -88,7 +263,7 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
       selectedBoundary: state.selectedBoundary,
       updatedAt: state.updatedAt,
     });
-    this.writeJson("ambient-tasks.json", state.ambientTasks ?? []);
+    this.writeAmbientTasks(state.ambientTasks ?? []);
     this.writeJson(
       "connector-configurations.json",
       state.connectorConfigurations ?? [],
@@ -106,6 +281,46 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
       return null;
     }
     return JSON.parse(readFileSync(filePath, "utf-8")) as T;
+  }
+
+  private readAmbientTasks(): AmbientTask[] | null {
+    const partitionedTasks = AMBIENT_TASK_BOUNDARIES.map((boundary) =>
+      this.readJson<AmbientTask[]>(this.ambientTaskFileName(boundary)),
+    );
+
+    if (partitionedTasks.some((tasks) => tasks !== null)) {
+      return partitionedTasks.flatMap((tasks) => tasks ?? []);
+    }
+
+    return this.readJson<AmbientTask[]>("ambient-tasks.json");
+  }
+
+  private writeAmbientTasks(tasks: AmbientTask[]): void {
+    this.deleteFile("ambient-tasks.json");
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      this.deleteFile(this.ambientTaskFileName(boundary));
+    }
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      const partitionedTasks = tasks.filter(
+        (task) => task.boundary === boundary,
+      );
+      if (partitionedTasks.length > 0) {
+        this.writeJson(this.ambientTaskFileName(boundary), partitionedTasks);
+      }
+    }
+  }
+
+  private ambientTaskFileName(boundary: Boundary): string {
+    return `ambient-tasks.${boundary}.json`;
+  }
+
+  private deleteFile(name: string): void {
+    const filePath = join(this.rootDir, name);
+    if (existsSync(filePath)) {
+      unlinkSync(filePath);
+    }
   }
 
   private writeJson(name: string, value: unknown): void {

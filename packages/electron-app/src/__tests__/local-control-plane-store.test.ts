@@ -1,6 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import type {
   AmbientTask,
   LongTermMemoryEntry,
@@ -9,6 +16,7 @@ import type {
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FileLocalControlPlaneStore,
+  SqliteLocalControlPlaneStore,
   type LocalControlPlaneStoreState,
 } from "../local-control-plane-store.js";
 
@@ -102,13 +110,17 @@ describe("FileLocalControlPlaneStore", () => {
     expect(store.load()).toBeNull();
   });
 
-  it("persists metadata, tasks, and memory in separate files", () => {
+  it("persists ambient tasks in boundary-specific files", () => {
     const dir = createStoreDir();
     const store = new FileLocalControlPlaneStore(dir);
 
     const state: LocalControlPlaneStoreState = {
       selectedBoundary: "private",
-      ambientTasks: [createAmbientTask()],
+      ambientTasks: [
+        createAmbientTask({ id: "work-task", boundary: "work" }),
+        createAmbientTask({ id: "private-task", boundary: "private" }),
+        createAmbientTask({ id: "ambiguous-task", boundary: "ambiguous" }),
+      ],
       connectorConfigurations: [],
       shortTermMemoryEntries: [createShortTermEntry()],
       longTermMemoryEntries: [createLongTermEntry()],
@@ -120,13 +132,24 @@ describe("FileLocalControlPlaneStore", () => {
     const metadata = JSON.parse(
       readFileSync(join(dir, "metadata.json"), "utf-8"),
     ) as { selectedBoundary: string };
-    const tasks = JSON.parse(
-      readFileSync(join(dir, "ambient-tasks.json"), "utf-8"),
+    const workTasks = JSON.parse(
+      readFileSync(join(dir, "ambient-tasks.work.json"), "utf-8"),
+    ) as AmbientTask[];
+    const privateTasks = JSON.parse(
+      readFileSync(join(dir, "ambient-tasks.private.json"), "utf-8"),
+    ) as AmbientTask[];
+    const ambiguousTasks = JSON.parse(
+      readFileSync(join(dir, "ambient-tasks.ambiguous.json"), "utf-8"),
     ) as AmbientTask[];
 
     expect(metadata.selectedBoundary).toBe("private");
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0]?.id).toBe("ambient-1");
+    expect(workTasks).toHaveLength(1);
+    expect(workTasks[0]?.id).toBe("work-task");
+    expect(privateTasks).toHaveLength(1);
+    expect(privateTasks[0]?.id).toBe("private-task");
+    expect(ambiguousTasks).toHaveLength(1);
+    expect(ambiguousTasks[0]?.id).toBe("ambiguous-task");
+    expect(existsSync(join(dir, "ambient-tasks.json"))).toBe(false);
   });
 
   it("restores previously saved state", () => {
@@ -135,7 +158,10 @@ describe("FileLocalControlPlaneStore", () => {
 
     store.save({
       selectedBoundary: "work",
-      ambientTasks: [createAmbientTask({ id: "task-1" })],
+      ambientTasks: [
+        createAmbientTask({ id: "work-task", boundary: "work" }),
+        createAmbientTask({ id: "private-task", boundary: "private" }),
+      ],
       connectorConfigurations: [],
       shortTermMemoryEntries: [createShortTermEntry()],
       longTermMemoryEntries: [createLongTermEntry()],
@@ -144,7 +170,88 @@ describe("FileLocalControlPlaneStore", () => {
 
     const restored = store.load();
     expect(restored?.selectedBoundary).toBe("work");
+    expect(restored?.ambientTasks.map((task) => task.id)).toEqual([
+      "work-task",
+      "private-task",
+    ]);
+    expect(restored?.shortTermMemoryEntries).toHaveLength(1);
+    expect(restored?.longTermMemoryEntries).toHaveLength(1);
+  });
+
+  it("loads legacy ambient task files when boundary partitions do not exist", () => {
+    const dir = createStoreDir();
+    const store = new FileLocalControlPlaneStore(dir);
+
+    writeFileSync(
+      join(dir, "metadata.json"),
+      JSON.stringify(
+        {
+          selectedBoundary: "private",
+          updatedAt: "2026-04-03T00:00:00Z",
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(dir, "ambient-tasks.json"),
+      JSON.stringify([createAmbientTask({ id: "legacy-task" })], null, 2),
+    );
+
+    const restored = store.load();
+
     expect(restored?.ambientTasks).toHaveLength(1);
+    expect(restored?.ambientTasks[0]?.id).toBe("legacy-task");
+  });
+});
+
+describe("SqliteLocalControlPlaneStore", () => {
+  it("returns null when database has no rows", () => {
+    const store = new SqliteLocalControlPlaneStore(
+      join(createStoreDir(), "local-control-plane.sqlite"),
+    );
+    expect(store.load()).toBeNull();
+  });
+
+  it("persists and restores state", () => {
+    const dbPath = join(createStoreDir(), "local-control-plane.sqlite");
+    const store = new SqliteLocalControlPlaneStore(dbPath);
+
+    store.save({
+      selectedBoundary: "private",
+      ambientTasks: [
+        createAmbientTask({ id: "work-task", boundary: "work" }),
+        createAmbientTask({ id: "private-task", boundary: "private" }),
+      ],
+      connectorConfigurations: [],
+      shortTermMemoryEntries: [createShortTermEntry()],
+      longTermMemoryEntries: [createLongTermEntry()],
+      updatedAt: "2026-04-03T00:00:00Z",
+    });
+
+    const db = new DatabaseSync(dbPath);
+    const keys = db
+      .prepare(
+        "SELECT key, value FROM local_control_plane_store ORDER BY key",
+      )
+      .all() as Array<{ key: string; value: string }>;
+    db.close();
+
+    expect(keys.map((row) => row.key)).toEqual([
+      "ambient_tasks_private",
+      "ambient_tasks_work",
+      "connector_configurations",
+      "long_term_memory",
+      "metadata",
+      "short_term_memory",
+    ]);
+
+    const restored = store.load();
+    expect(restored?.selectedBoundary).toBe("private");
+    expect(restored?.ambientTasks.map((task) => task.id)).toEqual([
+      "work-task",
+      "private-task",
+    ]);
     expect(restored?.shortTermMemoryEntries).toHaveLength(1);
     expect(restored?.longTermMemoryEntries).toHaveLength(1);
   });

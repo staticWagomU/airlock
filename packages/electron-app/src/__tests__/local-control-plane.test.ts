@@ -7,6 +7,7 @@ import type {
   ShortTermMemoryEntry,
 } from "@symphony/shared";
 import { afterEach, describe, expect, it } from "vitest";
+import { FileLocalControlPlaneStore } from "../local-control-plane-store.js";
 import {
   LocalControlPlane,
   type LocalControlPlaneSnapshot,
@@ -155,5 +156,49 @@ describe("LocalControlPlane", () => {
     expect(snapshot.ambientTasks).toHaveLength(2);
     expect(snapshot.ambientTasks[0]?.boundary).toBe("work");
     expect(snapshot.ambientTasks[1]?.boundary).toBe("private");
+  });
+
+  it("sanitizes forbidden connector modes when updating configuration", () => {
+    const controlPlane = new LocalControlPlane(createStatePath());
+    const snapshot = controlPlane.upsertConnectorConfiguration({
+      id: "work-slack-default",
+      connector: "slack",
+      boundary: "work",
+      accountId: "work-slack-primary",
+      label: "Work Slack",
+      enabled: true,
+      modes: ["read", "draft", "send"],
+      source: "user",
+    });
+
+    expect(
+      snapshot.connectorConfigurations.find((entry) => entry.id === "work-slack-default")
+        ?.modes,
+    ).toEqual(["read", "draft"]);
+  });
+
+  it("migrates legacy file-store state into sqlite-backed control plane", () => {
+    const stateDir = mkdtempSync(join(tmpdir(), "symphony-local-control-migrate-"));
+    tempDirs.push(stateDir);
+
+    const legacyStore = new FileLocalControlPlaneStore(
+      join(stateDir, "local-control-plane"),
+    );
+    legacyStore.save({
+      selectedBoundary: "private",
+      ambientTasks: [createAmbientTask({ id: "legacy-task" })],
+      connectorConfigurations: [],
+      shortTermMemoryEntries: [],
+      longTermMemoryEntries: [],
+      updatedAt: "2026-04-03T00:00:00Z",
+    });
+
+    const controlPlane = new LocalControlPlane(
+      join(stateDir, "local-control-plane.sqlite"),
+    );
+    const snapshot = controlPlane.getSnapshot();
+
+    expect(snapshot.selectedBoundary).toBe("private");
+    expect(snapshot.ambientTasks[0]?.id).toBe("legacy-task");
   });
 });

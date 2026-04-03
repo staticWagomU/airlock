@@ -138,7 +138,7 @@ let localControlPlane: LocalControlPlane | null = null;
 const config: ElectronAppConfig = { ...DEFAULT_CONFIG };
 
 function getControlPlaneStatePath(): string {
-  return join(app.getPath("userData"), "local-control-plane");
+  return join(app.getPath("userData"), "local-control-plane.sqlite");
 }
 
 function emitLocalControlPlaneState(): void {

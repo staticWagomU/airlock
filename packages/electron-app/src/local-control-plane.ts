@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import type {
   AmbientTask,
   Boundary,
@@ -7,11 +8,16 @@ import type {
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
-import { hasConnectorCapability } from "@symphony/shared";
+import {
+  buildDefaultConnectorConfigurations as buildDefaultConnectorConfigurationsShared,
+  hasConnectorCapability,
+  sanitizeConnectorConfiguration,
+} from "@symphony/shared";
 import {
   FileLocalControlPlaneStore,
   type LocalControlPlaneStore,
   type LocalControlPlaneStoreState,
+  SqliteLocalControlPlaneStore,
 } from "./local-control-plane-store.js";
 import { ingestCaptureText } from "./text-intake.js";
 
@@ -27,80 +33,7 @@ export interface LocalControlPlaneSnapshot {
 }
 
 function buildDefaultConnectorConfigurations(): ConnectorConfiguration[] {
-  return [
-    {
-      id: "work-email-default",
-      connector: "email",
-      boundary: "work",
-      accountId: "work-email-primary",
-      label: "Work Email",
-      enabled: true,
-      modes: ["read", "draft"],
-      source: "default",
-      notes: "送信は人間レビュー必須",
-    },
-    {
-      id: "work-slack-default",
-      connector: "slack",
-      boundary: "work",
-      accountId: "work-slack-primary",
-      label: "Work Slack",
-      enabled: true,
-      modes: ["read", "draft"],
-      source: "default",
-    },
-    {
-      id: "work-calendar-default",
-      connector: "calendar",
-      boundary: "work",
-      accountId: "work-calendar-primary",
-      label: "Work Calendar",
-      enabled: true,
-      modes: ["read"],
-      source: "default",
-    },
-    {
-      id: "work-line-works-default",
-      connector: "line_works",
-      boundary: "work",
-      accountId: "work-line-works-primary",
-      label: "Work LINE WORKS",
-      enabled: true,
-      modes: ["read", "draft"],
-      source: "default",
-      notes: "computer use は read-only / draft-only",
-    },
-    {
-      id: "private-email-default",
-      connector: "email",
-      boundary: "private",
-      accountId: "private-email-primary",
-      label: "Private Email",
-      enabled: true,
-      modes: ["read", "draft"],
-      source: "default",
-    },
-    {
-      id: "private-slack-default",
-      connector: "slack",
-      boundary: "private",
-      accountId: "private-slack-primary",
-      label: "Private Slack",
-      enabled: true,
-      modes: ["read", "draft"],
-      source: "default",
-    },
-    {
-      id: "private-calendar-default",
-      connector: "calendar",
-      boundary: "private",
-      accountId: "private-calendar-primary",
-      label: "Private Calendar",
-      enabled: true,
-      modes: ["read", "write"],
-      source: "default",
-    },
-  ];
+  return buildDefaultConnectorConfigurationsShared();
 }
 
 const DEFAULT_SNAPSHOT: LocalControlPlaneSnapshot = {
@@ -121,9 +54,30 @@ export class LocalControlPlane {
   constructor(storeOrPath: LocalControlPlaneStore | string) {
     this.store =
       typeof storeOrPath === "string"
-        ? new FileLocalControlPlaneStore(storeOrPath)
+        ? this.createStoreWithMigration(storeOrPath)
         : storeOrPath;
     this.snapshot = this.loadSnapshot();
+  }
+
+  private createStoreWithMigration(path: string): LocalControlPlaneStore {
+    if (!path.endsWith(".sqlite")) {
+      return new FileLocalControlPlaneStore(path);
+    }
+
+    const sqliteStore = new SqliteLocalControlPlaneStore(path);
+    const existing = sqliteStore.load();
+    if (existing) {
+      return sqliteStore;
+    }
+
+    const legacyDir = join(dirname(path), "local-control-plane");
+    const legacyStore = new FileLocalControlPlaneStore(legacyDir);
+    const legacyState = legacyStore.load();
+    if (legacyState) {
+      sqliteStore.save(legacyState);
+    }
+
+    return sqliteStore;
   }
 
   getSnapshot(): LocalControlPlaneSnapshot {
@@ -153,7 +107,7 @@ export class LocalControlPlane {
   ): LocalControlPlaneSnapshot {
     this.snapshot = {
       ...this.snapshot,
-      connectorConfigurations: [...configurations],
+      connectorConfigurations: configurations.map(sanitizeConnectorConfiguration),
       updatedAt: new Date().toISOString(),
     };
     this.persist();
@@ -163,15 +117,16 @@ export class LocalControlPlane {
   upsertConnectorConfiguration(
     configuration: ConnectorConfiguration,
   ): LocalControlPlaneSnapshot {
+    const sanitizedConfiguration = sanitizeConnectorConfiguration(configuration);
     const connectorConfigurations = [...this.snapshot.connectorConfigurations];
     const existingIndex = connectorConfigurations.findIndex(
-      (entry) => entry.id === configuration.id,
+      (entry) => entry.id === sanitizedConfiguration.id,
     );
 
     if (existingIndex === -1) {
-      connectorConfigurations.push(configuration);
+      connectorConfigurations.push(sanitizedConfiguration);
     } else {
-      connectorConfigurations[existingIndex] = configuration;
+      connectorConfigurations[existingIndex] = sanitizedConfiguration;
     }
 
     this.snapshot = {
