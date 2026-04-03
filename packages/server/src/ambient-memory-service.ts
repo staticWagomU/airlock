@@ -11,6 +11,48 @@ import type { AmbientStore } from "./ambient-store.js";
 const DEFAULT_SHORT_TERM_TTL_HOURS = 72;
 const AUTO_PROMOTION_OBSERVED_THRESHOLD = 2;
 
+/**
+ * Patterns that indicate noisy/low-value content that should not be
+ * auto-promoted to long-term memory.
+ */
+export const NOISY_CONTENT_PATTERNS = {
+  /** URL-only: content is just a URL with optional whitespace */
+  urlOnly: /^\s*https?:\/\/\S+\s*$/,
+  /** ISO date or datetime only */
+  timestampOnly: /^\s*\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z?)?\s*$/,
+  /** Single emoji (covers most common emoji ranges) */
+  singleEmoji: /^\s*[\p{Emoji_Presentation}\p{Extended_Pictographic}]\s*$/u,
+} as const;
+
+const MIN_CONTENT_LENGTH = 10;
+
+/**
+ * Returns true if the content is too noisy/low-value for auto-promotion.
+ * Noisy content includes: very short strings, URL-only, timestamp-only,
+ * single emoji, and empty/whitespace-only strings.
+ */
+export function isNoisyContent(content: string): boolean {
+  const trimmed = content.trim();
+
+  if (trimmed.length < MIN_CONTENT_LENGTH) {
+    return true;
+  }
+
+  if (NOISY_CONTENT_PATTERNS.urlOnly.test(content)) {
+    return true;
+  }
+
+  if (NOISY_CONTENT_PATTERNS.timestampOnly.test(content)) {
+    return true;
+  }
+
+  if (NOISY_CONTENT_PATTERNS.singleEmoji.test(content)) {
+    return true;
+  }
+
+  return false;
+}
+
 function hashId(parts: string[]): string {
   return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 12);
 }
@@ -126,6 +168,10 @@ export function autoPromoteShortTermMemory(args: {
   entry: ShortTermMemoryEntry;
 }): LongTermMemoryEntry | null {
   if (args.entry.boundary === "ambiguous") {
+    return null;
+  }
+
+  if (isNoisyContent(args.entry.content)) {
     return null;
   }
 
