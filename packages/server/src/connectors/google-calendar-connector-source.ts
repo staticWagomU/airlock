@@ -162,7 +162,7 @@ export class GoogleCalendarConnectorSource
       id: event.id,
       kind: "calendar",
       accountId,
-      capturedAt: new Date(capturedAt).toISOString(),
+      capturedAt: capturedAt,
       title: event.summary ?? "Untitled Event",
       text: parts.join("\n"),
       sourceRef:

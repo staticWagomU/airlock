@@ -178,7 +178,11 @@ export class GmailConnectorSource implements ReadOnlyConnectorSource {
   }
 
   private decodeBase64Url(encoded: string): string {
-    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
-    return Buffer.from(base64, "base64").toString("utf-8");
+    try {
+      const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+      return Buffer.from(base64, "base64").toString("utf-8");
+    } catch {
+      return "";
+    }
   }
 }

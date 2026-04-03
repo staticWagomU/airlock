@@ -436,7 +436,7 @@ describe("GoogleCalendarConnectorSource", () => {
     expect(rec.title).toBe("Team Meeting");
     expect(rec.text).toContain("Time: 2026-04-01T10:00:00Z - 2026-04-01T11:00:00Z");
     expect(rec.text).toContain("Organizer: Organizer");
-    expect(rec.capturedAt).toBe(new Date("2026-04-01T00:00:00Z").toISOString());
+    expect(rec.capturedAt).toBe("2026-04-01T00:00:00Z");
   });
 
   it("handles empty API response", async () => {

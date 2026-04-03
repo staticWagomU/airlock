@@ -170,7 +170,7 @@ export class LineWorksConnectorSource implements ReadOnlyConnectorSource {
     const channels: LineWorksChannel[] = [];
     let cursor: string | undefined;
 
-    for (let page = 0; page < 3; page++) {
+    do {
       const params = new URLSearchParams({ limit: "100" });
       if (cursor) {
         params.set("cursor", cursor);
@@ -190,8 +190,7 @@ export class LineWorksConnectorSource implements ReadOnlyConnectorSource {
       }
 
       cursor = data.responseMetaData?.next;
-      if (!cursor) break;
-    }
+    } while (cursor);
 
     return channels;
   }
