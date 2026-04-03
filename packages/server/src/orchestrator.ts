@@ -215,6 +215,11 @@ export class Orchestrator extends EventEmitter {
     task: TaskMarkdown,
     sandboxMode: "workspace-write" | "read-only" | "full-access" | undefined,
   ): void {
+    if (task.required_network === "none") {
+      throw new Error(
+        "Task requires network=none but local runtime cannot physically enforce no-network",
+      );
+    }
     if (!sandboxMode) return;
     if (sandboxMode === "read-only") {
       if (task.required_filesystem === "workspace_write") {

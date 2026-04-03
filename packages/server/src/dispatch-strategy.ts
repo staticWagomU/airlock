@@ -32,6 +32,16 @@ function satisfiesRankedCapability(
 }
 
 function workerSupportsTask(worker: WorkerInfo, task: TaskMarkdown): boolean {
+  const capabilities = new Set(worker.capabilities.map(normalizeCapability));
+
+  if (task.required_tools && task.required_tools.length > 0) {
+    for (const tool of task.required_tools.map(normalizeCapability)) {
+      if (!capabilities.has(tool)) {
+        return false;
+      }
+    }
+  }
+
   if (!task.agent || task.agent.trim() === "") {
     return (
       satisfiesRankedCapability(
@@ -53,7 +63,6 @@ function workerSupportsTask(worker: WorkerInfo, task: TaskMarkdown): boolean {
   }
 
   const required = normalizeCapability(task.agent.trim());
-  const capabilities = new Set(worker.capabilities.map(normalizeCapability));
   return (
     capabilities.has(required) &&
     satisfiesRankedCapability(

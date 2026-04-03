@@ -27,6 +27,7 @@ function makeTask(overrides: Partial<TaskMarkdown> = {}): TaskMarkdown {
     required_filesystem: undefined,
     required_network: undefined,
     required_git: undefined,
+    required_tools: undefined,
     ...overrides,
   };
 }
@@ -204,6 +205,37 @@ describe("resolveDispatchTarget", () => {
 
       expect(result).toEqual({ type: "remote", workerId: "w-capable" });
     });
+
+    it("filters workers by required tools", () => {
+      const shellOnly = makeWorker({
+        workerId: "w-shell-only",
+        hostname: "remote-host",
+        capabilities: ["shell", "network:normal", "git:branch_write", "filesystem:workspace_write"],
+      });
+      const shellAndTests = makeWorker({
+        workerId: "w-shell-tests",
+        hostname: "remote-host",
+        capabilities: [
+          "shell",
+          "tests",
+          "network:normal",
+          "git:branch_write",
+          "filesystem:workspace_write",
+        ],
+      });
+      const task = makeTask({
+        host: "remote",
+        agent: "",
+        required_tools: ["shell", "tests"],
+      });
+      const result = resolveDispatchTarget(
+        task,
+        "desktop",
+        mockRegistry([], [shellOnly, shellAndTests]),
+      );
+
+      expect(result).toEqual({ type: "remote", workerId: "w-shell-tests" });
+    });
   });
 
   describe("null (no available worker)", () => {
@@ -273,6 +305,21 @@ describe("resolveDispatchTarget", () => {
         host: "macbook",
         agent: "codex",
         required_network: "normal",
+      });
+      const result = resolveDispatchTarget(task, "desktop", mockRegistry([worker]));
+
+      expect(result).toBeNull();
+    });
+
+    it("returns null when workers lack required tools", () => {
+      const worker = makeWorker({
+        workerId: "w-shell-only",
+        hostname: "macbook",
+        capabilities: ["shell", "network:normal", "git:branch_write", "filesystem:workspace_write"],
+      });
+      const task = makeTask({
+        host: "macbook",
+        required_tools: ["shell", "tests"],
       });
       const result = resolveDispatchTarget(task, "desktop", mockRegistry([worker]));
 

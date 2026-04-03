@@ -23,6 +23,7 @@ describe("TaskMarkdownManager", () => {
     id: "abc12345",
     source_line: "Fix bug @repo:my-app @ai",
     source_repo_path: "/Users/test/dev/my-app",
+    required_tools: undefined,
     required_filesystem: undefined,
     required_network: undefined,
     required_git: undefined,
@@ -239,6 +240,7 @@ describe("TaskMarkdownManager", () => {
       expect(task.mode).toBe("ai");
       expect(task.repo).toBe("repo-name");
       expect(task.source_repo_path).toBe("/Users/test/dev/repo-name");
+      expect(task.required_tools).toEqual(["codex"]);
       expect(task.required_filesystem).toBe("workspace_write");
       expect(task.required_network).toBe("limited");
       expect(task.required_git).toBe("branch_write");

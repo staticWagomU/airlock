@@ -29,6 +29,9 @@ Options:
   --server <url>          Orchestrator WebSocket URL (env: SYMPHONY_SERVER_URL)
   --hostname <name>       Worker hostname (env: SYMPHONY_HOSTNAME)
   --agent-runner <type>   Agent runner type: mock|claude-code (env: SYMPHONY_AGENT_RUNNER, default: mock)
+  --network <mode>        Worker network capability: none|limited|normal (env: SYMPHONY_WORKER_NETWORK, default: normal)
+  --git <mode>            Worker git capability: read_only|branch_write (env: SYMPHONY_WORKER_GIT, default: branch_write)
+  --filesystem <mode>     Worker filesystem capability: read_only|workspace_write (env: SYMPHONY_WORKER_FILESYSTEM, default: workspace_write)
   --max-concurrent <n>    Max concurrent tasks (env: SYMPHONY_MAX_CONCURRENT, default: 2)
   --workspace-root <path> Root directory for workspaces (env: SYMPHONY_WORKSPACE_ROOT, default: ./workspaces)
   -h, --help              Show this help
@@ -71,6 +74,9 @@ async function main(): Promise<void> {
         server: { type: "string" },
         hostname: { type: "string" },
         "agent-runner": { type: "string" },
+        network: { type: "string" },
+        git: { type: "string" },
+        filesystem: { type: "string" },
         "max-concurrent": { type: "string" },
         "workspace-root": { type: "string" },
         help: { type: "boolean", short: "h" },
@@ -122,6 +128,18 @@ async function main(): Promise<void> {
     (values["workspace-root"] as string | undefined) ??
     process.env.SYMPHONY_WORKSPACE_ROOT ??
     "./workspaces";
+  const networkCapability =
+    (values.network as string | undefined) ??
+    process.env.SYMPHONY_WORKER_NETWORK ??
+    "normal";
+  const gitCapability =
+    (values.git as string | undefined) ??
+    process.env.SYMPHONY_WORKER_GIT ??
+    "branch_write";
+  const filesystemCapability =
+    (values.filesystem as string | undefined) ??
+    process.env.SYMPHONY_WORKER_FILESYSTEM ??
+    "workspace_write";
 
   // Create agent runner based on type
   const agentRunner = createWorkerAgentRunner(runnerType);
@@ -131,9 +149,9 @@ async function main(): Promise<void> {
     hostname,
     capabilities: [
       runnerType,
-      "network:normal",
-      "git:branch_write",
-      "filesystem:workspace_write",
+      `network:${networkCapability}`,
+      `git:${gitCapability}`,
+      `filesystem:${filesystemCapability}`,
     ],
     maxConcurrent,
     agentRunner,

@@ -1926,6 +1926,24 @@ describe("Orchestrator", () => {
 
       expect(localDeps.agentRunner.initialize).not.toHaveBeenCalled();
     });
+
+    it("rejects local execution when task requires network none", async () => {
+      const task = makeTask({
+        id: "task-network-none",
+        required_network: "none",
+      });
+
+      const localDeps = { ...deps };
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const orchestrator = new Orchestrator(localDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      expect(localDeps.agentRunner.initialize).not.toHaveBeenCalled();
+    });
   });
 
   describe("TaskLock integration", () => {
