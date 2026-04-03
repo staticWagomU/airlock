@@ -66,6 +66,19 @@ describe("ambient-memory-service", () => {
     expect(store.listShortTermMemory("work")).toHaveLength(1);
   });
 
+  it("auto-promotes repeated short-term memory observations", () => {
+    const store = new InMemoryAmbientStore();
+    saveTaskWithInitialMemory(store, createAmbientTask({ id: "ambient-1" }));
+    const result = saveTaskWithInitialMemory(
+      store,
+      createAmbientTask({ id: "ambient-2" }),
+    );
+
+    expect(result.longTermEntry).toBeDefined();
+    expect(result.task.memoryRefs.longTerm.length).toBe(1);
+    expect(store.listLongTermMemory("work")).toHaveLength(1);
+  });
+
   it("promotes short-term memory entries into long-term memory", () => {
     const store = new InMemoryAmbientStore();
     const first = saveTaskWithInitialMemory(
@@ -78,7 +91,7 @@ describe("ambient-memory-service", () => {
         id: "ambient-2",
         original: { text: "整理する" },
         enrichment: {
-          summary: "整理する",
+          summary: "整理する 別件",
           nextActions: [],
           relatedLinks: [],
           confidence: 0.6,

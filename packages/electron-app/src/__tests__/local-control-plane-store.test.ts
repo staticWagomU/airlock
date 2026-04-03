@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import type {
   AmbientTask,
+  ConnectorConfiguration,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
@@ -77,6 +78,22 @@ function createShortTermEntry(
     createdAt: "2026-04-03T00:00:00Z",
     updatedAt: "2026-04-03T00:00:00Z",
     expiresAt: "2026-04-04T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function createConnectorConfiguration(
+  overrides: Partial<ConnectorConfiguration> = {},
+): ConnectorConfiguration {
+  return {
+    id: "work-slack-default",
+    connector: "slack",
+    boundary: "work",
+    accountId: "work-slack-primary",
+    label: "Work Slack",
+    enabled: true,
+    modes: ["read", "draft"],
+    source: "user",
     ...overrides,
   };
 }
@@ -152,6 +169,56 @@ describe("FileLocalControlPlaneStore", () => {
     expect(existsSync(join(dir, "ambient-tasks.json"))).toBe(false);
   });
 
+  it("persists connector configurations in boundary-specific files", () => {
+    const dir = createStoreDir();
+    const store = new FileLocalControlPlaneStore(dir);
+
+    const state: LocalControlPlaneStoreState = {
+      selectedBoundary: "private",
+      ambientTasks: [],
+      connectorConfigurations: [
+        createConnectorConfiguration({ id: "work-slack", boundary: "work" }),
+        createConnectorConfiguration({
+          id: "private-slack",
+          boundary: "private",
+          connector: "slack",
+          accountId: "private-slack-primary",
+          label: "Private Slack",
+        }),
+        createConnectorConfiguration({
+          id: "ambiguous-slack",
+          boundary: "ambiguous",
+          connector: "slack",
+          accountId: "ambiguous-slack-primary",
+          label: "Ambiguous Slack",
+        }),
+      ],
+      shortTermMemoryEntries: [],
+      longTermMemoryEntries: [],
+      updatedAt: "2026-04-03T00:00:00Z",
+    };
+
+    store.save(state);
+
+    const workConfigurations = JSON.parse(
+      readFileSync(join(dir, "connector-configurations.work.json"), "utf-8"),
+    ) as ConnectorConfiguration[];
+    const privateConfigurations = JSON.parse(
+      readFileSync(join(dir, "connector-configurations.private.json"), "utf-8"),
+    ) as ConnectorConfiguration[];
+    const ambiguousConfigurations = JSON.parse(
+      readFileSync(join(dir, "connector-configurations.ambiguous.json"), "utf-8"),
+    ) as ConnectorConfiguration[];
+
+    expect(workConfigurations).toHaveLength(1);
+    expect(workConfigurations[0]?.id).toBe("work-slack");
+    expect(privateConfigurations).toHaveLength(1);
+    expect(privateConfigurations[0]?.id).toBe("private-slack");
+    expect(ambiguousConfigurations).toHaveLength(1);
+    expect(ambiguousConfigurations[0]?.id).toBe("ambiguous-slack");
+    expect(existsSync(join(dir, "connector-configurations.json"))).toBe(false);
+  });
+
   it("restores previously saved state", () => {
     const dir = createStoreDir();
     const store = new FileLocalControlPlaneStore(dir);
@@ -202,6 +269,32 @@ describe("FileLocalControlPlaneStore", () => {
 
     expect(restored?.ambientTasks).toHaveLength(1);
     expect(restored?.ambientTasks[0]?.id).toBe("legacy-task");
+  });
+
+  it("loads legacy connector configuration files when boundary partitions do not exist", () => {
+    const dir = createStoreDir();
+    const store = new FileLocalControlPlaneStore(dir);
+
+    writeFileSync(
+      join(dir, "metadata.json"),
+      JSON.stringify(
+        {
+          selectedBoundary: "work",
+          updatedAt: "2026-04-03T00:00:00Z",
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(dir, "connector-configurations.json"),
+      JSON.stringify([createConnectorConfiguration({ id: "legacy-config" })], null, 2),
+    );
+
+    const restored = store.load();
+
+    expect(restored?.connectorConfigurations).toHaveLength(1);
+    expect(restored?.connectorConfigurations[0]?.id).toBe("legacy-config");
   });
 });
 
@@ -254,5 +347,72 @@ describe("SqliteLocalControlPlaneStore", () => {
     ]);
     expect(restored?.shortTermMemoryEntries).toHaveLength(1);
     expect(restored?.longTermMemoryEntries).toHaveLength(1);
+  });
+
+  it("persists connector configurations in boundary-specific rows", () => {
+    const dbPath = join(createStoreDir(), "local-control-plane.sqlite");
+    const store = new SqliteLocalControlPlaneStore(dbPath);
+
+    store.save({
+      selectedBoundary: "private",
+      ambientTasks: [],
+      connectorConfigurations: [
+        createConnectorConfiguration({ id: "work-slack", boundary: "work" }),
+        createConnectorConfiguration({
+          id: "private-slack",
+          boundary: "private",
+          connector: "slack",
+          accountId: "private-slack-primary",
+          label: "Private Slack",
+        }),
+      ],
+      shortTermMemoryEntries: [],
+      longTermMemoryEntries: [],
+      updatedAt: "2026-04-03T00:00:00Z",
+    });
+
+    const db = new DatabaseSync(dbPath);
+    const keys = db
+      .prepare(
+        "SELECT key, value FROM local_control_plane_store ORDER BY key",
+      )
+      .all() as Array<{ key: string; value: string }>;
+    db.close();
+
+    expect(keys.map((row) => row.key)).toEqual([
+      "connector_configurations_private",
+      "connector_configurations_work",
+      "long_term_memory",
+      "metadata",
+      "short_term_memory",
+    ]);
+  });
+
+  it("loads legacy connector configuration rows when boundary partitions do not exist", () => {
+    const dbPath = join(createStoreDir(), "local-control-plane.sqlite");
+    const db = new DatabaseSync(dbPath);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS local_control_plane_store (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    `);
+    db.prepare(
+      `
+        INSERT INTO local_control_plane_store (key, value)
+        VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+      `,
+    ).run(
+      "connector_configurations",
+      JSON.stringify([createConnectorConfiguration({ id: "legacy-config" })]),
+    );
+    db.close();
+
+    const store = new SqliteLocalControlPlaneStore(dbPath);
+    const restored = store.load();
+
+    expect(restored?.connectorConfigurations).toHaveLength(1);
+    expect(restored?.connectorConfigurations[0]?.id).toBe("legacy-config");
   });
 });

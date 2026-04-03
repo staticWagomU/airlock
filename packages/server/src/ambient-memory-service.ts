@@ -9,6 +9,7 @@ import type {
 import type { AmbientStore } from "./ambient-store.js";
 
 const DEFAULT_SHORT_TERM_TTL_HOURS = 72;
+const AUTO_PROMOTION_OBSERVED_THRESHOLD = 2;
 
 function hashId(parts: string[]): string {
   return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 12);
@@ -77,15 +78,99 @@ export function attachShortTermMemoryToTask(
   };
 }
 
+export function attachLongTermMemoryToTask(
+  task: AmbientTask,
+  entry: LongTermMemoryEntry,
+): AmbientTask {
+  const longTerm = Array.from(new Set([...task.memoryRefs.longTerm, entry.id]));
+
+  return {
+    ...task,
+    memoryRefs: {
+      ...task.memoryRefs,
+      longTerm,
+    },
+    audit: {
+      ...task.audit,
+      updatedAt: entry.updatedAt,
+    },
+  };
+}
+
+function inferLongTermKindFromShortTerm(
+  task: AmbientTask,
+  entry: ShortTermMemoryEntry,
+): LongTermMemoryKind {
+  if (task.source.kind === "calendar") return "meeting_fact";
+  if (
+    task.source.kind === "todo_text" ||
+    task.source.kind === "manual" ||
+    task.source.kind === "slack" ||
+    task.source.kind === "email" ||
+    task.source.kind === "line_works"
+  ) {
+    const text = `${task.original.text} ${entry.content}`.toLowerCase();
+    if (text.includes("http://") || text.includes("https://") || text.includes("repo")) {
+      return "project_fact";
+    }
+    if (text.includes("prefer") || text.includes("好み")) {
+      return "preference_fact";
+    }
+  }
+  return "rule_fact";
+}
+
+export function autoPromoteShortTermMemory(args: {
+  store: AmbientStore;
+  task: AmbientTask;
+  entry: ShortTermMemoryEntry;
+}): LongTermMemoryEntry | null {
+  if (args.entry.boundary === "ambiguous") {
+    return null;
+  }
+
+  const matchingEntries = args.store
+    .listShortTermMemory(args.entry.boundary)
+    ?.filter(
+      (candidate) =>
+        candidate.content.trim() === args.entry.content.trim() &&
+        candidate.id !== args.entry.id,
+    ) ?? [];
+
+  if (matchingEntries.length + 1 < AUTO_PROMOTION_OBSERVED_THRESHOLD) {
+    return null;
+  }
+
+  return promoteShortTermMemory({
+    store: args.store,
+    entryIds: [args.entry.id, ...matchingEntries.map((entry) => entry.id)],
+    fact: args.entry.content,
+    kind: inferLongTermKindFromShortTerm(args.task, args.entry),
+    now: args.entry.updatedAt,
+  });
+}
+
 export function saveTaskWithInitialMemory(
   store: AmbientStore,
   task: AmbientTask,
-): { task: AmbientTask; shortTermEntry: ShortTermMemoryEntry } {
+): {
+  task: AmbientTask;
+  shortTermEntry: ShortTermMemoryEntry;
+  longTermEntry?: LongTermMemoryEntry;
+} {
   const shortTermEntry = createInitialShortTermMemoryForTask(task, task.audit.updatedAt);
   store.saveShortTermMemory(shortTermEntry);
-  const updatedTask = attachShortTermMemoryToTask(task, shortTermEntry);
+  let updatedTask = attachShortTermMemoryToTask(task, shortTermEntry);
+  const longTermEntry = autoPromoteShortTermMemory({
+    store,
+    task: updatedTask,
+    entry: shortTermEntry,
+  });
+  if (longTermEntry) {
+    updatedTask = attachLongTermMemoryToTask(updatedTask, longTermEntry);
+  }
   store.saveTask(updatedTask);
-  return { task: updatedTask, shortTermEntry };
+  return { task: updatedTask, shortTermEntry, longTermEntry: longTermEntry ?? undefined };
 }
 
 export function promoteShortTermMemory(args: {
@@ -97,7 +182,7 @@ export function promoteShortTermMemory(args: {
 }): LongTermMemoryEntry | null {
   const entries = args.store
     .listShortTermMemory()
-    .filter((entry) => args.entryIds.includes(entry.id));
+    ?.filter((entry) => args.entryIds.includes(entry.id)) ?? [];
 
   if (entries.length === 0) {
     return null;
@@ -115,7 +200,7 @@ export function promoteShortTermMemory(args: {
   const now = args.now ?? new Date().toISOString();
   const existing = args.store
     .listLongTermMemory(boundary)
-    .find(
+    ?.find(
       (entry) => entry.kind === args.kind && entry.fact.trim() === args.fact.trim(),
     );
 

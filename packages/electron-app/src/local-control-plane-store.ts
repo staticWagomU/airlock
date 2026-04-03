@@ -50,10 +50,7 @@ export class SqliteLocalControlPlaneStore implements LocalControlPlaneStore {
         updatedAt?: string;
       }>(db, "metadata");
       const ambientTasks = this.readAmbientTasks(db);
-      const connectorConfigurations = this.readJsonArray<ConnectorConfiguration>(
-        db,
-        "connector_configurations",
-      );
+      const connectorConfigurations = this.readConnectorConfigurations(db);
       const shortTermMemoryEntries = this.readJsonArray<ShortTermMemoryEntry>(
         db,
         "short_term_memory",
@@ -105,11 +102,7 @@ export class SqliteLocalControlPlaneStore implements LocalControlPlaneStore {
         updatedAt: state.updatedAt,
       });
       this.writeAmbientTasks(db, state.ambientTasks ?? []);
-      this.writeJsonArray(
-        db,
-        "connector_configurations",
-        state.connectorConfigurations ?? [],
-      );
+      this.writeConnectorConfigurations(state.connectorConfigurations ?? [], db);
       this.writeJsonArray(
         db,
         "short_term_memory",
@@ -162,6 +155,30 @@ export class SqliteLocalControlPlaneStore implements LocalControlPlaneStore {
     return this.readJsonArray<AmbientTask>(db, "ambient_tasks");
   }
 
+  private readConnectorConfigurations(
+    db: DatabaseSync,
+  ): ConnectorConfiguration[] | null {
+    const partitionedConfigurations = AMBIENT_TASK_BOUNDARIES.map((boundary) =>
+      this.readJsonArray<ConnectorConfiguration>(
+        db,
+        this.connectorConfigurationKey(boundary),
+      ),
+    );
+
+    if (
+      partitionedConfigurations.some((configurations) => configurations !== null)
+    ) {
+      return partitionedConfigurations.flatMap(
+        (configurations) => configurations ?? [],
+      );
+    }
+
+    return this.readJsonArray<ConnectorConfiguration>(
+      db,
+      "connector_configurations",
+    );
+  }
+
   private writeAmbientTasks(db: DatabaseSync, tasks: AmbientTask[]): void {
     db.prepare("DELETE FROM local_control_plane_store WHERE key = ?").run(
       "ambient_tasks",
@@ -183,8 +200,40 @@ export class SqliteLocalControlPlaneStore implements LocalControlPlaneStore {
     }
   }
 
+  private writeConnectorConfigurations(
+    configurations: ConnectorConfiguration[],
+    db: DatabaseSync,
+  ): void {
+    db.prepare("DELETE FROM local_control_plane_store WHERE key = ?").run(
+      "connector_configurations",
+    );
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      db.prepare("DELETE FROM local_control_plane_store WHERE key = ?").run(
+        this.connectorConfigurationKey(boundary),
+      );
+    }
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      const partitionedConfigurations = configurations.filter(
+        (configuration) => configuration.boundary === boundary,
+      );
+      if (partitionedConfigurations.length > 0) {
+        this.writeJsonArray(
+          db,
+          this.connectorConfigurationKey(boundary),
+          partitionedConfigurations,
+        );
+      }
+    }
+  }
+
   private ambientTaskKey(boundary: Boundary): string {
     return `ambient_tasks_${boundary}`;
+  }
+
+  private connectorConfigurationKey(boundary: Boundary): string {
+    return `connector_configurations_${boundary}`;
   }
 
   private writeJsonRow(db: DatabaseSync, key: string, value: unknown): void {
@@ -215,9 +264,7 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
         "metadata.json",
       );
       const ambientTasks = this.readAmbientTasks();
-      const connectorConfigurations = this.readJson<ConnectorConfiguration[]>(
-        "connector-configurations.json",
-      );
+      const connectorConfigurations = this.readConnectorConfigurations();
       const shortTermMemoryEntries = this.readJson<ShortTermMemoryEntry[]>(
         "short-term-memory.json",
       );
@@ -264,10 +311,7 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
       updatedAt: state.updatedAt,
     });
     this.writeAmbientTasks(state.ambientTasks ?? []);
-    this.writeJson(
-      "connector-configurations.json",
-      state.connectorConfigurations ?? [],
-    );
+    this.writeConnectorConfigurations(state.connectorConfigurations ?? []);
     this.writeJson(
       "short-term-memory.json",
       state.shortTermMemoryEntries ?? [],
@@ -295,6 +339,26 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
     return this.readJson<AmbientTask[]>("ambient-tasks.json");
   }
 
+  private readConnectorConfigurations(): ConnectorConfiguration[] | null {
+    const partitionedConfigurations = AMBIENT_TASK_BOUNDARIES.map((boundary) =>
+      this.readJson<ConnectorConfiguration[]>(
+        this.connectorConfigurationFileName(boundary),
+      ),
+    );
+
+    if (
+      partitionedConfigurations.some((configurations) => configurations !== null)
+    ) {
+      return partitionedConfigurations.flatMap(
+        (configurations) => configurations ?? [],
+      );
+    }
+
+    return this.readJson<ConnectorConfiguration[]>(
+      "connector-configurations.json",
+    );
+  }
+
   private writeAmbientTasks(tasks: AmbientTask[]): void {
     this.deleteFile("ambient-tasks.json");
 
@@ -312,8 +376,34 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
     }
   }
 
+  private writeConnectorConfigurations(
+    configurations: ConnectorConfiguration[],
+  ): void {
+    this.deleteFile("connector-configurations.json");
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      this.deleteFile(this.connectorConfigurationFileName(boundary));
+    }
+
+    for (const boundary of AMBIENT_TASK_BOUNDARIES) {
+      const partitionedConfigurations = configurations.filter(
+        (configuration) => configuration.boundary === boundary,
+      );
+      if (partitionedConfigurations.length > 0) {
+        this.writeJson(
+          this.connectorConfigurationFileName(boundary),
+          partitionedConfigurations,
+        );
+      }
+    }
+  }
+
   private ambientTaskFileName(boundary: Boundary): string {
     return `ambient-tasks.${boundary}.json`;
+  }
+
+  private connectorConfigurationFileName(boundary: Boundary): string {
+    return `connector-configurations.${boundary}.json`;
   }
 
   private deleteFile(name: string): void {
