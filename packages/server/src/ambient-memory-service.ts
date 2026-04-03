@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import type {
   AmbientTask,
+  Boundary,
   LongTermMemoryEntry,
   LongTermMemoryKind,
+  PromotionCandidate,
   ShortTermMemoryEntry,
   ShortTermMemoryKind,
 } from "@symphony/shared";
@@ -10,6 +12,84 @@ import type { AmbientStore } from "./ambient-store.js";
 
 const DEFAULT_SHORT_TERM_TTL_HOURS = 72;
 const AUTO_PROMOTION_OBSERVED_THRESHOLD = 2;
+
+/**
+ * Confidence threshold for auto-promotion.
+ * Tasks above this threshold are promoted directly to long-term memory.
+ * Tasks below are queued as PromotionCandidates for user review.
+ */
+export const AUTO_PROMOTION_CONFIDENCE_THRESHOLD = 0.8;
+
+/**
+ * Patterns that indicate noisy/low-value content that should not be
+ * auto-promoted to long-term memory.
+ */
+export const NOISY_CONTENT_PATTERNS = {
+  /** URL-only: content is just a URL with optional whitespace */
+  urlOnly: /^\s*https?:\/\/\S+\s*$/,
+  /** ISO date or datetime only */
+  timestampOnly: /^\s*\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z?)?\s*$/,
+  /** Single emoji (covers most common emoji ranges) */
+  singleEmoji: /^\s*[\p{Emoji_Presentation}\p{Extended_Pictographic}]\s*$/u,
+} as const;
+
+const MIN_CONTENT_LENGTH = 10;
+
+/**
+ * Returns true if the content is too noisy/low-value for auto-promotion.
+ * Noisy content includes: very short strings, URL-only, timestamp-only,
+ * single emoji, and empty/whitespace-only strings.
+ */
+export function isNoisyContent(content: string): boolean {
+  const trimmed = content.trim();
+
+  if (trimmed.length < MIN_CONTENT_LENGTH) {
+    return true;
+  }
+
+  if (NOISY_CONTENT_PATTERNS.urlOnly.test(content)) {
+    return true;
+  }
+
+  if (NOISY_CONTENT_PATTERNS.timestampOnly.test(content)) {
+    return true;
+  }
+
+  if (NOISY_CONTENT_PATTERNS.singleEmoji.test(content)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Normalize content for comparison: lowercase, trim, collapse whitespace.
+ */
+function normalizeContent(content: string): string {
+  return content.toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Search existing long-term memory for a similar entry using normalized
+ * content matching (lowercase, trim, collapse whitespace).
+ * Returns the first matching entry or null.
+ */
+export function findSimilarLongTermEntry(
+  store: AmbientStore,
+  boundary: Boundary,
+  fact: string,
+): LongTermMemoryEntry | null {
+  if (boundary === "ambiguous") {
+    return null;
+  }
+
+  const normalized = normalizeContent(fact);
+  const entries = store.listLongTermMemory(boundary) ?? [];
+
+  return (
+    entries.find((entry) => normalizeContent(entry.fact) === normalized) ?? null
+  );
+}
 
 function hashId(parts: string[]): string {
   return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 12);
@@ -129,6 +209,10 @@ export function autoPromoteShortTermMemory(args: {
     return null;
   }
 
+  if (isNoisyContent(args.entry.content)) {
+    return null;
+  }
+
   const matchingEntries = args.store
     .listShortTermMemory(args.entry.boundary)
     ?.filter(
@@ -141,13 +225,35 @@ export function autoPromoteShortTermMemory(args: {
     return null;
   }
 
-  return promoteShortTermMemory({
-    store: args.store,
-    entryIds: [args.entry.id, ...matchingEntries.map((entry) => entry.id)],
-    fact: args.entry.content,
-    kind: inferLongTermKindFromShortTerm(args.task, args.entry),
-    now: args.entry.updatedAt,
-  });
+  const entryIds = [args.entry.id, ...matchingEntries.map((entry) => entry.id)];
+  const kind = inferLongTermKindFromShortTerm(args.task, args.entry);
+  const confidence = args.task.enrichment.confidence;
+
+  // High confidence: promote directly to long-term memory
+  if (confidence >= AUTO_PROMOTION_CONFIDENCE_THRESHOLD) {
+    return promoteShortTermMemory({
+      store: args.store,
+      entryIds,
+      fact: args.entry.content,
+      kind,
+      now: args.entry.updatedAt,
+    });
+  }
+
+  // Low confidence: queue as promotion candidate for user review
+  const boundary = args.entry.boundary as Exclude<typeof args.entry.boundary, "ambiguous">;
+  const candidate: PromotionCandidate = {
+    id: `pc-${hashId([boundary, kind, args.entry.content.trim()])}`,
+    boundary,
+    entries: entryIds,
+    suggestedFact: args.entry.content.trim(),
+    suggestedKind: kind,
+    confidence,
+    status: "pending",
+    createdAt: args.entry.updatedAt,
+  };
+  args.store.savePromotionCandidate(candidate);
+  return null;
 }
 
 export function saveTaskWithInitialMemory(
@@ -198,11 +304,7 @@ export function promoteShortTermMemory(args: {
     throw new Error("Cannot promote ambiguous memory entries");
   }
   const now = args.now ?? new Date().toISOString();
-  const existing = args.store
-    .listLongTermMemory(boundary)
-    ?.find(
-      (entry) => entry.kind === args.kind && entry.fact.trim() === args.fact.trim(),
-    );
+  const existing = findSimilarLongTermEntry(args.store, boundary, args.fact);
 
   const sourceRefs = Array.from(
     new Set(entries.flatMap((entry) => entry.sourceRefs)),

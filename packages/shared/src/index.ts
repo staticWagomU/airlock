@@ -23,6 +23,10 @@ export {
   shortTermMemoryEntrySchema,
   type ShortTermMemoryKind,
   shortTermMemoryKindSchema,
+  type PromotionCandidate,
+  promotionCandidateSchema,
+  type PromotionCandidateStatus,
+  promotionCandidateStatusSchema,
   type TaskMemoryRefs,
   taskMemoryRefsSchema,
 } from "./ambient-memory.js";

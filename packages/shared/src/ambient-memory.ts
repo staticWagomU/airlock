@@ -53,3 +53,24 @@ export const taskMemoryRefsSchema = z.object({
 });
 export type TaskMemoryRefs = z.infer<typeof taskMemoryRefsSchema>;
 
+export const promotionCandidateStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+]);
+export type PromotionCandidateStatus = z.infer<typeof promotionCandidateStatusSchema>;
+
+export const promotionCandidateBoundarySchema = z.enum(["work", "private"]);
+
+export const promotionCandidateSchema = z.object({
+  id: z.string().min(1),
+  boundary: promotionCandidateBoundarySchema,
+  entries: z.array(z.string()).min(1),
+  suggestedFact: z.string().min(1),
+  suggestedKind: longTermMemoryKindSchema,
+  confidence: z.number().min(0).max(1),
+  status: promotionCandidateStatusSchema,
+  createdAt: z.string().datetime(),
+});
+export type PromotionCandidate = z.infer<typeof promotionCandidateSchema>;
+

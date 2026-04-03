@@ -3,6 +3,7 @@ import type {
   AmbientTask,
   Boundary,
   LongTermMemoryEntry,
+  PromotionCandidate,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
 import type { AmbientStore } from "./ambient-store.js";
@@ -80,6 +81,24 @@ export class PartitionedAmbientStore implements AmbientStore {
       }
     }
     this.stores[entry.boundary].saveLongTermMemory(entry);
+  }
+
+  listPromotionCandidates(boundary?: Boundary): PromotionCandidate[] {
+    if (boundary) {
+      return this.stores[boundary].listPromotionCandidates(boundary);
+    }
+    return BOUNDARIES.flatMap((scope) =>
+      this.stores[scope].listPromotionCandidates(scope),
+    );
+  }
+
+  savePromotionCandidate(candidate: PromotionCandidate): void {
+    for (const boundary of BOUNDARIES) {
+      if (boundary !== candidate.boundary) {
+        this.stores[boundary].deletePromotionCandidate(candidate.id);
+      }
+    }
+    this.stores[candidate.boundary].savePromotionCandidate(candidate);
   }
 
   close(): void {

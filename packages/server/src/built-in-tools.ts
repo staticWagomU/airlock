@@ -1,8 +1,18 @@
-import type { AgentTool, MemoryStore } from "@symphony/shared";
+import type { AgentTool, Boundary, MemoryStore } from "@symphony/shared";
+import type { AmbientStore } from "./ambient-store.js";
+import { syncMemoryEntryToAmbient } from "./memory-bridge.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 
 // Re-export for backward compatibility and convenience
 export { filterToolsByPacket } from "./permission-guard.js";
+
+/**
+ * Optional config for bridging memory_save to the ambient memory system.
+ */
+export type MemoryBridgeConfig = {
+  ambientStore: AmbientStore;
+  boundary: Boundary;
+};
 
 /**
  * AgentTool に run 関数を付加した型。
@@ -23,6 +33,7 @@ function toErrorMessage(e: unknown): string {
  */
 export function createMemoryTools(
   memoryStore: MemoryStore,
+  bridgeConfig?: MemoryBridgeConfig,
 ): RunnableAgentTool[] {
   return [
     {
@@ -41,12 +52,22 @@ export function createMemoryTools(
         try {
           const { key, value } = JSON.parse(args);
           const now = Date.now();
-          memoryStore.save({
+          const entry = {
             key,
             value,
             createdAt: now,
             updatedAt: now,
-          });
+          };
+          memoryStore.save(entry);
+
+          if (bridgeConfig) {
+            syncMemoryEntryToAmbient(
+              entry,
+              bridgeConfig.ambientStore,
+              bridgeConfig.boundary,
+            );
+          }
+
           return `Saved: ${key}`;
         } catch (e: unknown) {
           return `Error: ${toErrorMessage(e)}`;
