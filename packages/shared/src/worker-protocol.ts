@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { TokenUsage } from "./agent-runner.js";
 import { tokenUsageSchema } from "./agent-runner.js";
+import type { ExecutionArtifacts } from "./executor-result.js";
+import { executionArtifactsSchema } from "./executor-result.js";
 import type { RunAttemptPhase } from "./run-attempt.js";
 import { runAttemptPhaseSchema } from "./run-attempt.js";
 import type { TaskMarkdown } from "./task-markdown.js";
@@ -32,6 +34,7 @@ export interface WorkerTaskComplete {
   result: "succeeded" | "failed";
   tokenUsage: TokenUsage;
   message?: string;
+  artifacts?: ExecutionArtifacts;
 }
 
 export interface WorkerTaskFailed {
@@ -81,6 +84,7 @@ export const workerTaskCompleteSchema = z.object({
   result: z.enum(["succeeded", "failed"]),
   tokenUsage: tokenUsageSchema,
   message: z.string().optional(),
+  artifacts: executionArtifactsSchema.optional(),
 });
 
 export const workerTaskFailedSchema = z.object({
