@@ -22,9 +22,20 @@ export const verificationResultSchema = z.object({
 });
 export type VerificationResult = z.infer<typeof verificationResultSchema>;
 
+export const executionArtifactsSchema = z.object({
+  patchRef: z.string().optional(),
+  verificationResults: z.array(verificationResultSchema).default([]),
+  followUps: z.array(z.string()).default([]),
+  escalationReason: z.string().optional(),
+});
+export type ExecutionArtifacts = z.infer<typeof executionArtifactsSchema>;
+
 export const executorResultSchema = z.object({
   packetId: z.string().min(1),
-  boundary: z.union([boundarySchema.extract(["work"]), boundarySchema.extract(["private"])]),
+  boundary: z.union([
+    boundarySchema.extract(["work"]),
+    boundarySchema.extract(["private"]),
+  ]),
   executionTarget: executionTargetSchema,
   status: executorCompletionStateSchema,
   summary: z.string().min(1),
@@ -37,4 +48,3 @@ export const executorResultSchema = z.object({
   finishedAt: z.string().datetime(),
 });
 export type ExecutorResult = z.infer<typeof executorResultSchema>;
-

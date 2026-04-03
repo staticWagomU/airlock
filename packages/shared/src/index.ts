@@ -173,6 +173,8 @@ export {
   sanitizeConnectorModes,
 } from "./connector-capability.js";
 export {
+  type ExecutionArtifacts,
+  executionArtifactsSchema,
   type ExecutorCompletionState,
   executorCompletionStateSchema,
   type ExecutorResult,

@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
+  ExecutionArtifacts,
   TaskMarkdown,
   TaskPacket,
   TaskStatusUpdate,
@@ -177,5 +178,106 @@ describe("packet-result-bridge", () => {
     });
 
     expect(saveResult).not.toHaveBeenCalled();
+  });
+
+  it("uses real artifacts when provided", async () => {
+    const saveResult = vi.fn();
+    const executorQueue = {
+      listPackets: vi.fn().mockReturnValue([createTaskPacket()]),
+      saveResult,
+    };
+    const task = createTaskMarkdown({
+      source_repo_path: "/Users/test/dev/repo-name",
+      branch: "feature/ambient",
+    });
+    await taskManager.writeTask(
+      join(tempDir, "task-task-1.md"),
+      task,
+      [
+        "## Task Packet",
+        "",
+        "- packet_id: packet-1",
+        "- boundary: work",
+        "- execution_target: remote",
+        "- repo_path: /Users/test/dev/repo-name",
+        "- repo_branch: feature/ambient",
+      ].join("\n"),
+    );
+    const artifacts: ExecutionArtifacts = {
+      patchRef: "abc123def456",
+      verificationResults: [
+        { name: "unit-tests", status: "passed", details: "10 tests passed" },
+      ],
+      followUps: ["Add integration tests"],
+      escalationReason: undefined,
+    };
+    const event: TaskStatusUpdate = {
+      type: "task-status-update",
+      taskId: "task-1",
+      oldState: "running",
+      newState: "done",
+      timestamp: "2026-01-01T00:10:00.000Z",
+    };
+
+    await maybeRecordExecutorResultForTaskEvent({
+      event,
+      executorQueue: executorQueue as never,
+      taskManager: taskManager as never,
+      tasksDir: tempDir,
+      artifacts,
+    });
+
+    expect(saveResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        packetId: "packet-1",
+        status: "succeeded",
+        patchRef: "abc123def456",
+        verificationResults: [
+          { name: "unit-tests", status: "passed", details: "10 tests passed" },
+        ],
+        followUps: ["Add integration tests"],
+      }),
+    );
+  });
+
+  it("falls back to stub when artifacts not provided", async () => {
+    const saveResult = vi.fn();
+    const executorQueue = {
+      listPackets: vi.fn().mockReturnValue([createTaskPacket()]),
+      saveResult,
+    };
+    const task = createTaskMarkdown({
+      source_repo_path: "/Users/test/dev/repo-name",
+    });
+    await taskManager.writeTask(
+      join(tempDir, "task-task-1.md"),
+      task,
+      "## Task Packet\n\n- repo_path: /Users/test/dev/repo-name",
+    );
+    const event: TaskStatusUpdate = {
+      type: "task-status-update",
+      taskId: "task-1",
+      oldState: "running",
+      newState: "done",
+      timestamp: "2026-01-01T00:10:00.000Z",
+    };
+
+    await maybeRecordExecutorResultForTaskEvent({
+      event,
+      executorQueue: executorQueue as never,
+      taskManager: taskManager as never,
+      tasksDir: tempDir,
+      // no artifacts - should fall back to stubs
+    });
+
+    expect(saveResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        packetId: "packet-1",
+        status: "succeeded",
+        verificationResults: [],
+        followUps: [],
+        patchRef: undefined,
+      }),
+    );
   });
 });

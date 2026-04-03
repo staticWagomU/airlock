@@ -1,4 +1,5 @@
 import type {
+  ExecutionArtifacts,
   LeaseRevoked,
   OrchestratorMessage,
   RunAttemptPhase,
@@ -18,6 +19,7 @@ export interface WorkerMessageHandlerCallbacks {
     taskId: string,
     result: "succeeded" | "failed",
     message?: string,
+    artifacts?: ExecutionArtifacts,
   ) => void;
   /** worker-task-failed 受信時に呼ばれる */
   onTaskFailed?: (
@@ -82,6 +84,7 @@ export class WorkerMessageHandler {
       message.taskId,
       message.result,
       message.message,
+      message.artifacts,
     );
     return null;
   }

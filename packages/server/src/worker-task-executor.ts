@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import type {
   AgentRunner,
@@ -7,6 +8,10 @@ import type {
   TaskCancel,
   WorkerMessage,
 } from "@symphony/shared";
+import {
+  collectArtifactsFromWorkspace,
+  type ExecCommand,
+} from "./execution-artifacts.js";
 
 interface RunningTaskEntry {
   leaseToken: string;
@@ -14,11 +19,25 @@ interface RunningTaskEntry {
   session: AgentSession;
 }
 
+const defaultExecCommand: ExecCommand = (
+  cmd: string,
+  args: string[],
+  cwd: string,
+): Promise<string> =>
+  new Promise((resolve, reject) => {
+    execFile(cmd, args, { cwd }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+  });
+
 export interface WorkerTaskExecutorConfig {
   agentRunner: AgentRunner;
   workspaceRoot: string;
   maxConcurrent: number;
   send: (message: WorkerMessage) => void;
+  /** Injected for testing; defaults to child_process.execFile */
+  execCommand?: ExecCommand;
 }
 
 /**
@@ -110,18 +129,21 @@ export class WorkerTaskExecutor {
       // Track the running task
       this.runningTasks.set(task.id, { leaseToken, taskId: task.id, session });
 
-      // 3. Run agent and stream progress
+      // 3. Run agent and stream progress, collecting output
+      const outputParts: string[] = [];
       const events = this.config.agentRunner.run(session, prompt);
       for await (const event of events) {
         // Check if this task was cancelled/revoked
         if (!this.runningTasks.has(task.id)) break;
 
         if (event.type === "log") {
+          const message = String(event.payload.message ?? "");
+          outputParts.push(message);
           this.config.send({
             type: "worker-task-progress",
             leaseToken,
             taskId: task.id,
-            message: String(event.payload.message ?? ""),
+            message,
           });
         }
       }
@@ -129,13 +151,22 @@ export class WorkerTaskExecutor {
       // 4. Get final token usage
       const tokenUsage = await this.config.agentRunner.getTokenUsage(session);
 
-      // 5. Report completion
+      // 5. Collect execution artifacts from workspace
+      const execCommand = this.config.execCommand ?? defaultExecCommand;
+      const artifacts = await collectArtifactsFromWorkspace({
+        workspacePath,
+        agentOutput: outputParts.join("\n"),
+        execCommand,
+      });
+
+      // 6. Report completion with artifacts
       this.config.send({
         type: "worker-task-complete",
         leaseToken,
         taskId: task.id,
         result: "succeeded",
         tokenUsage,
+        artifacts,
       });
     } catch (error) {
       // Report failure
