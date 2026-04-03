@@ -1,0 +1,86 @@
+import type { AmbientTask } from "@symphony/shared";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { InMemoryAmbientStore } from "../ambient-store.js";
+import { dispatchAmbientTask } from "../ambient-dispatch-service.js";
+
+function createAmbientTask(overrides: Partial<AmbientTask> = {}): AmbientTask {
+  return {
+    id: "ambient-1",
+    boundary: "work",
+    source: {
+      kind: "todo_text",
+      sourceId: "todo:1",
+      capturedAt: "2026-04-03T00:00:00Z",
+    },
+    original: {
+      text: "Implement feature and tests",
+      title: "Implement feature",
+    },
+    state: {
+      kind: "enriched",
+      approvalStatus: "auto",
+    },
+    enrichment: {
+      summary: "Implement feature and tests",
+      nextActions: ["implement", "test", "verify"],
+      relatedLinks: [],
+      confidence: 0.8,
+    },
+    evidence: [],
+    memoryRefs: {
+      shortTerm: [],
+      longTerm: [],
+    },
+    dispatch: {
+      preferredExecution: "none",
+    },
+    audit: {
+      createdAt: "2026-04-03T00:00:00Z",
+      updatedAt: "2026-04-03T00:00:00Z",
+    },
+    ...overrides,
+  };
+}
+
+describe("ambient-dispatch-service", () => {
+  const store = new InMemoryAmbientStore();
+  const executorQueue = {
+    enqueue: vi.fn(),
+    listPackets: vi.fn().mockReturnValue([]),
+    saveResult: vi.fn(),
+    listResults: vi.fn().mockReturnValue([]),
+  };
+  const taskManager = {
+    createTaskFromTaskPacket: vi.fn().mockResolvedValue({ id: "task-md-1" }),
+  };
+  const orchestrator = {
+    refresh: vi.fn().mockResolvedValue(undefined),
+  };
+
+  beforeEach(() => {
+    executorQueue.enqueue.mockClear();
+    taskManager.createTaskFromTaskPacket.mockClear();
+    orchestrator.refresh.mockClear();
+    store.saveTask(createAmbientTask());
+  });
+
+  it("dispatches an ambient task and syncs dispatch state", async () => {
+    const result = await dispatchAmbientTask({
+      store,
+      executorQueue: executorQueue as never,
+      taskManager: taskManager as never,
+      orchestrator: orchestrator as never,
+      tasksDir: "/tmp/tasks",
+      taskId: "ambient-1",
+      request: {
+        repoPath: "/tmp/repo",
+      },
+    });
+
+    expect(result?.packet.repo.path).toBe("/tmp/repo");
+    expect(result?.ambientTask.state.kind).toBe("dispatched");
+    expect(result?.ambientTask.dispatch.preferredExecution).toBeDefined();
+    expect(executorQueue.enqueue).toHaveBeenCalledTimes(1);
+    expect(orchestrator.refresh).toHaveBeenCalledTimes(1);
+  });
+});

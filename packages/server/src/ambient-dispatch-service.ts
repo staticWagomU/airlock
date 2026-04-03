@@ -1,0 +1,103 @@
+import {
+  buildTaskPacketFromAmbientTask,
+  type AmbientTask,
+  type AmbientDispatchRequest,
+  type TaskPacket,
+} from "@symphony/shared";
+import type { AmbientStore } from "./ambient-store.js";
+import type { AmbientCrewRegistry } from "./ambient-crew.js";
+import type { ExecutorQueue } from "./executor-queue.js";
+import type { Orchestrator } from "./orchestrator.js";
+import type { TaskMarkdownManager } from "./task-markdown-manager.js";
+import {
+  type RuntimeAgentRunner,
+  validateTaskPacketAgainstRuntime,
+} from "./task-packet-runtime-policy.js";
+
+export interface AmbientDispatchResult {
+  ambientTask: AmbientTask;
+  packet: TaskPacket;
+  taskId: string;
+}
+
+export async function dispatchAmbientTask(args: {
+  store: AmbientStore;
+  executorQueue: ExecutorQueue;
+  taskManager: TaskMarkdownManager;
+  orchestrator: Orchestrator;
+  tasksDir: string;
+  taskId: string;
+  request: AmbientDispatchRequest;
+  crews?: AmbientCrewRegistry;
+  agentRunnerType?: RuntimeAgentRunner;
+}): Promise<AmbientDispatchResult | null> {
+  const ambientTask = args.store.getTask(args.taskId);
+  if (!ambientTask) return null;
+
+  if (ambientTask.boundary === "ambiguous") {
+    throw new Error("Ambiguous ambient tasks must be approved before dispatch");
+  }
+
+  const crew = args.crews?.forBoundary(ambientTask.boundary);
+  const canDispatch = crew
+    ? crew.canDispatch(ambientTask)
+    : ambientTask.state.approvalStatus === "auto" &&
+      ambientTask.state.kind !== "awaiting_review" &&
+      ambientTask.state.kind !== "cancelled" &&
+      ambientTask.state.kind !== "completed";
+
+  if (!canDispatch) {
+    throw new Error("Ambient task is not ready for dispatch");
+  }
+
+  const packet = buildTaskPacketFromAmbientTask(ambientTask, {
+    executionTarget: args.request.executionTarget,
+    repoPath: args.request.repoPath,
+    branch: args.request.branch,
+    title: args.request.title,
+    description: args.request.description,
+    successCriteria: args.request.successCriteria,
+    relevantFacts: args.request.relevantFacts,
+    relatedLinks: args.request.relatedLinks,
+  });
+  const runtimeIssues = validateTaskPacketAgainstRuntime({
+    packet,
+    agentRunnerType: args.agentRunnerType,
+  });
+  if (runtimeIssues.length > 0) {
+    throw new Error(runtimeIssues.join("; "));
+  }
+
+  args.executorQueue.enqueue(packet);
+  const createdTask = await args.taskManager.createTaskFromTaskPacket(
+    packet,
+    args.tasksDir,
+  );
+
+  const updatedAmbientTask: AmbientTask = {
+    ...ambientTask,
+    state: {
+      kind: "dispatched",
+      approvalStatus: "auto",
+    },
+    dispatch: {
+      preferredExecution: packet.executionTarget,
+      localJobId:
+        packet.executionTarget === "local" ? createdTask.id : undefined,
+      remoteJobId:
+        packet.executionTarget === "remote" ? createdTask.id : undefined,
+    },
+    audit: {
+      ...ambientTask.audit,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+  args.store.saveTask(updatedAmbientTask);
+  await args.orchestrator.refresh();
+
+  return {
+    ambientTask: updatedAmbientTask,
+    packet,
+    taskId: createdTask.id,
+  };
+}
