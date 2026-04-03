@@ -1,12 +1,15 @@
 import {
   boundarySchema,
+  executorResultSchema,
   type MemoryStore,
   reassignRequestSchema,
+  taskPacketSchema,
 } from "@symphony/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AmbientStore } from "./ambient-store.js";
+import type { ExecutorQueue } from "./executor-queue.js";
 import type { LeaseManager } from "./lease-manager.js";
 import type { Orchestrator } from "./orchestrator.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
@@ -20,6 +23,7 @@ export interface ApiDeps {
   subAgentManager?: SubAgentManager;
   memoryStore?: MemoryStore;
   ambientStore?: AmbientStore;
+  executorQueue?: ExecutorQueue;
   workerRegistry?: WorkerRegistry;
   leaseManager?: LeaseManager;
 }
@@ -260,6 +264,102 @@ export function createApp(deps: ApiDeps): Hono {
     } catch (_err) {
       return c.json(
         { error: "Failed to list long-term memory entries", status: 500 },
+        500,
+      );
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Executor queue endpoints
+  // ---------------------------------------------------------------------------
+
+  app.get("/api/v1/executor/packets", (c) => {
+    if (!deps.executorQueue) {
+      return c.json(
+        { error: "ExecutorQueue not configured", status: 404 },
+        404,
+      );
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+
+    try {
+      const packets = deps.executorQueue.listPackets(boundaryResult.value);
+      return c.json({ packets });
+    } catch (_err) {
+      return c.json({ error: "Failed to list task packets", status: 500 }, 500);
+    }
+  });
+
+  app.post("/api/v1/executor/packets", async (c) => {
+    if (!deps.executorQueue) {
+      return c.json(
+        { error: "ExecutorQueue not configured", status: 404 },
+        404,
+      );
+    }
+
+    try {
+      const body = await c.req.json();
+      const parsed = taskPacketSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: "Invalid task packet", status: 400 }, 400);
+      }
+
+      deps.executorQueue.enqueue(parsed.data);
+      return c.json({ ok: true, packetId: parsed.data.packetId }, 202);
+    } catch (_err) {
+      return c.json({ error: "Failed to enqueue task packet", status: 500 }, 500);
+    }
+  });
+
+  app.get("/api/v1/executor/results", (c) => {
+    if (!deps.executorQueue) {
+      return c.json(
+        { error: "ExecutorQueue not configured", status: 404 },
+        404,
+      );
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+
+    try {
+      const results = deps.executorQueue.listResults(boundaryResult.value);
+      return c.json({ results });
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to list executor results", status: 500 },
+        500,
+      );
+    }
+  });
+
+  app.post("/api/v1/executor/results", async (c) => {
+    if (!deps.executorQueue) {
+      return c.json(
+        { error: "ExecutorQueue not configured", status: 404 },
+        404,
+      );
+    }
+
+    try {
+      const body = await c.req.json();
+      const parsed = executorResultSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: "Invalid executor result", status: 400 }, 400);
+      }
+
+      deps.executorQueue.saveResult(parsed.data);
+      return c.json({ ok: true, packetId: parsed.data.packetId }, 202);
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to save executor result", status: 500 },
         500,
       );
     }

@@ -9,6 +9,7 @@ import { createApp } from "./api.js";
 import { InMemoryAmbientStore } from "./ambient-store.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
+import { InMemoryExecutorQueue } from "./executor-queue.js";
 import { LeaseManager } from "./lease-manager.js";
 import { OpenAITriageClient } from "./llm-triage-client.js";
 import { Orchestrator } from "./orchestrator.js";
@@ -49,6 +50,8 @@ export { validateConfig } from "./config-validator.js";
 export { ContextCompressor } from "./context-compressor.js";
 export type { DispatchTarget } from "./dispatch-strategy.js";
 export { resolveDispatchTarget } from "./dispatch-strategy.js";
+export type { ExecutorQueue } from "./executor-queue.js";
+export { InMemoryExecutorQueue } from "./executor-queue.js";
 export {
   mapErrorToPhase,
   ReadTimeoutError,
@@ -200,6 +203,7 @@ export function createServer(config: ServerConfig): ServerHandle {
       monitor = new AmbientMonitor(config.inboxPath);
       const taskManager = new TaskMarkdownManager();
       const ambientStore = new InMemoryAmbientStore();
+      const executorQueue = new InMemoryExecutorQueue();
       const triage = createTriageEngine(config);
       const workspaceManager = new WorkspaceManager({
         root: workflow.config.workspace.root,
@@ -319,6 +323,7 @@ export function createServer(config: ServerConfig): ServerHandle {
         taskManager,
         tasksDir: config.tasksDir,
         ambientStore,
+        executorQueue,
         workerRegistry,
         leaseManager,
       });
