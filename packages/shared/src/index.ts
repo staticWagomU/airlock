@@ -135,6 +135,15 @@ export {
   contextCompressorConfigSchema,
 } from "./context-compressor.js";
 export {
+  type ControlPlaneContract,
+  controlPlaneContractSchema,
+  type ControlPlaneResourceSync,
+  controlPlaneResourceSyncSchema,
+  DEFAULT_CONTROL_PLANE_CONTRACT,
+  type SyncDirection,
+  syncDirectionSchema,
+} from "./control-plane.js";
+export {
   type AmbientActor,
   ambientActorSchema,
   type AmbientDesk,
@@ -225,8 +234,16 @@ export {
 } from "./sub-agent.js";
 export type { TaskLock } from "./task-lock.js";
 export {
+  type ClassificationConfidence,
+  classificationConfidenceSchema,
+  type TaskClassification,
+  taskClassificationSchema,
+} from "./task-classification.js";
+export {
   type TaskMarkdown,
+  type TaskMarkdownSourceType,
   taskMarkdownSchema,
+  taskMarkdownSourceTypeSchema,
 } from "./task-markdown.js";
 export {
   type ExecutionTarget,
