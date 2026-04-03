@@ -6,6 +6,7 @@ import type { AgentRunner, ServerEvent } from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
 import { createApp } from "./api.js";
+import { InMemoryAmbientStore } from "./ambient-store.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 import { LeaseManager } from "./lease-manager.js";
@@ -25,6 +26,8 @@ export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
 export type { ApiDeps } from "./api.js";
 export { createApp } from "./api.js";
+export type { AmbientStore } from "./ambient-store.js";
+export { InMemoryAmbientStore } from "./ambient-store.js";
 export { BaseAgentRunner } from "./base-agent-runner.js";
 export type { RunnableAgentTool } from "./built-in-tools.js";
 export { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
@@ -196,6 +199,7 @@ export function createServer(config: ServerConfig): ServerHandle {
 
       monitor = new AmbientMonitor(config.inboxPath);
       const taskManager = new TaskMarkdownManager();
+      const ambientStore = new InMemoryAmbientStore();
       const triage = createTriageEngine(config);
       const workspaceManager = new WorkspaceManager({
         root: workflow.config.workspace.root,
@@ -314,6 +318,7 @@ export function createServer(config: ServerConfig): ServerHandle {
         orchestrator,
         taskManager,
         tasksDir: config.tasksDir,
+        ambientStore,
         workerRegistry,
         leaseManager,
       });

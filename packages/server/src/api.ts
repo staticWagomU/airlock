@@ -1,7 +1,12 @@
-import { type MemoryStore, reassignRequestSchema } from "@symphony/shared";
+import {
+  boundarySchema,
+  type MemoryStore,
+  reassignRequestSchema,
+} from "@symphony/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import type { AmbientStore } from "./ambient-store.js";
 import type { LeaseManager } from "./lease-manager.js";
 import type { Orchestrator } from "./orchestrator.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
@@ -14,6 +19,7 @@ export interface ApiDeps {
   tasksDir: string;
   subAgentManager?: SubAgentManager;
   memoryStore?: MemoryStore;
+  ambientStore?: AmbientStore;
   workerRegistry?: WorkerRegistry;
   leaseManager?: LeaseManager;
 }
@@ -34,6 +40,19 @@ function handleTriageError(c: Context, err: unknown) {
  */
 export function createApp(deps: ApiDeps): Hono {
   const app = new Hono();
+
+  const getBoundaryQuery = (c: Context) => {
+    const boundary = c.req.query("boundary");
+    if (!boundary) return { ok: true as const, value: undefined };
+    const parsed = boundarySchema.safeParse(boundary);
+    if (!parsed.success) {
+      return {
+        ok: false as const,
+        response: c.json({ error: "Invalid boundary", status: 400 }, 400),
+      };
+    }
+    return { ok: true as const, value: parsed.data };
+  };
 
   // CORS middleware for web-app access
   app.use(
@@ -179,6 +198,70 @@ export function createApp(deps: ApiDeps): Hono {
       return c.json(result);
     } catch (_err) {
       return c.json({ error: "Failed to get sub-agent", status: 500 }, 500);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Ambient endpoints
+  // ---------------------------------------------------------------------------
+
+  app.get("/api/v1/ambient/tasks", (c) => {
+    if (!deps.ambientStore) {
+      return c.json({ error: "AmbientStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+
+    try {
+      const tasks = deps.ambientStore.listTasks(boundaryResult.value);
+      return c.json({ tasks });
+    } catch (_err) {
+      return c.json({ error: "Failed to list ambient tasks", status: 500 }, 500);
+    }
+  });
+
+  app.get("/api/v1/ambient/memory/short-term", (c) => {
+    if (!deps.ambientStore) {
+      return c.json({ error: "AmbientStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+
+    try {
+      const entries = deps.ambientStore.listShortTermMemory(boundaryResult.value);
+      return c.json({ entries });
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to list short-term memory entries", status: 500 },
+        500,
+      );
+    }
+  });
+
+  app.get("/api/v1/ambient/memory/long-term", (c) => {
+    if (!deps.ambientStore) {
+      return c.json({ error: "AmbientStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+
+    try {
+      const entries = deps.ambientStore.listLongTermMemory(boundaryResult.value);
+      return c.json({ entries });
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to list long-term memory entries", status: 500 },
+        500,
+      );
     }
   });
 
