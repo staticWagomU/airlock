@@ -1,11 +1,8 @@
-import type {
-  AgentTool,
-  MemoryStore,
-  TaskPacketPermissions,
-  TaskPacketTools,
-} from "@symphony/shared";
-import { PermissionGuard } from "./permission-guard.js";
+import type { AgentTool, MemoryStore } from "@symphony/shared";
 import type { SubAgentManager } from "./sub-agent-manager.js";
+
+// Re-export for backward compatibility and convenience
+export { filterToolsByPacket } from "./permission-guard.js";
 
 /**
  * AgentTool に run 関数を付加した型。
@@ -158,15 +155,3 @@ export function createSubAgentTools(
   ];
 }
 
-/**
- * Filter a list of AgentTools based on TaskPacket permissions and tools config.
- * Physically removes disallowed tools from the set passed to agents.
- */
-export function filterToolsByPacket(
-  availableTools: AgentTool[],
-  permissions: TaskPacketPermissions,
-  tools: TaskPacketTools,
-): AgentTool[] {
-  const guard = new PermissionGuard(permissions, tools);
-  return guard.filterTools(availableTools);
-}
