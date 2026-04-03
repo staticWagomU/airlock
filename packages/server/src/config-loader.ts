@@ -7,6 +7,7 @@ export interface CliOverrides {
   workflowPath?: string;
   ambientStorePath?: string;
   connectorConfigStorePath?: string;
+  readOnlyConnectorDataDir?: string;
   port?: number;
   agentRunner?: string;
 }
@@ -28,6 +29,7 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
       workflowPath: process.env.SYMPHONY_WORKFLOW_PATH ?? "./WORKFLOW.md",
       ambientStorePath: process.env.SYMPHONY_AMBIENT_STORE_PATH,
       connectorConfigStorePath: process.env.SYMPHONY_CONNECTOR_CONFIG_STORE_PATH,
+      readOnlyConnectorDataDir: process.env.SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR,
       port: process.env.SYMPHONY_PORT
         ? Number(process.env.SYMPHONY_PORT)
         : undefined,
@@ -60,6 +62,9 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
     }),
     ...(overrides.connectorConfigStorePath && {
       connectorConfigStorePath: overrides.connectorConfigStorePath,
+    }),
+    ...(overrides.readOnlyConnectorDataDir && {
+      readOnlyConnectorDataDir: overrides.readOnlyConnectorDataDir,
     }),
     ...(overrides.port !== undefined && { port: overrides.port }),
     ...(overrides.agentRunner && {
@@ -128,6 +133,7 @@ export function loadConfigFromEnv(
     workflowPath,
     ambientStorePath: env.SYMPHONY_AMBIENT_STORE_PATH,
     connectorConfigStorePath: env.SYMPHONY_CONNECTOR_CONFIG_STORE_PATH,
+    readOnlyConnectorDataDir: env.SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR,
     port,
     agentRunner,
   };

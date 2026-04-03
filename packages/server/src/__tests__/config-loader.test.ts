@@ -93,6 +93,14 @@ describe("loadConfigFromEnv", () => {
     expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
   });
 
+  it("maps read-only connector data dir from env", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR: "/tmp/connector-data",
+    });
+    expect(config.readOnlyConnectorDataDir).toBe("/tmp/connector-data");
+  });
+
   it("does not set claudeCode when SYMPHONY_CLAUDE_CLI_PATH is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.claudeCode).toBeUndefined();
@@ -138,6 +146,7 @@ describe("loadConfig", () => {
     "SYMPHONY_WORKFLOW_PATH",
     "SYMPHONY_AMBIENT_STORE_PATH",
     "SYMPHONY_CONNECTOR_CONFIG_STORE_PATH",
+    "SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR",
     "SYMPHONY_PORT",
     "SYMPHONY_AGENT_RUNNER",
     "SYMPHONY_CLAUDE_CLI_PATH",
@@ -176,6 +185,7 @@ describe("loadConfig", () => {
       workflowPath: "/tmp/WORKFLOW.md",
       ambientStorePath: "/tmp/ambient.sqlite",
       connectorConfigStorePath: "/tmp/connectors.sqlite",
+      readOnlyConnectorDataDir: "/tmp/connector-data",
     });
 
     expect(config.inboxPath).toBe("/tmp/inbox.txt");
@@ -183,6 +193,7 @@ describe("loadConfig", () => {
     expect(config.workflowPath).toBe("/tmp/WORKFLOW.md");
     expect(config.ambientStorePath).toBe("/tmp/ambient.sqlite");
     expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
+    expect(config.readOnlyConnectorDataDir).toBe("/tmp/connector-data");
   });
 
   it("CLI overrides take precedence over environment variables", () => {

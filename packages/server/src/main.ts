@@ -23,6 +23,7 @@ try {
       workflow: { type: "string" },
       "ambient-store": { type: "string" },
       "connector-config-store": { type: "string" },
+      "read-only-connector-data": { type: "string" },
       port: { type: "string", short: "p" },
       "agent-runner": { type: "string" },
     },
@@ -48,6 +49,7 @@ Options:
   --workflow <path>    Path to WORKFLOW.md (env: SYMPHONY_WORKFLOW_PATH)
   --ambient-store <path> Path to ambient store sqlite (env: SYMPHONY_AMBIENT_STORE_PATH)
   --connector-config-store <path> Path to connector config sqlite (env: SYMPHONY_CONNECTOR_CONFIG_STORE_PATH)
+  --read-only-connector-data <dir> Path to directory of <connector>.json files (env: SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR)
   -p, --port <number>  Server port (env: SYMPHONY_PORT, default: 3000)
   --agent-runner <type> Agent runner: mock|claude-code|codex (env: SYMPHONY_AGENT_RUNNER)
 
@@ -71,6 +73,8 @@ try {
     workflowPath: values.workflow as string | undefined,
     ambientStorePath: values["ambient-store"] as string | undefined,
     connectorConfigStorePath: values["connector-config-store"] as string | undefined,
+    readOnlyConnectorDataDir:
+      values["read-only-connector-data"] as string | undefined,
     port: values.port ? Number(values.port as string) : undefined,
     agentRunner: values["agent-runner"] as string | undefined,
   });
@@ -114,6 +118,9 @@ server
     console.log(`  Ambient Store: ${config.ambientStorePath ?? "(default)"}`);
     console.log(
       `  Connector Config Store: ${config.connectorConfigStorePath ?? "(default)"}`,
+    );
+    console.log(
+      `  Read-only Connector Data: ${config.readOnlyConnectorDataDir ?? "(mock)"}`,
     );
   })
   .catch((err) => {

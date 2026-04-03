@@ -10,6 +10,7 @@ import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
 import { AmbientRouter } from "./ambient-router.js";
 import { createApp } from "./api.js";
 import { MockReadOnlyConnectorSource } from "./connectors/mock-read-only-source.js";
+import { FileReadOnlyConnectorSource } from "./connectors/file-read-only-source.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import { MockConnectorRegistry } from "./connectors/read-only-connector.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
@@ -66,6 +67,7 @@ export {
   inferBoundaryHintFromAccountId,
   MockReadOnlyConnectorSource,
 } from "./connectors/mock-read-only-source.js";
+export { FileReadOnlyConnectorSource } from "./connectors/file-read-only-source.js";
 export {
   createReadOnlyConnector,
   DEFAULT_READ_ONLY_CONNECTOR_CAPABILITIES,
@@ -182,6 +184,7 @@ export interface ServerConfig {
   workflowPath: string;
   ambientStorePath?: string;
   connectorConfigStorePath?: string;
+  readOnlyConnectorDataDir?: string;
   port?: number;
 
   /** Which AgentRunner implementation to use (default: "mock") */
@@ -276,7 +279,9 @@ export function createServer(config: ServerConfig): ServerHandle {
           );
       const executorQueue = new InMemoryExecutorQueue();
       const connectorRegistry = new MockConnectorRegistry();
-      const readOnlyConnectorSource = new MockReadOnlyConnectorSource();
+      const readOnlyConnectorSource = config.readOnlyConnectorDataDir
+        ? new FileReadOnlyConnectorSource(config.readOnlyConnectorDataDir)
+        : new MockReadOnlyConnectorSource();
       const triage = createTriageEngine(config);
       const workspaceManager = new WorkspaceManager({
         root: workflow.config.workspace.root,
