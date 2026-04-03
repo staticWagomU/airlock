@@ -1,7 +1,7 @@
 import type {
   ReadOnlyConnectorRecord,
   ReadOnlyConnectorSource,
-} from "./mock-read-only-source.js";
+} from "./types.js";
 import type {
   ConnectorAccessProfile,
   ConnectorCapability,
