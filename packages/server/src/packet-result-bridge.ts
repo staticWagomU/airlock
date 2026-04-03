@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
+  ExecutionArtifacts,
   ExecutorCompletionState,
   TaskStatusUpdate,
 } from "@symphony/shared";
@@ -61,6 +62,7 @@ export async function maybeRecordExecutorResultForTaskEvent(args: {
   executorQueue: ExecutorQueue;
   taskManager: TaskMarkdownManager;
   tasksDir: string;
+  artifacts?: ExecutionArtifacts;
 }): Promise<void> {
   const status = mapTaskStateToExecutorStatus(args.event.newState);
   if (!status) return;
@@ -96,15 +98,19 @@ export async function maybeRecordExecutorResultForTaskEvent(args: {
     summaryBits.push(`branch: ${repoBranch}`);
   }
 
+  const artifacts = args.artifacts;
+
   args.executorQueue.saveResult({
     packetId,
     boundary: packet.boundary,
     executionTarget: packet.executionTarget,
     status,
     summary: summaryBits.join(" | "),
-    verificationResults: [],
-    followUps: [],
+    patchRef: artifacts?.patchRef,
+    verificationResults: artifacts?.verificationResults ?? [],
+    followUps: artifacts?.followUps ?? [],
     approvalRequired: status === "needs_review",
+    escalationReason: artifacts?.escalationReason,
     startedAt: task.created_at,
     finishedAt: args.event.timestamp,
   });

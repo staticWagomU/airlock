@@ -1,4 +1,5 @@
 import type {
+  ExecutionArtifacts,
   WorkerConfig,
   WorkerHeartbeat,
   WorkerRegister,
@@ -135,6 +136,7 @@ describe("WorkerMessageHandler", () => {
         "task-1",
         "succeeded",
         "All tests passed",
+        undefined,
       );
       expect(result).toBeNull();
     });
@@ -176,6 +178,7 @@ describe("WorkerMessageHandler", () => {
         "task-1",
         "failed",
         "Lint errors",
+        undefined,
       );
     });
 
@@ -198,6 +201,39 @@ describe("WorkerMessageHandler", () => {
         "task-1",
         "succeeded",
         undefined,
+        undefined,
+      );
+    });
+
+    it("artifacts が含まれる場合 onTaskComplete に渡されること", () => {
+      const onTaskComplete = vi.fn();
+      const { handler } = createHandler({
+        callbacks: { onTaskComplete },
+      });
+      const artifacts: ExecutionArtifacts = {
+        patchRef: "abc123",
+        verificationResults: [
+          { name: "tests", status: "passed", details: "5 passed" },
+        ],
+        followUps: ["Add more tests"],
+      };
+      const msg: WorkerTaskComplete = {
+        type: "worker-task-complete",
+        leaseToken: "lease-1",
+        taskId: "task-1",
+        result: "succeeded",
+        tokenUsage: { input: 100, output: 50, total: 150 },
+        message: "Done",
+        artifacts,
+      };
+
+      handler.handle("w1", msg);
+
+      expect(onTaskComplete).toHaveBeenCalledWith(
+        "task-1",
+        "succeeded",
+        "Done",
+        artifacts,
       );
     });
   });

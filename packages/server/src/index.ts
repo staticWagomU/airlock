@@ -2,7 +2,11 @@
 
 import { createServer as createNodeServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
-import type { AgentRunner, ServerEvent } from "@symphony/shared";
+import type {
+  AgentRunner,
+  ExecutionArtifacts,
+  ServerEvent,
+} from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
 import { AmbientCrewRegistry } from "./ambient-crew.js";
@@ -116,6 +120,12 @@ export type { MCPConnection, MCPTransport } from "./mcp-manager.js";
 export { MCPManager, MockMCPTransport } from "./mcp-manager.js";
 export type { OrchestratorDeps } from "./orchestrator.js";
 export { Orchestrator } from "./orchestrator.js";
+export type { ExecCommand } from "./execution-artifacts.js";
+export {
+  collectArtifactsFromWorkspace,
+  parseFollowUpsFromOutput,
+  parseVerificationResultsFromOutput,
+} from "./execution-artifacts.js";
 export {
   extractPacketIdFromSourceLine,
   maybeRecordExecutorResultForTaskEvent,
@@ -290,6 +300,7 @@ export function createServer(config: ServerConfig): ServerHandle {
       const agentRunner = createAgentRunner(config);
 
       // Worker infrastructure
+      const pendingArtifacts = new Map<string, ExecutionArtifacts>();
       const workerRegistry = new WorkerRegistry();
       const leaseManager = new LeaseManager();
 
@@ -347,7 +358,11 @@ export function createServer(config: ServerConfig): ServerHandle {
             workflow.config.worker?.lease_renewal_margin_ms ?? 60000,
         },
         {
-          onTaskComplete: (_taskId, _result, _message) => {
+          onTaskComplete: (_taskId, _result, _message, artifacts) => {
+            // Store artifacts so the bridge can use them on state transition
+            if (artifacts) {
+              pendingArtifacts.set(_taskId, artifacts);
+            }
             // Release claim when worker reports completion
             // The orchestrator's reconcile will handle state transition
           },
@@ -379,11 +394,16 @@ export function createServer(config: ServerConfig): ServerHandle {
         wsServer.broadcast(event);
 
         if (event.type === "task-status-update") {
+          const artifacts = pendingArtifacts.get(event.taskId);
+          if (artifacts) {
+            pendingArtifacts.delete(event.taskId);
+          }
           maybeRecordExecutorResultForTaskEvent({
             event,
             executorQueue,
             taskManager,
             tasksDir: config.tasksDir,
+            artifacts,
           }).catch(() => {});
         }
       });
