@@ -1,5 +1,6 @@
 import type { MemoryEntry, MemoryStore } from "@symphony/shared";
 import { describe, expect, it, vi } from "vitest";
+import { InMemoryAmbientStore } from "../ambient-store.js";
 import {
   createMemoryTools,
   createSubAgentTools,
@@ -138,6 +139,45 @@ describe("createMemoryTools", () => {
 
     const result = await deleteTool.run(JSON.stringify({ key: "missing" }));
     expect(result).toBe("Key not found");
+  });
+
+  describe("ambient bridge integration", () => {
+    it("memory_save should sync to ambient store when bridge is configured", async () => {
+      const store = createMockMemoryStore();
+      const ambientStore = new InMemoryAmbientStore();
+      const tools = createMemoryTools(store, {
+        ambientStore,
+        boundary: "work",
+      });
+      const saveTool = tools.find(
+        (t) => t.name === "memory_save",
+      ) as RunnableAgentTool;
+
+      await saveTool.run(
+        JSON.stringify({ key: "test-bridge", value: "テストブリッジの値が確認できる" }),
+      );
+
+      expect(store.save).toHaveBeenCalledTimes(1);
+      const stmEntries = ambientStore.listShortTermMemory("work");
+      expect(stmEntries).toHaveLength(1);
+      expect(stmEntries[0].content).toBe("テストブリッジの値が確認できる");
+      expect(stmEntries[0].boundary).toBe("work");
+    });
+
+    it("memory_save should work without bridge (backwards compatible)", async () => {
+      const store = createMockMemoryStore();
+      const tools = createMemoryTools(store);
+      const saveTool = tools.find(
+        (t) => t.name === "memory_save",
+      ) as RunnableAgentTool;
+
+      const result = await saveTool.run(
+        JSON.stringify({ key: "no-bridge", value: "ブリッジなしでも問題なく動作する" }),
+      );
+
+      expect(result).toBe("Saved: no-bridge");
+      expect(store.save).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("edge cases", () => {
