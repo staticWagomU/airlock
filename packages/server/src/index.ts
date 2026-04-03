@@ -13,10 +13,18 @@ import { AmbientCrewRegistry } from "./ambient-crew.js";
 import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
 import { AmbientRouter } from "./ambient-router.js";
 import { createApp } from "./api.js";
-import { MockReadOnlyConnectorSource } from "./connectors/mock-read-only-source.js";
-import { FileReadOnlyConnectorSource } from "./connectors/file-read-only-source.js";
+import {
+  MockReadOnlyConnectorSource,
+  FileReadOnlyConnectorSource,
+  MockConnectorRegistry,
+  CompositeConnectorSource,
+  GmailConnectorSource,
+  SlackConnectorSource,
+  GoogleCalendarConnectorSource,
+  LineWorksConnectorSource,
+  buildCredentialsFromEnv,
+} from "./connectors/index.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
-import { MockConnectorRegistry } from "./connectors/read-only-connector.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 import { InMemoryExecutorQueue } from "./executor-queue.js";
 import { LeaseManager } from "./lease-manager.js";
@@ -289,9 +297,30 @@ export function createServer(config: ServerConfig): ServerHandle {
           );
       const executorQueue = new InMemoryExecutorQueue();
       const connectorRegistry = new MockConnectorRegistry();
-      const readOnlyConnectorSource = config.readOnlyConnectorDataDir
+
+      // Build credential store from environment variables
+      const credentialStore = buildCredentialsFromEnv();
+
+      // Base source (mock or file-based) as fallback
+      const baseConnectorSource = config.readOnlyConnectorDataDir
         ? new FileReadOnlyConnectorSource(config.readOnlyConnectorDataDir)
         : new MockReadOnlyConnectorSource();
+
+      // Composite source routes to real connectors when credentials are available
+      const compositeSource = new CompositeConnectorSource({ fallback: baseConnectorSource });
+
+      // Register real connectors
+      const gmailSource = new GmailConnectorSource(credentialStore);
+      const slackSource = new SlackConnectorSource(credentialStore);
+      const calendarSource = new GoogleCalendarConnectorSource(credentialStore);
+      const lineWorksSource = new LineWorksConnectorSource(credentialStore);
+
+      compositeSource.register("email", gmailSource);
+      compositeSource.register("slack", slackSource);
+      compositeSource.register("calendar", calendarSource);
+      compositeSource.register("line_works", lineWorksSource);
+
+      const readOnlyConnectorSource = compositeSource;
       const triage = createTriageEngine(config);
       const workspaceManager = new WorkspaceManager({
         root: workflow.config.workspace.root,
