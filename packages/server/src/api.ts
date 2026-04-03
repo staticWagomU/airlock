@@ -35,6 +35,10 @@ import {
   type ReadOnlyConnectorKind,
 } from "./connectors/read-only-connector.js";
 import {
+  CapabilityAwareConnectorSource,
+  ConnectorOperationError,
+} from "./connectors/capability-aware-connector-source.js";
+import {
   createShortTermMemoryEntry,
   promoteShortTermMemory,
   saveTaskWithInitialMemory,
@@ -463,7 +467,15 @@ export function createApp(deps: ApiDeps): Hono {
         );
       }
 
-      const records = await deps.readOnlyConnectorSource.list(kind, {
+      // Wrap the source with capability enforcement so that even if
+      // the API-level checks are bypassed, the source itself refuses
+      // operations that the registry does not permit.
+      const capabilityAwareSource = new CapabilityAwareConnectorSource(
+        deps.readOnlyConnectorSource,
+        deps.connectorRegistry,
+      );
+
+      const records = await capabilityAwareSource.list(kind, {
         accountId: selectedConfiguration.accountId,
         limit: parsed.data.limit,
       });
@@ -475,7 +487,10 @@ export function createApp(deps: ApiDeps): Hono {
       });
 
       return c.json({ ok: true, ingested: result.taskIds }, 202);
-    } catch (_err) {
+    } catch (err) {
+      if (err instanceof ConnectorOperationError) {
+        return c.json({ error: err.message, status: 403 }, 403);
+      }
       return c.json({ error: "Failed to ingest connector records", status: 500 }, 500);
     }
   });
