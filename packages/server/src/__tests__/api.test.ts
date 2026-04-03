@@ -1,8 +1,13 @@
 import type {
+  AmbientTask,
+  ExecutorResult,
+  LongTermMemoryEntry,
   MemoryEntry,
   MemoryStore,
   RuntimeSnapshot,
+  ShortTermMemoryEntry,
   SubAgentTask,
+  TaskPacket,
   TaskMarkdown,
 } from "@symphony/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -607,6 +612,253 @@ describe("API", () => {
       const body = await res.json();
       expect(body.ok).toBe(true);
       expect(mockStore.delete).toHaveBeenCalledWith("test-key");
+    });
+  });
+
+  describe("GET /api/v1/ambient/tasks", () => {
+    it("should return 404 when AmbientStore not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/ambient/tasks");
+      expect(res.status).toBe(404);
+    });
+
+    it("should return ambient tasks list", async () => {
+      const sampleAmbientTask: AmbientTask = {
+        id: "ambient-001",
+        boundary: "work",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:1",
+          capturedAt: "2026-01-01T00:00:00.000Z",
+        },
+        original: {
+          text: "Reply draft",
+        },
+        state: {
+          kind: "enriched",
+          approvalStatus: "needs_review",
+        },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.7,
+        },
+        evidence: [],
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        dispatch: {
+          preferredExecution: "none",
+        },
+        audit: {
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+      const ambientStore = {
+        listTasks: vi.fn().mockReturnValue([sampleAmbientTask]),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks?boundary=work");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.tasks).toHaveLength(1);
+      expect(body.tasks[0].id).toBe("ambient-001");
+      expect(ambientStore.listTasks).toHaveBeenCalledWith("work");
+    });
+
+    it("should reject invalid boundary query", async () => {
+      const ambientStore = {
+        listTasks: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks?boundary=bad");
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe("GET /api/v1/ambient/memory/*", () => {
+    it("should return short-term memory entries", async () => {
+      const sampleEntry: ShortTermMemoryEntry = {
+        id: "stm-1",
+        boundary: "work",
+        kind: "task_context",
+        content: "recent context",
+        sourceRefs: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        expiresAt: "2026-01-02T00:00:00.000Z",
+      };
+      const ambientStore = {
+        listTasks: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn().mockReturnValue([sampleEntry]),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request(
+        "/api/v1/ambient/memory/short-term?boundary=work",
+      );
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.entries).toHaveLength(1);
+      expect(body.entries[0].id).toBe("stm-1");
+    });
+
+    it("should return long-term memory entries", async () => {
+      const sampleEntry: LongTermMemoryEntry = {
+        id: "ltm-1",
+        boundary: "private",
+        kind: "project_fact",
+        fact: "personal repo",
+        sourceRefs: [],
+        observedCount: 1,
+        promotedFrom: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      };
+      const ambientStore = {
+        listTasks: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn().mockReturnValue([sampleEntry]),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request(
+        "/api/v1/ambient/memory/long-term?boundary=private",
+      );
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.entries).toHaveLength(1);
+      expect(body.entries[0].id).toBe("ltm-1");
+    });
+  });
+
+  describe("Executor queue endpoints", () => {
+    it("should return 404 when ExecutorQueue not configured", async () => {
+      const app = createApp(deps);
+      const res = await app.request("/api/v1/executor/packets");
+      expect(res.status).toBe(404);
+    });
+
+    it("should accept and list task packets", async () => {
+      const packet: TaskPacket = {
+        packetId: "packet-1",
+        boundary: "work",
+        requester: "work_crew",
+        executionTarget: "remote",
+        repo: { path: "/tmp/repo" },
+        objective: {
+          title: "Investigate repo",
+          description: "Investigate files",
+          successCriteria: [],
+        },
+        context: {
+          summary: "Investigate files",
+          relevantFacts: [],
+          relatedLinks: [],
+        },
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        permissions: {
+          filesystem: "workspace_write",
+          network: "limited",
+          git: "branch_write",
+          externalComms: "forbidden",
+        },
+        tools: {
+          allow: ["codex"],
+        },
+        outputs: {
+          requirePatch: true,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "ambient-1",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+      const executorQueue = {
+        enqueue: vi.fn(),
+        listPackets: vi.fn().mockReturnValue([packet]),
+        saveResult: vi.fn(),
+        listResults: vi.fn().mockReturnValue([]),
+      };
+
+      const app = createApp({ ...deps, executorQueue });
+      const postRes = await app.request("/api/v1/executor/packets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+      });
+      expect(postRes.status).toBe(202);
+      expect(executorQueue.enqueue).toHaveBeenCalledWith(packet);
+
+      const listRes = await app.request("/api/v1/executor/packets?boundary=work");
+      expect(listRes.status).toBe(200);
+      const listBody = await listRes.json();
+      expect(listBody.packets).toHaveLength(1);
+    });
+
+    it("should accept and list executor results", async () => {
+      const result: ExecutorResult = {
+        packetId: "packet-1",
+        boundary: "work",
+        executionTarget: "remote",
+        status: "succeeded",
+        summary: "Done",
+        verificationResults: [],
+        followUps: [],
+        approvalRequired: false,
+        startedAt: "2026-01-01T00:00:00.000Z",
+        finishedAt: "2026-01-01T00:01:00.000Z",
+      };
+      const executorQueue = {
+        enqueue: vi.fn(),
+        listPackets: vi.fn().mockReturnValue([]),
+        saveResult: vi.fn(),
+        listResults: vi.fn().mockReturnValue([result]),
+      };
+
+      const app = createApp({ ...deps, executorQueue });
+      const postRes = await app.request("/api/v1/executor/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(result),
+      });
+      expect(postRes.status).toBe(202);
+      expect(executorQueue.saveResult).toHaveBeenCalledWith(result);
+
+      const listRes = await app.request("/api/v1/executor/results?boundary=work");
+      expect(listRes.status).toBe(200);
+      const listBody = await listRes.json();
+      expect(listBody.results).toHaveLength(1);
     });
   });
 });
