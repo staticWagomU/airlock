@@ -1,7 +1,13 @@
 import type {
+  AmbientTask,
+  Boundary,
+  ConnectorConfiguration,
   HeartbeatSummary,
+  LongTermMemoryEntry,
   MemoryEntry,
+  MemoryTier,
   RuntimeSnapshot,
+  ShortTermMemoryEntry,
   SubAgentTask,
   TaskMarkdown,
   TriageResult,
@@ -12,6 +18,8 @@ export type ViewId = "dashboard" | "triage" | "tasks" | "sub-agents" | "memory";
 
 export interface SymphonyStore {
   tasks: TaskMarkdown[];
+  ambientTasks: AmbientTask[];
+  connectorConfigurations: ConnectorConfiguration[];
   snapshot: RuntimeSnapshot | null;
   triageQueue: TriageResult[];
   heartbeat: HeartbeatSummary | null;
@@ -19,7 +27,17 @@ export interface SymphonyStore {
   currentView: ViewId;
   subAgents: SubAgentTask[];
   memoryEntries: MemoryEntry[];
+  selectedBoundary: Boundary;
+  selectedMemoryTier: MemoryTier;
+  shortTermMemoryEntries: ShortTermMemoryEntry[];
+  longTermMemoryEntries: LongTermMemoryEntry[];
+  approvalQueue: AmbientTask[];
+  ambiguousQueue: AmbientTask[];
   setTasks: (tasks: TaskMarkdown[]) => void;
+  setAmbientTasks: (tasks: AmbientTask[]) => void;
+  setConnectorConfigurations: (configurations: ConnectorConfiguration[]) => void;
+  upsertConnectorConfiguration: (configuration: ConnectorConfiguration) => void;
+  upsertAmbientTask: (task: AmbientTask) => void;
   setSnapshot: (snapshot: RuntimeSnapshot) => void;
   addTriageItem: (item: TriageResult) => void;
   removeTriageItem: (taskId: string) => void;
@@ -28,10 +46,18 @@ export interface SymphonyStore {
   setWsConnected: (connected: boolean) => void;
   setSubAgents: (agents: SubAgentTask[]) => void;
   setMemoryEntries: (entries: MemoryEntry[]) => void;
+  setSelectedBoundary: (boundary: Boundary) => void;
+  setSelectedMemoryTier: (tier: MemoryTier) => void;
+  setShortTermMemoryEntries: (entries: ShortTermMemoryEntry[]) => void;
+  setLongTermMemoryEntries: (entries: LongTermMemoryEntry[]) => void;
+  setApprovalQueue: (tasks: AmbientTask[]) => void;
+  setAmbiguousQueue: (tasks: AmbientTask[]) => void;
 }
 
 export const useSymphonyStore = create<SymphonyStore>((set) => ({
   tasks: [],
+  ambientTasks: [],
+  connectorConfigurations: [],
   snapshot: null,
   triageQueue: [],
   heartbeat: null,
@@ -39,8 +65,50 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   currentView: "dashboard",
   subAgents: [],
   memoryEntries: [],
+  selectedBoundary: "work",
+  selectedMemoryTier: "short_term",
+  shortTermMemoryEntries: [],
+  longTermMemoryEntries: [],
+  approvalQueue: [],
+  ambiguousQueue: [],
 
   setTasks: (tasks) => set({ tasks }),
+
+  setAmbientTasks: (ambientTasks) => set({ ambientTasks }),
+
+  setConnectorConfigurations: (connectorConfigurations) =>
+    set({ connectorConfigurations }),
+
+  upsertConnectorConfiguration: (configuration) =>
+    set((state) => {
+      const existingIndex = state.connectorConfigurations.findIndex(
+        (entry) => entry.id === configuration.id,
+      );
+      if (existingIndex === -1) {
+        return {
+          connectorConfigurations: [
+            ...state.connectorConfigurations,
+            configuration,
+          ],
+        };
+      }
+
+      const nextConnectorConfigurations = [...state.connectorConfigurations];
+      nextConnectorConfigurations[existingIndex] = configuration;
+      return { connectorConfigurations: nextConnectorConfigurations };
+    }),
+
+  upsertAmbientTask: (task) =>
+    set((state) => {
+      const existingIndex = state.ambientTasks.findIndex((t) => t.id === task.id);
+      if (existingIndex === -1) {
+        return { ambientTasks: [...state.ambientTasks, task] };
+      }
+
+      const nextAmbientTasks = [...state.ambientTasks];
+      nextAmbientTasks[existingIndex] = task;
+      return { ambientTasks: nextAmbientTasks };
+    }),
 
   setSnapshot: (snapshot) => set({ snapshot }),
 
@@ -65,4 +133,18 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   setSubAgents: (agents) => set({ subAgents: agents }),
 
   setMemoryEntries: (entries) => set({ memoryEntries: entries }),
+
+  setSelectedBoundary: (selectedBoundary) => set({ selectedBoundary }),
+
+  setSelectedMemoryTier: (selectedMemoryTier) => set({ selectedMemoryTier }),
+
+  setShortTermMemoryEntries: (shortTermMemoryEntries) =>
+    set({ shortTermMemoryEntries }),
+
+  setLongTermMemoryEntries: (longTermMemoryEntries) =>
+    set({ longTermMemoryEntries }),
+
+  setApprovalQueue: (approvalQueue) => set({ approvalQueue }),
+
+  setAmbiguousQueue: (ambiguousQueue) => set({ ambiguousQueue }),
 }));
