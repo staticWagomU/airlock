@@ -226,6 +226,10 @@ export {
   taskPacketToolsSchema,
 } from "./task-packet.js";
 export {
+  buildTaskPacketFromAmbientTask,
+  type BuildTaskPacketOptions,
+} from "./task-packet-factory.js";
+export {
   isTerminalState,
   isValidTransition,
   TASK_MODES,
