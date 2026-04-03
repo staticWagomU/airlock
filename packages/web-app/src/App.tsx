@@ -1,51 +1,52 @@
 import type {
+  AmbientControlPlaneSnapshot,
   AmbientTask,
   Boundary,
+  ConnectorCapabilityMode,
   ConnectorConfiguration,
+  ExecutionTarget,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
 } from "@symphony/shared";
 import {
+  sanitizeConnectorConfiguration,
+} from "@symphony/shared";
+import {
   AmbientCaptureForm,
+  AmbientDispatchPanel,
   AmbientMemoryViewer,
   AmbientReviewPanel,
   AmbientTaskList,
   ConnectorConfigurationPanel,
   Dashboard,
+  ExecutorQueuePanel,
   Layout,
   MemoryViewer,
+  ReadOnlyConnectorPanel,
   SubAgentPanel,
   TaskList,
   TriageView,
 } from "@symphony/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./app.css";
 import { apiClient } from "./api-client.js";
 import { useSymphonyStore } from "./store.js";
 import { createWsClient } from "./ws-client.js";
 
-interface LocalControlPlaneSnapshot {
-  selectedBoundary: Boundary;
-  ambientTasks: AmbientTask[];
-  connectorConfigurations: ConnectorConfiguration[];
-  shortTermMemoryEntries: ShortTermMemoryEntry[];
-  longTermMemoryEntries: LongTermMemoryEntry[];
-  approvalQueue: AmbientTask[];
-  ambiguousQueue: AmbientTask[];
-  updatedAt: string;
-}
-
 interface SymphonyBridge {
-  getLocalControlPlaneState?: () => Promise<LocalControlPlaneSnapshot | null>;
+  getLocalControlPlaneState?: () => Promise<AmbientControlPlaneSnapshot | null>;
   setLocalControlPlaneBoundary?: (
     boundary: Boundary,
-  ) => Promise<LocalControlPlaneSnapshot | null>;
+  ) => Promise<AmbientControlPlaneSnapshot | null>;
+  upsertConnectorConfiguration?: (
+    configuration: ConnectorConfiguration,
+  ) => Promise<AmbientControlPlaneSnapshot | null>;
   ingestTextCapture?: (
     input: string,
     boundary: Boundary,
-  ) => Promise<LocalControlPlaneSnapshot | null>;
+  ) => Promise<AmbientControlPlaneSnapshot | null>;
   onLocalControlPlaneState?: (
-    callback: (snapshot: LocalControlPlaneSnapshot) => void,
+    callback: (snapshot: AmbientControlPlaneSnapshot) => void,
   ) => void;
 }
 
@@ -83,6 +84,8 @@ export function App() {
   const connectorConfigurations = useSymphonyStore(
     (s) => s.connectorConfigurations,
   );
+  const executorPackets = useSymphonyStore((s) => s.executorPackets);
+  const executorResults = useSymphonyStore((s) => s.executorResults);
   const triageQueue = useSymphonyStore((s) => s.triageQueue);
   const removeTriageItem = useSymphonyStore((s) => s.removeTriageItem);
   const subAgents = useSymphonyStore((s) => s.subAgents);
@@ -103,6 +106,8 @@ export function App() {
   const setConnectorConfigurations = useSymphonyStore(
     (s) => s.setConnectorConfigurations,
   );
+  const setExecutorPackets = useSymphonyStore((s) => s.setExecutorPackets);
+  const setExecutorResults = useSymphonyStore((s) => s.setExecutorResults);
   const setShortTermMemoryEntries = useSymphonyStore(
     (s) => s.setShortTermMemoryEntries,
   );
@@ -115,8 +120,46 @@ export function App() {
   const setAmbiguousQueue = useSymphonyStore((s) => s.setAmbiguousQueue);
   const setSnapshot = useSymphonyStore((s) => s.setSnapshot);
   const setTasks = useSymphonyStore((s) => s.setTasks);
+  const [selectedDispatchTaskId, setSelectedDispatchTaskId] = useState("");
+  const [dispatchRepoPath, setDispatchRepoPath] = useState("");
+  const [dispatchBranch, setDispatchBranch] = useState("");
+  const [dispatchTitle, setDispatchTitle] = useState("");
+  const [dispatchDescription, setDispatchDescription] = useState("");
+  const [dispatchSuccessCriteria, setDispatchSuccessCriteria] = useState("");
+  const [dispatchRelevantFacts, setDispatchRelevantFacts] = useState("");
+  const [dispatchRelatedLinks, setDispatchRelatedLinks] = useState("");
+  const [dispatchTarget, setDispatchTarget] =
+    useState<ExecutionTarget>("remote");
+  const [readOnlyConnectors, setReadOnlyConnectors] = useState<
+    Array<{
+      kind: "email" | "slack" | "calendar" | "line_works";
+      accessProfile: "read-only" | "draft-only";
+    }>
+  >([]);
+  const [ingestingConnectorKind, setIngestingConnectorKind] = useState<
+    "email" | "slack" | "calendar" | "line_works" | null
+  >(null);
 
-  function applyLocalControlPlaneSnapshot(snapshot: LocalControlPlaneSnapshot) {
+  function splitMultiline(value: string): string[] {
+    return value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+  }
+
+  function deriveApprovalQueue(tasks: AmbientTask[]): AmbientTask[] {
+    return tasks.filter(
+      (task) =>
+        task.boundary !== "ambiguous" &&
+        task.state.approvalStatus === "needs_review",
+    );
+  }
+
+  function deriveAmbiguousQueue(tasks: AmbientTask[]): AmbientTask[] {
+    return tasks.filter((task) => task.boundary === "ambiguous");
+  }
+
+  function applyLocalControlPlaneSnapshot(snapshot: AmbientControlPlaneSnapshot) {
     setSelectedBoundary(snapshot.selectedBoundary);
     setAmbientTasks(snapshot.ambientTasks);
     setConnectorConfigurations(snapshot.connectorConfigurations);
@@ -201,11 +244,35 @@ export function App() {
 
     if (currentView === "tasks") {
       apiClient
-        .fetchAmbientTasks(selectedBoundary)
-        .then(setAmbientTasks)
+        .fetchAmbientControlPlane(selectedBoundary)
+        .then(applyLocalControlPlaneSnapshot)
         .catch(() => {});
     }
-  }, [currentView, selectedBoundary, setAmbientTasks]);
+  }, [
+    currentView,
+    selectedBoundary,
+    setAmbientTasks,
+    setApprovalQueue,
+    setAmbiguousQueue,
+  ]);
+
+  useEffect(() => {
+    if (currentView === "tasks") {
+      apiClient
+        .fetchExecutorPackets(selectedBoundary)
+        .then(setExecutorPackets)
+        .catch(() => {});
+      apiClient
+        .fetchExecutorResults(selectedBoundary)
+        .then(setExecutorResults)
+        .catch(() => {});
+    }
+  }, [
+    currentView,
+    selectedBoundary,
+    setExecutorPackets,
+    setExecutorResults,
+  ]);
 
   useEffect(() => {
     const symphonyBridge = getSymphonyBridge();
@@ -230,6 +297,21 @@ export function App() {
     setShortTermMemoryEntries,
   ]);
 
+  useEffect(() => {
+    if (currentView !== "dashboard") return;
+    apiClient
+      .fetchReadOnlyConnectors(selectedBoundary)
+      .then(setReadOnlyConnectors)
+      .catch(() => {});
+    const symphonyBridge = getSymphonyBridge();
+    if (!symphonyBridge?.getLocalControlPlaneState) {
+      apiClient
+        .fetchAmbientControlPlane(selectedBoundary)
+        .then(applyLocalControlPlaneSnapshot)
+        .catch(() => {});
+    }
+  }, [currentView, selectedBoundary, setConnectorConfigurations]);
+
   function handleApprove(taskId: string) {
     removeTriageItem(taskId);
   }
@@ -240,6 +322,29 @@ export function App() {
 
   function handleHold(_taskId: string) {
     // Hold keeps in queue but visually marks it
+  }
+
+  async function refreshAmbientTasks(boundary: Boundary) {
+    const snapshot = await apiClient.fetchAmbientControlPlane(boundary);
+    applyLocalControlPlaneSnapshot(snapshot);
+  }
+
+  async function handleApproveAmbientTask(
+    taskId: string,
+    boundary?: "work" | "private",
+  ) {
+    await apiClient.approveAmbientTask(taskId, boundary ? { boundary } : {});
+    await refreshAmbientTasks(selectedBoundary);
+  }
+
+  async function handleRejectAmbientTask(taskId: string) {
+    await apiClient.rejectAmbientTask(taskId);
+    await refreshAmbientTasks(selectedBoundary);
+  }
+
+  async function handleHoldAmbientTask(taskId: string) {
+    await apiClient.holdAmbientTask(taskId);
+    await refreshAmbientTasks(selectedBoundary);
   }
 
   function handleDeleteMemory(key: string) {
@@ -265,9 +370,41 @@ export function App() {
     setSelectedBoundary(boundary);
   }
 
+  useEffect(() => {
+    if (ambientTasks.length === 0) {
+      setSelectedDispatchTaskId("");
+      return;
+    }
+
+    if (!ambientTasks.some((task) => task.id === selectedDispatchTaskId)) {
+      setSelectedDispatchTaskId(ambientTasks[0]?.id ?? "");
+    }
+  }, [ambientTasks, selectedDispatchTaskId]);
+
+  useEffect(() => {
+    const selectedTask = ambientTasks.find(
+      (task) => task.id === selectedDispatchTaskId,
+    );
+    if (!selectedTask) return;
+
+    setDispatchTitle(selectedTask.original.title ?? selectedTask.original.text);
+    setDispatchDescription(
+      selectedTask.enrichment.summary ?? selectedTask.original.text,
+    );
+    setDispatchBranch("");
+    setDispatchSuccessCriteria(selectedTask.enrichment.nextActions.join("\n"));
+    setDispatchRelevantFacts(
+      selectedTask.evidence.map((entry) => entry.rationale).join("\n"),
+    );
+    setDispatchRelatedLinks(selectedTask.enrichment.relatedLinks.join("\n"));
+  }, [ambientTasks, selectedDispatchTaskId]);
+
   async function handleQuickCapture(input: string, boundary: Boundary) {
     const symphonyBridge = getSymphonyBridge();
     if (!symphonyBridge?.ingestTextCapture) {
+      await apiClient.ingestAmbientTasks({ input, boundary });
+      const snapshot = await apiClient.fetchAmbientControlPlane(selectedBoundary);
+      applyLocalControlPlaneSnapshot(snapshot);
       return;
     }
 
@@ -275,6 +412,93 @@ export function App() {
     if (snapshot) {
       applyLocalControlPlaneSnapshot(snapshot);
     }
+  }
+
+  async function handleConnectorConfigurationUpdate(
+    configuration: ConnectorConfiguration,
+  ) {
+    const sanitized = sanitizeConnectorConfiguration(configuration);
+    const symphonyBridge = getSymphonyBridge();
+    if (symphonyBridge?.upsertConnectorConfiguration) {
+      const snapshot =
+        await symphonyBridge.upsertConnectorConfiguration(sanitized);
+      if (snapshot) {
+        applyLocalControlPlaneSnapshot(snapshot);
+        return;
+      }
+    }
+
+    apiClient
+      .upsertConnectorConfiguration(sanitized)
+      .then((configuration) => {
+        useSymphonyStore.getState().upsertConnectorConfiguration(configuration);
+      })
+      .catch(() => {
+        useSymphonyStore.getState().upsertConnectorConfiguration(sanitized);
+      });
+  }
+
+  async function handleIngestReadOnlyConnector(
+    kind: "email" | "slack" | "calendar" | "line_works",
+  ) {
+    setIngestingConnectorKind(kind);
+    try {
+      await apiClient.ingestReadOnlyConnector(kind, {
+        boundary: selectedBoundary,
+      });
+      await refreshAmbientTasks(selectedBoundary);
+    } finally {
+      setIngestingConnectorKind(null);
+    }
+  }
+
+  async function handleToggleConnectorEnabled(
+    configuration: ConnectorConfiguration,
+  ) {
+    await handleConnectorConfigurationUpdate({
+      ...configuration,
+      enabled: !configuration.enabled,
+      source: "user",
+    });
+  }
+
+  async function handleToggleConnectorMode(
+    configuration: ConnectorConfiguration,
+    mode: ConnectorCapabilityMode,
+  ) {
+    const modes = configuration.modes.includes(mode)
+      ? configuration.modes.filter((entry) => entry !== mode)
+      : [...configuration.modes, mode];
+
+    await handleConnectorConfigurationUpdate({
+      ...configuration,
+      modes,
+      source: "user",
+    });
+  }
+
+  async function handleDispatchTask() {
+    const task = ambientTasks.find((entry) => entry.id === selectedDispatchTaskId);
+    if (!task) return;
+
+    await apiClient.dispatchAmbientTask(task.id, {
+      executionTarget: dispatchTarget,
+      repoPath: dispatchRepoPath,
+      branch: dispatchBranch || undefined,
+      title: dispatchTitle || undefined,
+      description: dispatchDescription || undefined,
+      successCriteria: splitMultiline(dispatchSuccessCriteria),
+      relevantFacts: splitMultiline(dispatchRelevantFacts),
+      relatedLinks: splitMultiline(dispatchRelatedLinks),
+    });
+    const [packets, results, refreshedTasks] = await Promise.all([
+      apiClient.fetchExecutorPackets(selectedBoundary),
+      apiClient.fetchExecutorResults(selectedBoundary),
+      apiClient.fetchAmbientControlPlane(selectedBoundary),
+    ]);
+    setExecutorPackets(packets);
+    setExecutorResults(results);
+    applyLocalControlPlaneSnapshot(refreshedTasks);
   }
 
   return (
@@ -285,6 +509,20 @@ export function App() {
           <ConnectorConfigurationPanel
             selectedBoundary={selectedBoundary}
             configurations={connectorConfigurations}
+            onToggleEnabled={(configuration) => {
+              void handleToggleConnectorEnabled(configuration);
+            }}
+            onToggleMode={(configuration, mode) => {
+              void handleToggleConnectorMode(configuration, mode);
+            }}
+          />
+          <ReadOnlyConnectorPanel
+            connectors={readOnlyConnectors}
+            selectedBoundary={selectedBoundary}
+            ingestingKind={ingestingConnectorKind}
+            onIngest={(kind) => {
+              void handleIngestReadOnlyConnector(kind);
+            }}
           />
         </div>
       )}
@@ -293,6 +531,15 @@ export function App() {
           <AmbientReviewPanel
             approvalQueue={approvalQueue}
             ambiguousQueue={ambiguousQueue}
+            onApproveTask={(taskId, boundary) => {
+              void handleApproveAmbientTask(taskId, boundary);
+            }}
+            onRejectTask={(taskId) => {
+              void handleRejectAmbientTask(taskId);
+            }}
+            onHoldTask={(taskId) => {
+              void handleHoldAmbientTask(taskId);
+            }}
           />
           <TriageView
             queue={triageQueue}
@@ -315,6 +562,32 @@ export function App() {
             onBoundaryChange={(boundary) => {
               void handleBoundaryChange(boundary);
             }}
+          />
+          <AmbientDispatchPanel
+            tasks={ambientTasks}
+            selectedTaskId={selectedDispatchTaskId}
+            repoPath={dispatchRepoPath}
+            branch={dispatchBranch}
+            title={dispatchTitle}
+            description={dispatchDescription}
+            successCriteria={dispatchSuccessCriteria}
+            relevantFacts={dispatchRelevantFacts}
+            relatedLinks={dispatchRelatedLinks}
+            executionTarget={dispatchTarget}
+            onSelectTask={setSelectedDispatchTaskId}
+            onRepoPathChange={setDispatchRepoPath}
+            onBranchChange={setDispatchBranch}
+            onTitleChange={setDispatchTitle}
+            onDescriptionChange={setDispatchDescription}
+            onSuccessCriteriaChange={setDispatchSuccessCriteria}
+            onRelevantFactsChange={setDispatchRelevantFacts}
+            onRelatedLinksChange={setDispatchRelatedLinks}
+            onExecutionTargetChange={setDispatchTarget}
+            onDispatch={handleDispatchTask}
+          />
+          <ExecutorQueuePanel
+            packets={executorPackets}
+            results={executorResults}
           />
           {tasks.length > 0 ? (
             <div className="space-y-3">

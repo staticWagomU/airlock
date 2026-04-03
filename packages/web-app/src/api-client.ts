@@ -1,11 +1,18 @@
 import type {
+  AmbientControlPlaneSnapshot,
   AmbientTask,
+  AmbientIngestRequest,
+  AmbientDispatchRequest,
+  AmbientTaskReviewRequest,
   Boundary,
+  ConnectorConfiguration,
+  ExecutorResult,
   LongTermMemoryEntry,
   MemoryEntry,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
+  TaskPacket,
   TaskMarkdown,
 } from "@symphony/shared";
 
@@ -42,6 +49,62 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const apiClient = {
+  fetchAmbientControlPlane: (
+    boundary?: Boundary,
+  ): Promise<AmbientControlPlaneSnapshot> =>
+    request<AmbientControlPlaneSnapshot>(
+      `/ambient/control-plane${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
+    ),
+
+  fetchReadOnlyConnectors: (boundary?: Boundary): Promise<
+    Array<{
+      kind: "email" | "slack" | "calendar" | "line_works";
+      accessProfile: "read-only" | "draft-only";
+      accountIds?: string[];
+    }>
+  > =>
+    request<{
+      connectors: Array<{
+        kind: "email" | "slack" | "calendar" | "line_works";
+        accessProfile: "read-only" | "draft-only";
+        accountIds?: string[];
+      }>;
+    }>(
+      `/connectors/read-only${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
+    ).then((r) => r.connectors),
+
+  ingestReadOnlyConnector: (
+    kind: "email" | "slack" | "calendar" | "line_works",
+    requestBody?: {
+      boundary?: Boundary;
+      accountId?: string;
+      workspaceId?: string;
+      limit?: number;
+    },
+  ): Promise<string[]> =>
+    request<{ ok: true; ingested: string[] }>(
+      `/connectors/read-only/${encodeURIComponent(kind)}/ingest`,
+      {
+        method: "POST",
+        body: JSON.stringify(requestBody ?? {}),
+      },
+    ).then((r) => r.ingested),
+
+  fetchConnectorConfigurations: (
+    boundary?: Boundary,
+  ): Promise<ConnectorConfiguration[]> =>
+    request<{ configurations: ConnectorConfiguration[] }>(
+      `/connectors/configurations${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
+    ).then((r) => r.configurations),
+
+  upsertConnectorConfiguration: (
+    configuration: ConnectorConfiguration,
+  ): Promise<ConnectorConfiguration> =>
+    request<{ configuration: ConnectorConfiguration }>("/connectors/configurations", {
+      method: "POST",
+      body: JSON.stringify(configuration),
+    }).then((r) => r.configuration),
+
   fetchState: (): Promise<RuntimeSnapshot> => request("/state"),
 
   fetchTasks: (): Promise<TaskMarkdown[]> =>
@@ -51,6 +114,76 @@ export const apiClient = {
     request<{ tasks: AmbientTask[] }>(
       `/ambient/tasks${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
     ).then((r) => r.tasks),
+
+  ingestAmbientTasks: (
+    requestBody: AmbientIngestRequest,
+  ): Promise<AmbientTask[]> =>
+    request<{ ok: true; tasks: AmbientTask[] }>("/ambient/tasks/ingest", {
+      method: "POST",
+      body: JSON.stringify(requestBody),
+    }).then((r) => r.tasks),
+
+  approveAmbientTask: (
+    id: string,
+    requestBody?: AmbientTaskReviewRequest,
+  ): Promise<AmbientTask> =>
+    request<{ ok: true; task: AmbientTask }>(
+      `/ambient/tasks/${encodeURIComponent(id)}/approve`,
+      {
+        method: "POST",
+        body: JSON.stringify(requestBody ?? {}),
+      },
+    ).then((r) => r.task),
+
+  rejectAmbientTask: (id: string): Promise<AmbientTask> =>
+    request<{ ok: true; task: AmbientTask }>(
+      `/ambient/tasks/${encodeURIComponent(id)}/reject`,
+      {
+        method: "POST",
+      },
+    ).then((r) => r.task),
+
+  holdAmbientTask: (id: string): Promise<AmbientTask> =>
+    request<{ ok: true; task: AmbientTask }>(
+      `/ambient/tasks/${encodeURIComponent(id)}/hold`,
+      {
+        method: "POST",
+      },
+    ).then((r) => r.task),
+
+  dispatchAmbientTask: (
+    id: string,
+    requestBody: AmbientDispatchRequest,
+  ): Promise<{ task: AmbientTask; packet: TaskPacket; taskId: string }> =>
+    request<{ ok: true; task: AmbientTask; packet: TaskPacket; taskId: string }>(
+      `/ambient/tasks/${encodeURIComponent(id)}/dispatch`,
+      {
+        method: "POST",
+        body: JSON.stringify(requestBody),
+      },
+    ).then((r) => ({
+      task: r.task,
+      packet: r.packet,
+      taskId: r.taskId,
+    })),
+
+  fetchExecutorPackets: (boundary?: Boundary): Promise<TaskPacket[]> =>
+    request<{ packets: TaskPacket[] }>(
+      `/executor/packets${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
+    ).then((r) => r.packets),
+
+  enqueueTaskPacket: (
+    packet: TaskPacket,
+  ): Promise<{ ok: true; packetId: string; taskId: string }> =>
+    request("/executor/packets", {
+      method: "POST",
+      body: JSON.stringify(packet),
+    }),
+
+  fetchExecutorResults: (boundary?: Boundary): Promise<ExecutorResult[]> =>
+    request<{ results: ExecutorResult[] }>(
+      `/executor/results${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
+    ).then((r) => r.results),
 
   approveTask: (id: string): Promise<void> =>
     request(`/tasks/${encodeURIComponent(id)}/approve`, {

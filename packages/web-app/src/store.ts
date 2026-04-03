@@ -2,6 +2,7 @@ import type {
   AmbientTask,
   Boundary,
   ConnectorConfiguration,
+  ExecutorResult,
   HeartbeatSummary,
   LongTermMemoryEntry,
   MemoryEntry,
@@ -9,6 +10,7 @@ import type {
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
+  TaskPacket,
   TaskMarkdown,
   TriageResult,
 } from "@symphony/shared";
@@ -20,6 +22,8 @@ export interface SymphonyStore {
   tasks: TaskMarkdown[];
   ambientTasks: AmbientTask[];
   connectorConfigurations: ConnectorConfiguration[];
+  executorPackets: TaskPacket[];
+  executorResults: ExecutorResult[];
   snapshot: RuntimeSnapshot | null;
   triageQueue: TriageResult[];
   heartbeat: HeartbeatSummary | null;
@@ -36,6 +40,8 @@ export interface SymphonyStore {
   setTasks: (tasks: TaskMarkdown[]) => void;
   setAmbientTasks: (tasks: AmbientTask[]) => void;
   setConnectorConfigurations: (configurations: ConnectorConfiguration[]) => void;
+  setExecutorPackets: (packets: TaskPacket[]) => void;
+  setExecutorResults: (results: ExecutorResult[]) => void;
   upsertConnectorConfiguration: (configuration: ConnectorConfiguration) => void;
   upsertAmbientTask: (task: AmbientTask) => void;
   setSnapshot: (snapshot: RuntimeSnapshot) => void;
@@ -58,6 +64,8 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   tasks: [],
   ambientTasks: [],
   connectorConfigurations: [],
+  executorPackets: [],
+  executorResults: [],
   snapshot: null,
   triageQueue: [],
   heartbeat: null,
@@ -78,6 +86,10 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
 
   setConnectorConfigurations: (connectorConfigurations) =>
     set({ connectorConfigurations }),
+
+  setExecutorPackets: (executorPackets) => set({ executorPackets }),
+
+  setExecutorResults: (executorResults) => set({ executorResults }),
 
   upsertConnectorConfiguration: (configuration) =>
     set((state) => {

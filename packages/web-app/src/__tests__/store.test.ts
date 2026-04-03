@@ -148,6 +148,9 @@ function resetStore() {
   useSymphonyStore.setState({
     tasks: [],
     ambientTasks: [],
+    connectorConfigurations: [],
+    executorPackets: [],
+    executorResults: [],
     snapshot: null,
     triageQueue: [],
     heartbeat: null,
@@ -178,6 +181,8 @@ describe("SymphonyStore", () => {
     expect(state.selectedMemoryTier).toBe("short_term");
     expect(state.approvalQueue).toEqual([]);
     expect(state.ambiguousQueue).toEqual([]);
+    expect(state.executorPackets).toEqual([]);
+    expect(state.executorResults).toEqual([]);
   });
 
   it("setTasks updates legacy task state", () => {
