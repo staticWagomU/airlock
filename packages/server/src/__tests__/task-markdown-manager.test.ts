@@ -23,6 +23,9 @@ describe("TaskMarkdownManager", () => {
     id: "abc12345",
     source_line: "Fix bug @repo:my-app @ai",
     source_repo_path: "/Users/test/dev/my-app",
+    required_filesystem: undefined,
+    required_network: undefined,
+    required_git: undefined,
     state: "pending_triage",
     mode: "ai",
     repo: "my-app",
@@ -236,6 +239,9 @@ describe("TaskMarkdownManager", () => {
       expect(task.mode).toBe("ai");
       expect(task.repo).toBe("repo-name");
       expect(task.source_repo_path).toBe("/Users/test/dev/repo-name");
+      expect(task.required_filesystem).toBe("workspace_write");
+      expect(task.required_network).toBe("limited");
+      expect(task.required_git).toBe("branch_write");
       expect(task.host).toBe("remote");
       expect(task.agent).toBe("codex");
       expect(task.branch).toBe("feature/ambient");

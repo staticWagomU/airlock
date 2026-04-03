@@ -12,14 +12,66 @@ function normalizeCapability(value: string): string {
   return value;
 }
 
+function getCapabilityValue(worker: WorkerInfo, prefix: string): string | null {
+  const capability = worker.capabilities
+    .map(normalizeCapability)
+    .find((entry) => entry.startsWith(`${prefix}:`));
+  return capability ? capability.slice(prefix.length + 1) : null;
+}
+
+function satisfiesRankedCapability(
+  actual: string | null,
+  required: string | undefined,
+  order: readonly string[],
+): boolean {
+  if (!required) return true;
+  if (!actual) return false;
+  const actualIndex = order.indexOf(actual);
+  const requiredIndex = order.indexOf(required);
+  return actualIndex >= requiredIndex && requiredIndex !== -1;
+}
+
 function workerSupportsTask(worker: WorkerInfo, task: TaskMarkdown): boolean {
   if (!task.agent || task.agent.trim() === "") {
-    return true;
+    return (
+      satisfiesRankedCapability(
+        getCapabilityValue(worker, "network"),
+        task.required_network,
+        ["none", "limited", "normal"],
+      ) &&
+      satisfiesRankedCapability(
+        getCapabilityValue(worker, "git"),
+        task.required_git,
+        ["read_only", "branch_write"],
+      ) &&
+      satisfiesRankedCapability(
+        getCapabilityValue(worker, "filesystem"),
+        task.required_filesystem,
+        ["read_only", "workspace_write"],
+      )
+    );
   }
 
   const required = normalizeCapability(task.agent.trim());
   const capabilities = new Set(worker.capabilities.map(normalizeCapability));
-  return capabilities.has(required);
+  return (
+    capabilities.has(required) &&
+    satisfiesRankedCapability(
+      getCapabilityValue(worker, "network"),
+      task.required_network,
+      ["none", "limited", "normal"],
+    ) &&
+    satisfiesRankedCapability(
+      getCapabilityValue(worker, "git"),
+      task.required_git,
+      ["read_only", "branch_write"],
+    ) &&
+    satisfiesRankedCapability(
+      getCapabilityValue(worker, "filesystem"),
+      task.required_filesystem,
+      ["read_only", "workspace_write"],
+    )
+  );
 }
 
 /**

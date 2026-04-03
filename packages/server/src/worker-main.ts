@@ -129,7 +129,12 @@ async function main(): Promise<void> {
   const client = new WorkerClient({
     serverUrl,
     hostname,
-    capabilities: [runnerType],
+    capabilities: [
+      runnerType,
+      "network:normal",
+      "git:branch_write",
+      "filesystem:workspace_write",
+    ],
     maxConcurrent,
     agentRunner,
     workspaceRoot,

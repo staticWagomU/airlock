@@ -24,6 +24,9 @@ function makeTask(overrides: Partial<TaskMarkdown> = {}): TaskMarkdown {
     blocked_by: [],
     retry_count: 0,
     lease_token: null,
+    required_filesystem: undefined,
+    required_network: undefined,
+    required_git: undefined,
     ...overrides,
   };
 }
@@ -169,6 +172,38 @@ describe("resolveDispatchTarget", () => {
 
       expect(result).toEqual({ type: "remote", workerId: "w-claude" });
     });
+
+    it("filters workers by required network/git/filesystem capabilities", () => {
+      const underpowered = makeWorker({
+        workerId: "w-underpowered",
+        hostname: "remote-host",
+        capabilities: ["codex", "network:limited", "git:read_only", "filesystem:read_only"],
+      });
+      const capable = makeWorker({
+        workerId: "w-capable",
+        hostname: "remote-host",
+        capabilities: [
+          "codex",
+          "network:normal",
+          "git:branch_write",
+          "filesystem:workspace_write",
+        ],
+      });
+      const task = makeTask({
+        host: "remote",
+        agent: "codex",
+        required_network: "normal",
+        required_git: "branch_write",
+        required_filesystem: "workspace_write",
+      });
+      const result = resolveDispatchTarget(
+        task,
+        "desktop",
+        mockRegistry([], [underpowered, capable]),
+      );
+
+      expect(result).toEqual({ type: "remote", workerId: "w-capable" });
+    });
   });
 
   describe("null (no available worker)", () => {
@@ -223,6 +258,22 @@ describe("resolveDispatchTarget", () => {
         capabilities: ["claude-code"],
       });
       const task = makeTask({ host: "macbook", agent: "codex" });
+      const result = resolveDispatchTarget(task, "desktop", mockRegistry([worker]));
+
+      expect(result).toBeNull();
+    });
+
+    it("returns null when workers do not satisfy required permissions", () => {
+      const worker = makeWorker({
+        workerId: "w-limited",
+        hostname: "macbook",
+        capabilities: ["codex", "network:limited", "git:read_only", "filesystem:read_only"],
+      });
+      const task = makeTask({
+        host: "macbook",
+        agent: "codex",
+        required_network: "normal",
+      });
       const result = resolveDispatchTarget(task, "desktop", mockRegistry([worker]));
 
       expect(result).toBeNull();
