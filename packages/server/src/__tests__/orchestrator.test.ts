@@ -1901,6 +1901,31 @@ describe("Orchestrator", () => {
         }),
       );
     });
+
+    it("rejects local execution when task requires write but sandbox is read-only", async () => {
+      const task = makeTask({
+        id: "task-write-required",
+        required_filesystem: "workspace_write",
+      });
+
+      const configWithReadOnly = {
+        ...defaultConfig,
+        codex: {
+          ...(defaultConfig.codex ?? {}),
+          thread_sandbox: "read-only",
+        },
+      };
+      const localDeps = { ...deps, config: configWithReadOnly };
+      (
+        localDeps.taskManager.listTasks as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([task]);
+
+      const orchestrator = new Orchestrator(localDeps);
+      await orchestrator.refresh();
+      await new Promise((r) => setTimeout(r, 100));
+
+      expect(localDeps.agentRunner.initialize).not.toHaveBeenCalled();
+    });
   });
 
   describe("TaskLock integration", () => {

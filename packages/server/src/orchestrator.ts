@@ -211,6 +211,25 @@ export class Orchestrator extends EventEmitter {
     return rank[packetMode] < rank[configMode] ? packetMode : configMode;
   }
 
+  private assertLocalSandboxSupportsTask(
+    task: TaskMarkdown,
+    sandboxMode: "workspace-write" | "read-only" | "full-access" | undefined,
+  ): void {
+    if (!sandboxMode) return;
+    if (sandboxMode === "read-only") {
+      if (task.required_filesystem === "workspace_write") {
+        throw new Error(
+          "Task requires workspace_write but local sandbox is read-only",
+        );
+      }
+      if (task.required_git === "branch_write") {
+        throw new Error(
+          "Task requires git branch_write but local sandbox is read-only",
+        );
+      }
+    }
+  }
+
   /**
    * Set the WsServer after construction (circular dependency resolution).
    * Orchestrator needs WsServer for remoteDispatch/sendToWorker,
@@ -682,6 +701,15 @@ export class Orchestrator extends EventEmitter {
         tasksDir: this.deps.tasksDir,
         task,
       }).catch(() => null);
+      const effectiveSandboxMode = this.narrowSandboxMode(
+        this.deps.config.codex?.thread_sandbox as
+          | "workspace-write"
+          | "read-only"
+          | "full-access"
+          | undefined,
+        packetRuntime?.filesystem,
+      );
+      this.assertLocalSandboxSupportsTask(task, effectiveSandboxMode);
 
       // Phase 3: launching_agent_process
       runAttempt.phase = "launching_agent_process";
@@ -692,14 +720,7 @@ export class Orchestrator extends EventEmitter {
           | "on-failure"
           | "on-request"
           | undefined,
-        sandboxMode: this.narrowSandboxMode(
-          this.deps.config.codex?.thread_sandbox as
-            | "workspace-write"
-            | "read-only"
-            | "full-access"
-            | undefined,
-          packetRuntime?.filesystem,
-        ),
+        sandboxMode: effectiveSandboxMode,
       });
 
       // Phase 4: initializing_session
