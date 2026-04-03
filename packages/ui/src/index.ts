@@ -5,6 +5,10 @@ export {
   type AmbientCaptureFormProps,
 } from "./AmbientCaptureForm.js";
 export {
+  AmbientDispatchPanel,
+  type AmbientDispatchPanelProps,
+} from "./AmbientDispatchPanel.js";
+export {
   AmbientMemoryViewer,
   type AmbientMemoryViewerProps,
 } from "./AmbientMemoryViewer.js";
@@ -23,6 +27,15 @@ export {
   type ConnectorConfigurationPanelProps,
 } from "./ConnectorConfigurationPanel.js";
 export { Dashboard, type DashboardProps } from "./Dashboard.js";
+export {
+  ReadOnlyConnectorPanel,
+  type ReadOnlyConnectorItem,
+  type ReadOnlyConnectorPanelProps,
+} from "./ReadOnlyConnectorPanel.js";
+export {
+  ExecutorQueuePanel,
+  type ExecutorQueuePanelProps,
+} from "./ExecutorQueuePanel.js";
 export { Layout, type LayoutProps, type ViewId } from "./Layout.js";
 export {
   MemoryViewer,

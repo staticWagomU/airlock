@@ -1,6 +1,6 @@
 import type { ConnectorConfiguration } from "@symphony/shared";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectorConfigurationPanel } from "../ConnectorConfigurationPanel.js";
 
 afterEach(cleanup);
@@ -51,5 +51,50 @@ describe("ConnectorConfigurationPanel", () => {
     );
 
     expect(screen.getByText("設定された connector はありません")).toBeDefined();
+  });
+
+  it("calls toggle handlers", () => {
+    const configuration = createConfiguration();
+    const onToggleEnabled = vi.fn();
+    const onToggleMode = vi.fn();
+
+    render(
+      <ConnectorConfigurationPanel
+        selectedBoundary="work"
+        configurations={[configuration]}
+        onToggleEnabled={onToggleEnabled}
+        onToggleMode={onToggleMode}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Disable"));
+    fireEvent.click(screen.getByText("read"));
+
+    expect(onToggleEnabled).toHaveBeenCalledWith(configuration);
+    expect(onToggleMode).toHaveBeenCalledWith(configuration, "read");
+  });
+
+  it("disables policy-forbidden modes", () => {
+    const onToggleMode = vi.fn();
+    render(
+      <ConnectorConfigurationPanel
+        selectedBoundary="work"
+        configurations={[
+          createConfiguration({
+            connector: "slack",
+            modes: ["read", "draft"],
+          }),
+        ]}
+        onToggleMode={onToggleMode}
+      />,
+    );
+
+    const sendButton = screen.getByText("send") as HTMLButtonElement;
+    expect(sendButton.disabled).toBe(true);
+    fireEvent.click(sendButton);
+    expect(onToggleMode).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "send",
+    );
   });
 });

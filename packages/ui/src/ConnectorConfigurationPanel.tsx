@@ -3,11 +3,18 @@ import type {
   ConnectorCapabilityMode,
   ConnectorConfiguration,
 } from "@symphony/shared";
+import { isConnectorModePolicyAllowed } from "@symphony/shared";
+import { Button } from "./Button.js";
 import { Card } from "./Card.js";
 
 export interface ConnectorConfigurationPanelProps {
   selectedBoundary: Boundary;
   configurations: ConnectorConfiguration[];
+  onToggleEnabled?: (configuration: ConnectorConfiguration) => void;
+  onToggleMode?: (
+    configuration: ConnectorConfiguration,
+    mode: ConnectorCapabilityMode,
+  ) => void;
 }
 
 const MODE_LABELS: Record<ConnectorCapabilityMode, string> = {
@@ -20,6 +27,8 @@ const MODE_LABELS: Record<ConnectorCapabilityMode, string> = {
 export function ConnectorConfigurationPanel({
   selectedBoundary,
   configurations,
+  onToggleEnabled,
+  onToggleMode,
 }: ConnectorConfigurationPanelProps) {
   const filtered = configurations.filter(
     (configuration) => configuration.boundary === selectedBoundary,
@@ -66,15 +75,45 @@ export function ConnectorConfigurationPanel({
                   </span>
                 </div>
 
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    className="!px-2 !py-1 !text-xs"
+                    onClick={() => onToggleEnabled?.(configuration)}
+                  >
+                    {configuration.enabled ? "Disable" : "Enable"}
+                  </Button>
+                </div>
+
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {configuration.modes.map((mode) => (
-                    <span
-                      key={mode}
-                      className="rounded-full bg-[#F0F6FF] px-2 py-0.5 text-xs text-[#93B5E1]"
-                    >
-                      {MODE_LABELS[mode]}
-                    </span>
-                  ))}
+                  {(Object.keys(MODE_LABELS) as ConnectorCapabilityMode[]).map(
+                    (mode) => {
+                      const active = configuration.modes.includes(mode);
+                      const allowed = isConnectorModePolicyAllowed(
+                        configuration,
+                        mode,
+                      );
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() =>
+                            allowed ? onToggleMode?.(configuration, mode) : undefined
+                          }
+                          disabled={!allowed}
+                          className={`rounded-full px-2 py-0.5 text-xs transition-colors ${
+                            active
+                              ? "bg-[#F0F6FF] text-[#93B5E1]"
+                              : allowed
+                                ? "bg-[#F5F5F5] text-[#9CA3AF] cursor-pointer"
+                                : "bg-[#F5F5F5] text-[#D1D5DB] cursor-not-allowed"
+                          }`}
+                        >
+                          {MODE_LABELS[mode]}
+                        </button>
+                      );
+                    },
+                  )}
                 </div>
 
                 {configuration.notes ? (
@@ -90,4 +129,3 @@ export function ConnectorConfigurationPanel({
     </Card>
   );
 }
-

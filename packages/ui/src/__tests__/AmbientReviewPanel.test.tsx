@@ -1,6 +1,6 @@
 import type { AmbientTask } from "@symphony/shared";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AmbientReviewPanel } from "../AmbientReviewPanel.js";
 
 afterEach(cleanup);
@@ -67,5 +67,37 @@ describe("AmbientReviewPanel", () => {
   it("shows empty states", () => {
     render(<AmbientReviewPanel approvalQueue={[]} ambiguousQueue={[]} />);
     expect(screen.getAllByText("現在は空です")).toHaveLength(2);
+  });
+
+  it("calls review handlers", () => {
+    const onApproveTask = vi.fn();
+    const onRejectTask = vi.fn();
+    const onHoldTask = vi.fn();
+
+    render(
+      <AmbientReviewPanel
+        approvalQueue={[createAmbientTask({ id: "approval-1" })]}
+        ambiguousQueue={[
+          createAmbientTask({
+            id: "ambiguous-1",
+            boundary: "ambiguous",
+            state: { kind: "awaiting_review", approvalStatus: "needs_review" },
+          }),
+        ]}
+        onApproveTask={onApproveTask}
+        onRejectTask={onRejectTask}
+        onHoldTask={onHoldTask}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Approve"));
+    fireEvent.click(screen.getByText("Approve Work"));
+    fireEvent.click(screen.getAllByText("Hold")[0]!);
+    fireEvent.click(screen.getAllByText("Reject")[0]!);
+
+    expect(onApproveTask).toHaveBeenCalledWith("approval-1");
+    expect(onApproveTask).toHaveBeenCalledWith("ambiguous-1", "work");
+    expect(onHoldTask).toHaveBeenCalledWith("approval-1");
+    expect(onRejectTask).toHaveBeenCalledWith("approval-1");
   });
 });
