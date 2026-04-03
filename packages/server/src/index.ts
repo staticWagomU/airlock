@@ -5,14 +5,33 @@ import { getRequestListener } from "@hono/node-server";
 import type { AgentRunner, ServerEvent } from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
+import { AmbientCrewRegistry } from "./ambient-crew.js";
+import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
+import { AmbientRouter } from "./ambient-router.js";
 import { createApp } from "./api.js";
-import { InMemoryAmbientStore } from "./ambient-store.js";
+import { MockReadOnlyConnectorSource } from "./connectors/mock-read-only-source.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
+import { MockConnectorRegistry } from "./connectors/read-only-connector.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 import { InMemoryExecutorQueue } from "./executor-queue.js";
 import { LeaseManager } from "./lease-manager.js";
 import { OpenAITriageClient } from "./llm-triage-client.js";
 import { Orchestrator } from "./orchestrator.js";
+import { maybeRecordExecutorResultForTaskEvent } from "./packet-result-bridge.js";
+import {
+  defaultPartitionedAmbientStoreDir,
+  PartitionedAmbientStore,
+} from "./partitioned-ambient-store.js";
+import {
+  defaultPartitionedConnectorConfigStoreDir,
+  PartitionedConnectorConfigStore,
+} from "./partitioned-connector-config-store.js";
+import {
+  defaultConnectorConfigStoreDir,
+  defaultConnectorConfigStorePath,
+  SqliteConnectorConfigStore,
+} from "./sqlite-connector-config-store.js";
+import { defaultAmbientStorePath, SqliteAmbientStore } from "./sqlite-ambient-store.js";
 import { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { TriageEngine } from "./triage-engine.js";
 import { WorkerMessageHandler } from "./worker-message-handler.js";
@@ -25,6 +44,7 @@ import { WsServer } from "./ws-server.js";
 // Re-export all modules
 export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
+export { AmbientRouter } from "./ambient-router.js";
 export type { ApiDeps } from "./api.js";
 export { createApp } from "./api.js";
 export type { AmbientStore } from "./ambient-store.js";
@@ -34,6 +54,25 @@ export type { RunnableAgentTool } from "./built-in-tools.js";
 export { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 export type { ClaudeCodeRunnerOptions } from "./claude-code-runner.js";
 export { ClaudeCodeRunner } from "./claude-code-runner.js";
+export type {
+  ConnectorAccessProfile,
+  ConnectorCapability,
+  ConnectorOperation,
+  ConnectorRegistry,
+  ReadOnlyConnector,
+  ReadOnlyConnectorKind,
+} from "./connectors/read-only-connector.js";
+export {
+  inferBoundaryHintFromAccountId,
+  MockReadOnlyConnectorSource,
+} from "./connectors/mock-read-only-source.js";
+export {
+  createReadOnlyConnector,
+  DEFAULT_READ_ONLY_CONNECTOR_CAPABILITIES,
+  MockConnectorRegistry,
+  READ_ONLY_CONNECTOR_KINDS,
+  supportsOperation,
+} from "./connectors/read-only-connector.js";
 export type {
   CliExitResult,
   CliOutputEvent,
@@ -75,11 +114,30 @@ export type { MCPConnection, MCPTransport } from "./mcp-manager.js";
 export { MCPManager, MockMCPTransport } from "./mcp-manager.js";
 export type { OrchestratorDeps } from "./orchestrator.js";
 export { Orchestrator } from "./orchestrator.js";
+export {
+  extractPacketIdFromSourceLine,
+  maybeRecordExecutorResultForTaskEvent,
+} from "./packet-result-bridge.js";
 export type { ReconciliationDeps } from "./reconciliation-engine.js";
 export { ReconciliationEngine } from "./reconciliation-engine.js";
 export type { RetryManagerDeps } from "./retry-manager.js";
 export { RetryManager } from "./retry-manager.js";
 export { PromptBuilder } from "./prompt-builder.js";
+export {
+  defaultPartitionedAmbientStoreDir,
+  PartitionedAmbientStore,
+} from "./partitioned-ambient-store.js";
+export {
+  defaultPartitionedConnectorConfigStoreDir,
+  PartitionedConnectorConfigStore,
+} from "./partitioned-connector-config-store.js";
+export type { ConnectorConfigStore } from "./sqlite-connector-config-store.js";
+export {
+  defaultConnectorConfigStoreDir,
+  defaultConnectorConfigStorePath,
+  SqliteConnectorConfigStore,
+} from "./sqlite-connector-config-store.js";
+export { defaultAmbientStorePath, SqliteAmbientStore } from "./sqlite-ambient-store.js";
 export { SqliteMemoryStore } from "./sqlite-memory-store.js";
 export type {
   AgentExecutor,
@@ -122,6 +180,8 @@ export interface ServerConfig {
   inboxPath: string;
   tasksDir: string;
   workflowPath: string;
+  ambientStorePath?: string;
+  connectorConfigStorePath?: string;
   port?: number;
 
   /** Which AgentRunner implementation to use (default: "mock") */
@@ -199,11 +259,24 @@ export function createServer(config: ServerConfig): ServerHandle {
   return {
     async start() {
       const workflow = await loadWorkflow(config.workflowPath);
+      const ambientCrews = new AmbientCrewRegistry();
+      const ambientRouter = new AmbientRouter();
 
       monitor = new AmbientMonitor(config.inboxPath);
       const taskManager = new TaskMarkdownManager();
-      const ambientStore = new InMemoryAmbientStore();
+      const ambientStore = config.ambientStorePath
+        ? new SqliteAmbientStore(config.ambientStorePath)
+        : new PartitionedAmbientStore(
+            defaultPartitionedAmbientStoreDir(config.tasksDir),
+          );
+      const connectorConfigStore = config.connectorConfigStorePath
+        ? new SqliteConnectorConfigStore(config.connectorConfigStorePath)
+        : new PartitionedConnectorConfigStore(
+            defaultPartitionedConnectorConfigStoreDir(config.tasksDir),
+          );
       const executorQueue = new InMemoryExecutorQueue();
+      const connectorRegistry = new MockConnectorRegistry();
+      const readOnlyConnectorSource = new MockReadOnlyConnectorSource();
       const triage = createTriageEngine(config);
       const workspaceManager = new WorkspaceManager({
         root: workflow.config.workspace.root,
@@ -226,6 +299,18 @@ export function createServer(config: ServerConfig): ServerHandle {
         workerRegistry,
         leaseManager,
         localHostname: process.env.SYMPHONY_HOSTNAME ?? "",
+      });
+
+      monitor.onNewEntries((entries) => {
+        for (const entry of entries) {
+          const { task } = ambientRouter.ingestInboxEntry(entry, {
+            sourceIdPrefix: "monitor",
+          });
+          saveTaskWithInitialMemory(
+            ambientStore,
+            ambientCrews.forBoundary(task.boundary).prepareTask(task),
+          );
+        }
       });
 
       // Create WorkflowWatcher for dynamic reload
@@ -287,6 +372,15 @@ export function createServer(config: ServerConfig): ServerHandle {
       // Pipe orchestrator events to WebSocket
       orchestrator.on("event", (event: ServerEvent) => {
         wsServer.broadcast(event);
+
+        if (event.type === "task-status-update") {
+          maybeRecordExecutorResultForTaskEvent({
+            event,
+            executorQueue,
+            taskManager,
+            tasksDir: config.tasksDir,
+          }).catch(() => {});
+        }
       });
 
       // Start heartbeat
@@ -324,6 +418,10 @@ export function createServer(config: ServerConfig): ServerHandle {
         tasksDir: config.tasksDir,
         ambientStore,
         executorQueue,
+        connectorRegistry,
+        connectorConfigStore,
+        readOnlyConnectorSource,
+        agentRunnerType: config.agentRunner ?? "mock",
         workerRegistry,
         leaseManager,
       });

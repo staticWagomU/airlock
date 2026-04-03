@@ -7,6 +7,7 @@ import type {
 
 export interface AmbientStore {
   listTasks(boundary?: Boundary): AmbientTask[];
+  getTask(taskId: string): AmbientTask | undefined;
   saveTask(task: AmbientTask): void;
   listShortTermMemory(boundary?: Boundary): ShortTermMemoryEntry[];
   saveShortTermMemory(entry: ShortTermMemoryEntry): void;
@@ -24,11 +25,22 @@ export class InMemoryAmbientStore implements AmbientStore {
     return boundary ? tasks.filter((task) => task.boundary === boundary) : tasks;
   }
 
+  getTask(taskId: string): AmbientTask | undefined {
+    return this.tasks.get(taskId);
+  }
+
   saveTask(task: AmbientTask): void {
     this.tasks.set(task.id, task);
   }
 
   listShortTermMemory(boundary?: Boundary): ShortTermMemoryEntry[] {
+    const now = Date.now();
+    for (const [id, entry] of this.shortTermMemory) {
+      if (new Date(entry.expiresAt).getTime() <= now) {
+        this.shortTermMemory.delete(id);
+      }
+    }
+
     const entries = Array.from(this.shortTermMemory.values());
     return boundary
       ? entries.filter((entry) => entry.boundary === boundary)
@@ -50,4 +62,3 @@ export class InMemoryAmbientStore implements AmbientStore {
     this.longTermMemory.set(entry.id, entry);
   }
 }
-

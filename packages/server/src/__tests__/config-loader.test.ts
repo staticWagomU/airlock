@@ -24,6 +24,7 @@ describe("loadConfigFromEnv", () => {
     expect(config.inboxPath).toBe("/tmp/inbox.txt");
     expect(config.tasksDir).toBe("/tmp/tasks");
     expect(config.workflowPath).toBe("./WORKFLOW.md");
+    expect(config.ambientStorePath).toBeUndefined();
     expect(config.port).toBeUndefined();
     expect(config.agentRunner).toBeUndefined();
   });
@@ -76,6 +77,22 @@ describe("loadConfigFromEnv", () => {
     });
   });
 
+  it("maps ambient store path from env", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_AMBIENT_STORE_PATH: "/tmp/ambient.sqlite",
+    });
+    expect(config.ambientStorePath).toBe("/tmp/ambient.sqlite");
+  });
+
+  it("maps connector config store path from env", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_CONNECTOR_CONFIG_STORE_PATH: "/tmp/connectors.sqlite",
+    });
+    expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
+  });
+
   it("does not set claudeCode when SYMPHONY_CLAUDE_CLI_PATH is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.claudeCode).toBeUndefined();
@@ -119,6 +136,8 @@ describe("loadConfig", () => {
     "SYMPHONY_INBOX_PATH",
     "SYMPHONY_TASKS_DIR",
     "SYMPHONY_WORKFLOW_PATH",
+    "SYMPHONY_AMBIENT_STORE_PATH",
+    "SYMPHONY_CONNECTOR_CONFIG_STORE_PATH",
     "SYMPHONY_PORT",
     "SYMPHONY_AGENT_RUNNER",
     "SYMPHONY_CLAUDE_CLI_PATH",
@@ -155,11 +174,15 @@ describe("loadConfig", () => {
       inboxPath: "/tmp/inbox.txt",
       tasksDir: "/tmp/tasks",
       workflowPath: "/tmp/WORKFLOW.md",
+      ambientStorePath: "/tmp/ambient.sqlite",
+      connectorConfigStorePath: "/tmp/connectors.sqlite",
     });
 
     expect(config.inboxPath).toBe("/tmp/inbox.txt");
     expect(config.tasksDir).toBe("/tmp/tasks");
     expect(config.workflowPath).toBe("/tmp/WORKFLOW.md");
+    expect(config.ambientStorePath).toBe("/tmp/ambient.sqlite");
+    expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
   });
 
   it("CLI overrides take precedence over environment variables", () => {

@@ -100,6 +100,21 @@ describe("InMemoryAmbientStore", () => {
     expect(store.listShortTermMemory("private")).toHaveLength(1);
   });
 
+  it("drops expired short-term memory entries on read", () => {
+    const store = new InMemoryAmbientStore();
+    store.saveShortTermMemory(
+      createShortTermEntry({
+        id: "stm-expired",
+        expiresAt: "2020-01-01T00:00:00Z",
+      }),
+    );
+    store.saveShortTermMemory(createShortTermEntry({ id: "stm-active" }));
+
+    const entries = store.listShortTermMemory();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.id).toBe("stm-active");
+  });
+
   it("stores and filters long-term memory", () => {
     const store = new InMemoryAmbientStore();
     store.saveLongTermMemory(createLongTermEntry({ id: "ltm-private" }));

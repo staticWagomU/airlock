@@ -96,6 +96,20 @@ describe("PromptBuilder", () => {
     expect(result).toContain("Tools: read_file, write_file");
   });
 
+  it("should allow availableTools override", async () => {
+    const tools = [
+      createTool({ name: "read_file" }),
+      createTool({ name: "write_file" }),
+    ];
+    const builder = new PromptBuilder({ tools });
+    const task = createTask();
+    const result = await builder.build(task, TEMPLATE, undefined, {
+      availableTools: ["read_file"],
+    });
+    expect(result).toContain("Tools: read_file");
+    expect(result).not.toContain("write_file");
+  });
+
   it("should not output attempt section when attempt is null", async () => {
     const builder = new PromptBuilder();
     const task = createTask();

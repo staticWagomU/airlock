@@ -36,6 +36,10 @@ import {
 } from "./errors.js";
 import type { LeaseManager } from "./lease-manager.js";
 import type { MCPManager } from "./mcp-manager.js";
+import {
+  buildPacketPolicySummary,
+  readPacketTaskRuntimeHints,
+} from "./packet-task-runtime.js";
 import type { PromptBuilder } from "./prompt-builder.js";
 import { ReconciliationEngine } from "./reconciliation-engine.js";
 import { RetryManager } from "./retry-manager.js";
@@ -178,6 +182,33 @@ export class Orchestrator extends EventEmitter {
         promptBuilder.addTool(tool);
       }
     }
+  }
+
+  private narrowSandboxMode(
+    configMode:
+      | "workspace-write"
+      | "read-only"
+      | "full-access"
+      | undefined,
+    packetFilesystemPermission?: "read_only" | "workspace_write",
+  ): "workspace-write" | "read-only" | "full-access" | undefined {
+    const packetMode =
+      packetFilesystemPermission === "read_only"
+        ? "read-only"
+        : packetFilesystemPermission === "workspace_write"
+          ? "workspace-write"
+          : undefined;
+
+    if (!configMode) return packetMode;
+    if (!packetMode) return configMode;
+
+    const rank = {
+      "read-only": 0,
+      "workspace-write": 1,
+      "full-access": 2,
+    } as const;
+
+    return rank[packetMode] < rank[configMode] ? packetMode : configMode;
   }
 
   /**
@@ -580,12 +611,7 @@ export class Orchestrator extends EventEmitter {
       const lease = this.deps.leaseManager.issue(task.id, workerId);
 
       // 2. Build prompt (reuse existing promptBuilder if available)
-      const prompt = this.deps.promptBuilder
-        ? await this.deps.promptBuilder.build(
-            task,
-            "Task: {{ task.source_line }}\nPriority: {{ task.priority }}",
-          )
-        : task.source_line;
+      const prompt = (await this.buildPrompt(task)) || task.source_line;
 
       // 3. Send task-assign to worker
       const sent = this.deps.wsServer.sendToWorker(workerId, {
@@ -652,6 +678,10 @@ export class Orchestrator extends EventEmitter {
       // Phase 2: building_prompt
       runAttempt.phase = "building_prompt";
       const prompt = await this.buildPrompt(task);
+      const packetRuntime = await readPacketTaskRuntimeHints({
+        tasksDir: this.deps.tasksDir,
+        task,
+      }).catch(() => null);
 
       // Phase 3: launching_agent_process
       runAttempt.phase = "launching_agent_process";
@@ -662,11 +692,14 @@ export class Orchestrator extends EventEmitter {
           | "on-failure"
           | "on-request"
           | undefined,
-        sandboxMode: this.deps.config.codex?.thread_sandbox as
-          | "workspace-write"
-          | "read-only"
-          | "full-access"
-          | undefined,
+        sandboxMode: this.narrowSandboxMode(
+          this.deps.config.codex?.thread_sandbox as
+            | "workspace-write"
+            | "read-only"
+            | "full-access"
+            | undefined,
+          packetRuntime?.filesystem,
+        ),
       });
 
       // Phase 4: initializing_session
@@ -756,12 +789,31 @@ export class Orchestrator extends EventEmitter {
    * Build a prompt for a task using PromptBuilder if available.
    */
   private async buildPrompt(task: TaskMarkdown): Promise<string> {
-    if (!this.deps.promptBuilder) return "";
+    const packetRuntime = await readPacketTaskRuntimeHints({
+      tasksDir: this.deps.tasksDir,
+      task,
+    }).catch(() => null);
+
+    if (!this.deps.promptBuilder) {
+      return packetRuntime
+        ? `${task.source_line}\n\n${buildPacketPolicySummary(packetRuntime)}`
+        : task.source_line;
+    }
     const attempt = this.retryManager.getHistoryCount(task.id) ?? 0;
     // Use a simple default template; in production this would come from WorkflowDefinition
     const template =
       "Task: {{ task.source_line }}\nPriority: {{ task.priority }}{% if attempt %}\nAttempt: {{ attempt }}{% endif %}{% if memory %}\nMemory:\n{{ memory }}{% endif %}{% if available_tools.size > 0 %}\nTools: {{ available_tools | join: ', ' }}{% endif %}";
-    return this.deps.promptBuilder.build(task, template, attempt || undefined);
+    const prompt = await this.deps.promptBuilder.build(
+      task,
+      template,
+      attempt || undefined,
+      {
+        availableTools: packetRuntime?.allowedTools,
+      },
+    );
+    return packetRuntime
+      ? `${prompt}\n\n${buildPacketPolicySummary(packetRuntime)}`
+      : prompt;
   }
 
   /**

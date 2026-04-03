@@ -41,10 +41,14 @@ function makeWorker(overrides: Partial<WorkerInfo> = {}): WorkerInfo {
   };
 }
 
-/** Create a minimal mock WorkerRegistry with only getWorkersForHost. */
-function mockRegistry(workersForHost: WorkerInfo[]): WorkerRegistry {
+/** Create a minimal mock WorkerRegistry with getWorkersForHost/getActiveWorkers. */
+function mockRegistry(
+  workersForHost: WorkerInfo[],
+  activeWorkers: WorkerInfo[] = workersForHost,
+): WorkerRegistry {
   return {
     getWorkersForHost: () => workersForHost,
+    getActiveWorkers: () => activeWorkers,
   } as unknown as WorkerRegistry;
 }
 
@@ -120,6 +124,51 @@ describe("resolveDispatchTarget", () => {
 
       expect(result).toEqual({ type: "remote", workerId: "w-active-1" });
     });
+
+    it("uses any active worker when task.host is synthetic remote", () => {
+      const worker = makeWorker({
+        workerId: "w-any-1",
+        hostname: "desktop-remote-1",
+        status: "active",
+      });
+      const task = makeTask({ host: "remote" });
+      const result = resolveDispatchTarget(task, "desktop", mockRegistry([], [worker]));
+
+      expect(result).toEqual({ type: "remote", workerId: "w-any-1" });
+    });
+
+    it("filters remote workers by task.agent capability", () => {
+      const unsupported = makeWorker({
+        workerId: "w-unsupported",
+        hostname: "remote-host",
+        capabilities: ["claude-code"],
+      });
+      const supported = makeWorker({
+        workerId: "w-supported",
+        hostname: "remote-host",
+        capabilities: ["codex"],
+      });
+      const task = makeTask({ host: "remote", agent: "codex" });
+      const result = resolveDispatchTarget(
+        task,
+        "desktop",
+        mockRegistry([], [unsupported, supported]),
+      );
+
+      expect(result).toEqual({ type: "remote", workerId: "w-supported" });
+    });
+
+    it("supports legacy claude agent name against claude-code capability", () => {
+      const worker = makeWorker({
+        workerId: "w-claude",
+        hostname: "macbook",
+        capabilities: ["claude-code"],
+      });
+      const task = makeTask({ host: "macbook", agent: "claude" });
+      const result = resolveDispatchTarget(task, "desktop", mockRegistry([worker]));
+
+      expect(result).toEqual({ type: "remote", workerId: "w-claude" });
+    });
   });
 
   describe("null (no available worker)", () => {
@@ -163,6 +212,18 @@ describe("resolveDispatchTarget", () => {
         "desktop",
         mockRegistry([disconnected1, disconnected2]),
       );
+
+      expect(result).toBeNull();
+    });
+
+    it("returns null when no active worker supports the task agent", () => {
+      const worker = makeWorker({
+        workerId: "w-claude-only",
+        hostname: "macbook",
+        capabilities: ["claude-code"],
+      });
+      const task = makeTask({ host: "macbook", agent: "codex" });
+      const result = resolveDispatchTarget(task, "desktop", mockRegistry([worker]));
 
       expect(result).toBeNull();
     });

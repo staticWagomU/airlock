@@ -1,20 +1,100 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   type InboxEntry,
   isValidTransition,
   type TaskMarkdown,
   type TaskMode,
+  type TaskPacket,
   type TaskState,
   taskMarkdownSchema,
 } from "@symphony/shared";
 import * as yaml from "js-yaml";
+import { selectTaskAgentFromPacket } from "./task-packet-runtime-policy.js";
 import { splitFrontMatter } from "./workflow-loader.js";
 
 /**
  * Manages task markdown files with YAML frontmatter.
  */
 export class TaskMarkdownManager {
+  private sanitizeRepoDir(repoPath: string): string {
+    const trimmed = repoPath.trim();
+    if (!trimmed) return "default";
+
+    const candidate = basename(trimmed.replace(/[\\/]+$/, ""));
+    const sanitized = candidate.replace(/[^A-Za-z0-9._-]+/g, "-");
+    return sanitized.length > 0 ? sanitized : "default";
+  }
+
+  private buildTaskPacketBody(packet: TaskPacket): string {
+    const lines: string[] = [
+      "## Task Packet",
+      "",
+      `- packet_id: ${packet.packetId}`,
+      `- boundary: ${packet.boundary}`,
+      `- execution_target: ${packet.executionTarget}`,
+      `- repo_path: ${packet.repo.path}`,
+    ];
+
+    if (packet.repo.branch) {
+      lines.push(`- repo_branch: ${packet.repo.branch}`);
+    }
+
+    lines.push("", "## Objective", "", packet.objective.description, "");
+
+    if (packet.objective.successCriteria.length > 0) {
+      lines.push("## Success Criteria", "");
+      for (const criterion of packet.objective.successCriteria) {
+        lines.push(`- ${criterion}`);
+      }
+      lines.push("");
+    }
+
+    lines.push("## Context Summary", "", packet.context.summary, "");
+
+    if (packet.context.relevantFacts.length > 0) {
+      lines.push("## Relevant Facts", "");
+      for (const fact of packet.context.relevantFacts) {
+        lines.push(`- ${fact}`);
+      }
+      lines.push("");
+    }
+
+    if (packet.context.relatedLinks.length > 0) {
+      lines.push("## Related Links", "");
+      for (const link of packet.context.relatedLinks) {
+        lines.push(`- ${link}`);
+      }
+      lines.push("");
+    }
+
+    lines.push("## Memory Refs", "");
+    lines.push(`- short_term: ${packet.memoryRefs.shortTerm.join(", ")}`);
+    lines.push(`- long_term: ${packet.memoryRefs.longTerm.join(", ")}`);
+    lines.push("");
+
+    lines.push("## Permissions", "");
+    lines.push(`- filesystem: ${packet.permissions.filesystem}`);
+    lines.push(`- network: ${packet.permissions.network}`);
+    lines.push(`- git: ${packet.permissions.git}`);
+    lines.push(`- external_comms: ${packet.permissions.externalComms}`);
+    lines.push("");
+
+    lines.push("## Allowed Tools", "");
+    for (const tool of packet.tools.allow) {
+      lines.push(`- ${tool}`);
+    }
+    lines.push("");
+
+    lines.push("## Required Outputs", "");
+    lines.push(`- require_patch: ${packet.outputs.requirePatch}`);
+    lines.push(`- require_summary: ${packet.outputs.requireSummary}`);
+    lines.push(`- require_test_results: ${packet.outputs.requireTestResults}`);
+    lines.push("");
+
+    return lines.join("\n").trimEnd();
+  }
+
   /**
    * Read a task markdown file and parse its frontmatter.
    */
@@ -140,6 +220,41 @@ export class TaskMarkdownManager {
 
     const filePath = join(tasksDir, `task-${id}.md`);
     await this.writeTask(filePath, task, entry.description);
+    return task;
+  }
+
+  /**
+   * Create a new executable task markdown file from a task packet.
+   * Packet-backed tasks bypass triage and start as "unclaimed".
+   */
+  async createTaskFromTaskPacket(
+    packet: TaskPacket,
+    tasksDir: string,
+  ): Promise<TaskMarkdown> {
+    const id = crypto.randomUUID().slice(0, 8);
+    const now = new Date().toISOString();
+
+    const task: TaskMarkdown = {
+      id,
+      source_line: `[packet:${packet.packetId}] ${packet.objective.title}`,
+      source_repo_path: packet.repo.path,
+      state: "unclaimed",
+      mode: "ai",
+      repo: this.sanitizeRepoDir(packet.repo.path),
+      host: packet.executionTarget === "remote" ? "remote" : "",
+      agent: selectTaskAgentFromPacket(packet),
+      priority: 0,
+      created_at: now,
+      updated_at: now,
+      workspace: "",
+      branch: packet.repo.branch ?? "",
+      blocked_by: [],
+      retry_count: 0,
+      lease_token: null,
+    };
+
+    const filePath = join(tasksDir, `task-${id}.md`);
+    await this.writeTask(filePath, task, this.buildTaskPacketBody(packet));
     return task;
   }
 }

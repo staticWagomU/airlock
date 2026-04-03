@@ -21,6 +21,8 @@ try {
       inbox: { type: "string" },
       "tasks-dir": { type: "string" },
       workflow: { type: "string" },
+      "ambient-store": { type: "string" },
+      "connector-config-store": { type: "string" },
       port: { type: "string", short: "p" },
       "agent-runner": { type: "string" },
     },
@@ -44,6 +46,8 @@ Options:
   --inbox <path>       Path to inbox.txt (env: SYMPHONY_INBOX_PATH)
   --tasks-dir <path>   Path to tasks directory (env: SYMPHONY_TASKS_DIR)
   --workflow <path>    Path to WORKFLOW.md (env: SYMPHONY_WORKFLOW_PATH)
+  --ambient-store <path> Path to ambient store sqlite (env: SYMPHONY_AMBIENT_STORE_PATH)
+  --connector-config-store <path> Path to connector config sqlite (env: SYMPHONY_CONNECTOR_CONFIG_STORE_PATH)
   -p, --port <number>  Server port (env: SYMPHONY_PORT, default: 3000)
   --agent-runner <type> Agent runner: mock|claude-code|codex (env: SYMPHONY_AGENT_RUNNER)
 
@@ -65,6 +69,8 @@ try {
     inboxPath: values.inbox as string | undefined,
     tasksDir: values["tasks-dir"] as string | undefined,
     workflowPath: values.workflow as string | undefined,
+    ambientStorePath: values["ambient-store"] as string | undefined,
+    connectorConfigStorePath: values["connector-config-store"] as string | undefined,
     port: values.port ? Number(values.port as string) : undefined,
     agentRunner: values["agent-runner"] as string | undefined,
   });
@@ -105,6 +111,10 @@ server
     console.log(`  Inbox: ${config.inboxPath}`);
     console.log(`  Tasks: ${config.tasksDir}`);
     console.log(`  Workflow: ${config.workflowPath}`);
+    console.log(`  Ambient Store: ${config.ambientStorePath ?? "(default)"}`);
+    console.log(
+      `  Connector Config Store: ${config.connectorConfigStorePath ?? "(default)"}`,
+    );
   })
   .catch((err) => {
     console.error("Failed to start Symphony server:", err);

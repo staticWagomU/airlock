@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { InboxEntry, TaskMarkdown } from "@symphony/shared";
+import type { InboxEntry, TaskMarkdown, TaskPacket } from "@symphony/shared";
 import { isValidTransition } from "@symphony/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TaskMarkdownManager } from "../task-markdown-manager.js";
@@ -22,6 +22,7 @@ describe("TaskMarkdownManager", () => {
   const sampleTask: TaskMarkdown = {
     id: "abc12345",
     source_line: "Fix bug @repo:my-app @ai",
+    source_repo_path: "/Users/test/dev/my-app",
     state: "pending_triage",
     mode: "ai",
     repo: "my-app",
@@ -71,6 +72,7 @@ describe("TaskMarkdownManager", () => {
       expect(readBack.priority).toBe(5);
       expect(readBack.blocked_by).toEqual(["dep1", "dep2"]);
       expect(readBack.retry_count).toBe(3);
+      expect(readBack.source_repo_path).toBe("/Users/test/dev/my-app");
     });
   });
 
@@ -181,6 +183,72 @@ describe("TaskMarkdownManager", () => {
       const filePath = join(tempDir, `task-${task.id}.md`);
       const readBack = await manager.readTask(filePath);
       expect(readBack.id).toBe(task.id);
+    });
+  });
+
+  describe("createTaskFromTaskPacket", () => {
+    it("should create an unclaimed AI task from a packet", async () => {
+      const packet: TaskPacket = {
+        packetId: "packet-1",
+        boundary: "work",
+        requester: "work_crew",
+        executionTarget: "remote",
+        repo: {
+          path: "/Users/test/dev/repo-name",
+          branch: "feature/ambient",
+        },
+        objective: {
+          title: "Investigate repo",
+          description: "Investigate relevant files",
+          successCriteria: ["find entry point"],
+        },
+        context: {
+          summary: "Need implementation context",
+          relevantFacts: ["Slack thread mentions config"],
+          relatedLinks: ["https://example.com/task/1"],
+        },
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        permissions: {
+          filesystem: "workspace_write",
+          network: "limited",
+          git: "branch_write",
+          externalComms: "forbidden",
+        },
+        tools: {
+          allow: ["codex"],
+        },
+        outputs: {
+          requirePatch: true,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "ambient-1",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+
+      const task = await manager.createTaskFromTaskPacket(packet, tempDir);
+      expect(task.state).toBe("unclaimed");
+      expect(task.mode).toBe("ai");
+      expect(task.repo).toBe("repo-name");
+      expect(task.source_repo_path).toBe("/Users/test/dev/repo-name");
+      expect(task.host).toBe("remote");
+      expect(task.agent).toBe("codex");
+      expect(task.branch).toBe("feature/ambient");
+
+      const filePath = join(tempDir, `task-${task.id}.md`);
+      const content = await manager.readTask(filePath);
+      expect(content.id).toBe(task.id);
+      const rawFile = await readFile(filePath, "utf-8");
+      expect(rawFile).toContain("- filesystem: workspace_write");
+      expect(rawFile).toContain("- network: limited");
+      expect(rawFile).toContain("- git: branch_write");
+      expect(rawFile).toContain("- require_patch: true");
+      expect(rawFile).toContain("- require_test_results: false");
     });
   });
 

@@ -12,6 +12,10 @@ import type {
 } from "@symphony/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
+import {
+  MockReadOnlyConnectorSource,
+  MockConnectorRegistry,
+} from "../index.js";
 import type { Orchestrator } from "../orchestrator.js";
 import type { SubAgentManager } from "../sub-agent-manager.js";
 import type { TaskMarkdownManager } from "../task-markdown-manager.js";
@@ -64,8 +68,14 @@ function createMockDeps(): ApiDeps {
     } as unknown as Orchestrator,
     taskManager: {
       listTasks: vi.fn().mockResolvedValue([sampleTask]),
+      createTaskFromTaskPacket: vi.fn().mockResolvedValue({
+        ...sampleTask,
+        id: "packet-task-1",
+        state: "unclaimed",
+      }),
     } as unknown as TaskMarkdownManager,
     tasksDir: "/tmp/tasks",
+    agentRunnerType: "mock",
   };
 }
 
@@ -99,6 +109,229 @@ describe("API", () => {
       expect(res.status).toBe(500);
       const body = await res.json();
       expect(body.error).toBeDefined();
+    });
+  });
+
+  describe("Read-only connector endpoints", () => {
+    it("lists configured read-only connectors", async () => {
+      const connectorConfigStore = {
+        list: vi.fn().mockReturnValue([
+          {
+            id: "work-email-default",
+            connector: "email",
+            boundary: "work",
+            accountId: "work-email-primary",
+            label: "Work Email",
+            enabled: true,
+            modes: ["read", "draft"],
+            source: "default",
+          },
+        ]),
+        upsert: vi.fn(),
+        replace: vi.fn(),
+      };
+      const app = createApp({
+        ...deps,
+        connectorRegistry: new MockConnectorRegistry(),
+        connectorConfigStore,
+      });
+
+      const res = await app.request("/api/v1/connectors/read-only?boundary=work");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.connectors.length).toBeGreaterThan(0);
+      expect(body.connectors[0].accountIds).toContain("work-email-primary");
+    });
+
+    it("ingests records from a read-only connector source", async () => {
+      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const connectorConfigStore = {
+        list: vi.fn().mockReturnValue([
+          {
+            id: "work-email-default",
+            connector: "email",
+            boundary: "work",
+            accountId: "work-email-primary",
+            label: "Work Email",
+            enabled: true,
+            modes: ["read", "draft"],
+            source: "default",
+          },
+        ]),
+        upsert: vi.fn(),
+        replace: vi.fn(),
+      };
+      const app = createApp({
+        ...deps,
+        ambientStore,
+        connectorRegistry: new MockConnectorRegistry(),
+        connectorConfigStore,
+        readOnlyConnectorSource: new MockReadOnlyConnectorSource([
+          {
+            id: "email-1",
+            kind: "email",
+            accountId: "work-email-primary",
+            capturedAt: "2026-04-03T00:00:00Z",
+            text: "Review release note and summarize response points",
+            title: "Release note",
+          },
+        ]),
+      });
+
+      const res = await app.request("/api/v1/connectors/read-only/email/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: "work-email-primary" }),
+      });
+
+      expect(res.status).toBe(202);
+      const body = await res.json();
+      expect(body.ingested).toHaveLength(1);
+      expect(ambientStore.listTasks("work")).toHaveLength(1);
+    });
+
+    it("rejects ingest when connector configuration is disabled", async () => {
+      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const connectorConfigStore = {
+        list: vi.fn().mockReturnValue([
+          {
+            id: "work-email-default",
+            connector: "email",
+            boundary: "work",
+            accountId: "work-email-primary",
+            label: "Work Email",
+            enabled: false,
+            modes: ["read"],
+            source: "default",
+          },
+        ]),
+        upsert: vi.fn(),
+        replace: vi.fn(),
+      };
+      const app = createApp({
+        ...deps,
+        ambientStore,
+        connectorRegistry: new MockConnectorRegistry(),
+        connectorConfigStore,
+        readOnlyConnectorSource: new MockReadOnlyConnectorSource(),
+      });
+
+      const res = await app.request("/api/v1/connectors/read-only/email/ingest", {
+        method: "POST",
+      });
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe("Ambient control-plane endpoint", () => {
+    it("returns ambient control-plane snapshot", async () => {
+      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      ambientStore.saveTask({
+        id: "ambient-1",
+        boundary: "work",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:1",
+          capturedAt: "2026-01-01T00:00:00.000Z",
+        },
+        original: { text: "Reply draft" },
+        state: { kind: "enriched", approvalStatus: "needs_review" },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.7,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        audit: {
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+      const connectorConfigStore = {
+        list: vi.fn().mockReturnValue([
+          {
+            id: "work-email-default",
+            connector: "email",
+            boundary: "work",
+            accountId: "work-email-primary",
+            label: "Work Email",
+            enabled: true,
+            modes: ["read", "draft"],
+            source: "default",
+          },
+        ]),
+        upsert: vi.fn(),
+        replace: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore, connectorConfigStore });
+      const res = await app.request("/api/v1/ambient/control-plane?boundary=work");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.selectedBoundary).toBe("work");
+      expect(body.ambientTasks).toHaveLength(1);
+      expect(body.connectorConfigurations).toHaveLength(1);
+      expect(body.approvalQueue).toHaveLength(1);
+    });
+  });
+
+  describe("Connector configuration endpoints", () => {
+    it("lists connector configurations", async () => {
+      const connectorConfigStore = {
+        list: vi.fn().mockReturnValue([
+          {
+            id: "work-email-default",
+            connector: "email",
+            boundary: "work",
+            accountId: "work-email-primary",
+            label: "Work Email",
+            enabled: true,
+            modes: ["read", "draft"],
+            source: "default",
+          },
+        ]),
+        upsert: vi.fn(),
+        replace: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, connectorConfigStore });
+      const res = await app.request("/api/v1/connectors/configurations?boundary=work");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.configurations).toHaveLength(1);
+      expect(connectorConfigStore.list).toHaveBeenCalledWith("work");
+    });
+
+    it("upserts connector configuration", async () => {
+      const connectorConfigStore = {
+        list: vi.fn(),
+        upsert: vi.fn().mockImplementation((configuration) => configuration),
+        replace: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, connectorConfigStore });
+      const res = await app.request("/api/v1/connectors/configurations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "work-email-default",
+          connector: "email",
+          boundary: "work",
+          accountId: "work-email-primary",
+          label: "Work Email",
+          enabled: true,
+          modes: ["read", "draft"],
+          source: "user",
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(connectorConfigStore.upsert).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -658,6 +891,7 @@ describe("API", () => {
       };
       const ambientStore = {
         listTasks: vi.fn().mockReturnValue([sampleAmbientTask]),
+        getTask: vi.fn(),
         saveTask: vi.fn(),
         listShortTermMemory: vi.fn(),
         saveShortTermMemory: vi.fn(),
@@ -678,6 +912,7 @@ describe("API", () => {
     it("should reject invalid boundary query", async () => {
       const ambientStore = {
         listTasks: vi.fn(),
+        getTask: vi.fn(),
         saveTask: vi.fn(),
         listShortTermMemory: vi.fn(),
         saveShortTermMemory: vi.fn(),
@@ -687,6 +922,311 @@ describe("API", () => {
 
       const app = createApp({ ...deps, ambientStore });
       const res = await app.request("/api/v1/ambient/tasks?boundary=bad");
+
+      expect(res.status).toBe(400);
+    });
+
+    it("should ingest ambient tasks from free-form text", async () => {
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: "Reply to thread @work\nPersonal errand @private",
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.ok).toBe(true);
+      expect(body.tasks).toHaveLength(2);
+      expect(body.tasks[0].boundary).toBe("work");
+      expect(body.tasks[1].boundary).toBe("private");
+      expect(ambientStore.saveTask).toHaveBeenCalledTimes(2);
+      expect(ambientStore.saveShortTermMemory).toHaveBeenCalledTimes(2);
+    });
+
+    it("should route ambient ingest using metadata when text is ambiguous", async () => {
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: "Latest thread update",
+          connector: "line_works",
+          accountId: "work-line-works-primary",
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.tasks[0].boundary).toBe("work");
+      expect(body.tasks[0].source.kind).toBe("line_works");
+    });
+
+    it("should reject invalid ambient ingest payloads", async () => {
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: "" }),
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("should approve an ambient task with explicit boundary", async () => {
+      const sampleAmbientTask: AmbientTask = {
+        id: "ambient-approve-1",
+        boundary: "ambiguous",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:approve",
+          capturedAt: "2026-01-01T00:00:00.000Z",
+        },
+        original: { text: "Need routing" },
+        state: {
+          kind: "awaiting_review",
+          approvalStatus: "needs_review",
+        },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.4,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        audit: {
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn().mockReturnValue(sampleAmbientTask),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks/ambient-approve-1/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ boundary: "work" }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.task.boundary).toBe("work");
+      expect(body.task.state.approvalStatus).toBe("auto");
+    });
+
+    it("should reject approving ambiguous tasks without boundary", async () => {
+      const sampleAmbientTask: AmbientTask = {
+        id: "ambient-approve-2",
+        boundary: "ambiguous",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:approve2",
+          capturedAt: "2026-01-01T00:00:00.000Z",
+        },
+        original: { text: "Need routing" },
+        state: {
+          kind: "awaiting_review",
+          approvalStatus: "needs_review",
+        },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.4,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        audit: {
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn().mockReturnValue(sampleAmbientTask),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks/ambient-approve-2/approve", {
+        method: "POST",
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("should route ingest using metadata signals", async () => {
+      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const app = createApp({ ...deps, ambientStore });
+
+      const res = await app.request("/api/v1/ambient/tasks/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: "Read the latest thread",
+          connector: "email",
+          accountId: "work-email-primary",
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.tasks[0].boundary).toBe("work");
+      expect(body.tasks[0].source.kind).toBe("email");
+    });
+
+    it("should dispatch an ambient task through executor queue", async () => {
+      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      ambientStore.saveTask({
+        id: "ambient-dispatch-1",
+        boundary: "work",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:dispatch",
+          capturedAt: "2026-01-01T00:00:00.000Z",
+        },
+        original: { text: "Implement feature", title: "Implement feature" },
+        state: {
+          kind: "enriched",
+          approvalStatus: "auto",
+        },
+        enrichment: {
+          summary: "Implement feature and tests",
+          nextActions: ["implement", "test", "verify"],
+          relatedLinks: [],
+          confidence: 0.8,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        audit: {
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+      const executorQueue = {
+        enqueue: vi.fn(),
+        listPackets: vi.fn().mockReturnValue([]),
+        saveResult: vi.fn(),
+        listResults: vi.fn().mockReturnValue([]),
+      };
+
+      const app = createApp({ ...deps, ambientStore, executorQueue });
+      const res = await app.request(
+        "/api/v1/ambient/tasks/ambient-dispatch-1/dispatch",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            repoPath: "/tmp/repo",
+            branch: "feature/ambient",
+          }),
+        },
+      );
+
+      expect(res.status).toBe(202);
+      const body = await res.json();
+      expect(body.task.state.kind).toBe("dispatched");
+      expect(body.packet.repo.path).toBe("/tmp/repo");
+      expect(executorQueue.enqueue).toHaveBeenCalledTimes(1);
+      expect(deps.orchestrator.refresh).toHaveBeenCalled();
+    });
+
+    it("rejects ambient dispatch when runtime runner is not allowed", async () => {
+      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      ambientStore.saveTask({
+        id: "ambient-dispatch-2",
+        boundary: "work",
+        source: {
+          kind: "todo_text",
+          sourceId: "todo:dispatch2",
+          capturedAt: "2026-01-01T00:00:00.000Z",
+        },
+        original: { text: "Implement feature", title: "Implement feature" },
+        state: { kind: "enriched", approvalStatus: "auto" },
+        enrichment: {
+          summary: "Implement feature and tests",
+          nextActions: ["implement", "test", "verify"],
+          relatedLinks: [],
+          confidence: 0.8,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        audit: {
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+      const executorQueue = {
+        enqueue: vi.fn(),
+        listPackets: vi.fn().mockReturnValue([]),
+        saveResult: vi.fn(),
+        listResults: vi.fn().mockReturnValue([]),
+      };
+
+      const app = createApp({
+        ...deps,
+        ambientStore,
+        executorQueue,
+        agentRunnerType: "claude-code",
+      });
+      const res = await app.request(
+        "/api/v1/ambient/tasks/ambient-dispatch-2/dispatch",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            repoPath: "/tmp/repo",
+            branch: "feature/ambient",
+          }),
+        },
+      );
 
       expect(res.status).toBe(400);
     });
@@ -706,6 +1246,7 @@ describe("API", () => {
       };
       const ambientStore = {
         listTasks: vi.fn(),
+        getTask: vi.fn(),
         saveTask: vi.fn(),
         listShortTermMemory: vi.fn().mockReturnValue([sampleEntry]),
         saveShortTermMemory: vi.fn(),
@@ -738,6 +1279,7 @@ describe("API", () => {
       };
       const ambientStore = {
         listTasks: vi.fn(),
+        getTask: vi.fn(),
         saveTask: vi.fn(),
         listShortTermMemory: vi.fn(),
         saveShortTermMemory: vi.fn(),
@@ -754,6 +1296,76 @@ describe("API", () => {
       const body = await res.json();
       expect(body.entries).toHaveLength(1);
       expect(body.entries[0].id).toBe("ltm-1");
+    });
+
+    it("should create short-term memory entries", async () => {
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/memory/short-term", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          boundary: "work",
+          kind: "task_context",
+          content: "recent task state",
+          sourceRefs: ["ambient-1"],
+          taskId: "ambient-1",
+        }),
+      });
+
+      expect(res.status).toBe(201);
+      expect(ambientStore.saveShortTermMemory).toHaveBeenCalledTimes(1);
+      const body = await res.json();
+      expect(body.entry.boundary).toBe("work");
+    });
+
+    it("should promote short-term memory entries", async () => {
+      const sampleShortTerm: ShortTermMemoryEntry = {
+        id: "stm-1",
+        boundary: "work",
+        kind: "task_context",
+        content: "recent context",
+        sourceRefs: ["ambient-1"],
+        taskId: "ambient-1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        expiresAt: "2026-01-02T00:00:00.000Z",
+      };
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn().mockReturnValue([sampleShortTerm]),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn().mockReturnValue([]),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/memory/promote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entryIds: ["stm-1"],
+          fact: "recent context is stable",
+          kind: "rule_fact",
+        }),
+      });
+
+      expect(res.status).toBe(201);
+      expect(ambientStore.saveLongTermMemory).toHaveBeenCalledTimes(1);
+      const body = await res.json();
+      expect(body.entry.boundary).toBe("work");
+      expect(body.entry.promotedFrom).toEqual(["stm-1"]);
     });
   });
 
@@ -819,11 +1431,76 @@ describe("API", () => {
       });
       expect(postRes.status).toBe(202);
       expect(executorQueue.enqueue).toHaveBeenCalledWith(packet);
+      expect(
+        deps.taskManager.createTaskFromTaskPacket,
+      ).toHaveBeenCalledWith(packet, "/tmp/tasks");
+      expect(deps.orchestrator.refresh).toHaveBeenCalled();
 
       const listRes = await app.request("/api/v1/executor/packets?boundary=work");
       expect(listRes.status).toBe(200);
       const listBody = await listRes.json();
       expect(listBody.packets).toHaveLength(1);
+    });
+
+    it("rejects task packets when configured runner is not allowed", async () => {
+      const packet: TaskPacket = {
+        packetId: "packet-runtime-mismatch",
+        boundary: "work",
+        requester: "work_crew",
+        executionTarget: "remote",
+        repo: { path: "/tmp/repo" },
+        objective: {
+          title: "Investigate repo",
+          description: "Investigate files",
+          successCriteria: [],
+        },
+        context: {
+          summary: "Investigate files",
+          relevantFacts: [],
+          relatedLinks: [],
+        },
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        permissions: {
+          filesystem: "workspace_write",
+          network: "limited",
+          git: "branch_write",
+          externalComms: "forbidden",
+        },
+        tools: {
+          allow: ["codex"],
+        },
+        outputs: {
+          requirePatch: true,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "ambient-1",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+      const executorQueue = {
+        enqueue: vi.fn(),
+        listPackets: vi.fn().mockReturnValue([]),
+        saveResult: vi.fn(),
+        listResults: vi.fn().mockReturnValue([]),
+      };
+
+      const app = createApp({
+        ...deps,
+        executorQueue,
+        agentRunnerType: "claude-code",
+      });
+      const postRes = await app.request("/api/v1/executor/packets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+      });
+
+      expect(postRes.status).toBe(400);
     });
 
     it("should accept and list executor results", async () => {

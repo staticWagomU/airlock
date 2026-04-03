@@ -5,6 +5,8 @@ export interface CliOverrides {
   inboxPath?: string;
   tasksDir?: string;
   workflowPath?: string;
+  ambientStorePath?: string;
+  connectorConfigStorePath?: string;
   port?: number;
   agentRunner?: string;
 }
@@ -24,6 +26,8 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
       inboxPath: "",
       tasksDir: "",
       workflowPath: process.env.SYMPHONY_WORKFLOW_PATH ?? "./WORKFLOW.md",
+      ambientStorePath: process.env.SYMPHONY_AMBIENT_STORE_PATH,
+      connectorConfigStorePath: process.env.SYMPHONY_CONNECTOR_CONFIG_STORE_PATH,
       port: process.env.SYMPHONY_PORT
         ? Number(process.env.SYMPHONY_PORT)
         : undefined,
@@ -51,6 +55,12 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
     ...(overrides.inboxPath && { inboxPath: overrides.inboxPath }),
     ...(overrides.tasksDir && { tasksDir: overrides.tasksDir }),
     ...(overrides.workflowPath && { workflowPath: overrides.workflowPath }),
+    ...(overrides.ambientStorePath && {
+      ambientStorePath: overrides.ambientStorePath,
+    }),
+    ...(overrides.connectorConfigStorePath && {
+      connectorConfigStorePath: overrides.connectorConfigStorePath,
+    }),
     ...(overrides.port !== undefined && { port: overrides.port }),
     ...(overrides.agentRunner && {
       agentRunner: overrides.agentRunner as ServerConfig["agentRunner"],
@@ -116,6 +126,8 @@ export function loadConfigFromEnv(
     inboxPath,
     tasksDir,
     workflowPath,
+    ambientStorePath: env.SYMPHONY_AMBIENT_STORE_PATH,
+    connectorConfigStorePath: env.SYMPHONY_CONNECTOR_CONFIG_STORE_PATH,
     port,
     agentRunner,
   };

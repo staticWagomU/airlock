@@ -18,6 +18,9 @@ import {
   makeTask,
 } from "./test-helpers.js";
 
+/** Drain fire-and-forget microtasks (workerAttempt is not awaited by dispatch). */
+const drainAsync = () => new Promise<void>((r) => setTimeout(r, 0));
+
 describe("Orchestrator", () => {
   let deps: OrchestratorDeps;
   let monitor: ReturnType<typeof createMockMonitor>;
@@ -306,6 +309,7 @@ describe("Orchestrator", () => {
 
       const orchestrator = new Orchestrator(deps);
       await orchestrator.refresh();
+      await drainAsync();
 
       // Verify task is running
       let snapshot = orchestrator.getSnapshot();
@@ -673,6 +677,7 @@ describe("Orchestrator", () => {
 
       const orchestrator = new Orchestrator(localDeps);
       await orchestrator.refresh();
+      await drainAsync();
 
       // Now mark as completed
       (
@@ -1550,6 +1555,7 @@ describe("Orchestrator", () => {
       orchestrator.on("event", (e: ServerEvent) => events.push(e));
 
       await orchestrator.refresh();
+      await drainAsync();
 
       // Should emit unclaimed -> claimed and claimed -> running
       const statusUpdates = events.filter(
@@ -1602,6 +1608,7 @@ describe("Orchestrator", () => {
       orchestrator.on("event", (e: ServerEvent) => events.push(e));
 
       await orchestrator.refresh();
+      await drainAsync();
 
       // Complete the task
       (
@@ -1650,6 +1657,7 @@ describe("Orchestrator", () => {
       orchestrator.on("event", (e: ServerEvent) => events.push(e));
 
       await orchestrator.refresh();
+      await drainAsync();
 
       // Fail the task
       (

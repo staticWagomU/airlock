@@ -1,9 +1,25 @@
 import type { TaskMarkdown } from "@symphony/shared";
 import type { WorkerRegistry } from "./worker-registry.js";
+import type { WorkerInfo } from "@symphony/shared";
 
 export interface DispatchTarget {
   type: "local" | "remote";
   workerId?: string; // only for remote
+}
+
+function normalizeCapability(value: string): string {
+  if (value === "claude") return "claude-code";
+  return value;
+}
+
+function workerSupportsTask(worker: WorkerInfo, task: TaskMarkdown): boolean {
+  if (!task.agent || task.agent.trim() === "") {
+    return true;
+  }
+
+  const required = normalizeCapability(task.agent.trim());
+  const capabilities = new Set(worker.capabilities.map(normalizeCapability));
+  return capabilities.has(required);
 }
 
 /**
@@ -30,9 +46,23 @@ export function resolveDispatchTarget(
     return { type: "local" };
   }
 
+  // Synthetic remote host used by task-packet dispatch:
+  // send to any active worker when a specific hostname is not required.
+  if (task.host === "remote") {
+    const activeWorker = registry.getActiveWorkers().find(
+      (worker) =>
+        worker.status === "active" && workerSupportsTask(worker, task),
+    );
+    return activeWorker
+      ? { type: "remote", workerId: activeWorker.workerId }
+      : null;
+  }
+
   // Remote dispatch: find active workers for the specified host
   const workers = registry.getWorkersForHost(task.host);
-  const activeWorker = workers.find((w) => w.status === "active");
+  const activeWorker = workers.find(
+    (w) => w.status === "active" && workerSupportsTask(w, task),
+  );
 
   if (!activeWorker) {
     // No active worker available for this host; task stays unclaimed

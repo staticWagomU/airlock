@@ -14,6 +14,10 @@ interface PromptContext extends Record<string, unknown> {
   available_tools: string[];
 }
 
+export interface PromptBuildOptions {
+  availableTools?: string[];
+}
+
 export class PromptBuilder {
   private memoryStore?: MemoryStore;
   private tools: AgentTool[];
@@ -34,6 +38,7 @@ export class PromptBuilder {
     task: TaskMarkdown,
     template: string,
     attempt?: number,
+    options?: PromptBuildOptions,
   ): Promise<string> {
     let memory = "";
     if (this.memoryStore) {
@@ -51,7 +56,7 @@ export class PromptBuilder {
       workingDir: task.workspace,
     };
 
-    const availableTools = this.tools.map((t) => t.name);
+    const availableTools = options?.availableTools ?? this.tools.map((t) => t.name);
 
     const context: PromptContext = {
       task,
