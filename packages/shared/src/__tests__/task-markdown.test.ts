@@ -103,5 +103,90 @@ describe("TaskMarkdown", () => {
         }),
       ).toThrow();
     });
+
+    describe("source_ambient_task_id", () => {
+      it("should accept a task with source_ambient_task_id", () => {
+        const result = taskMarkdownSchema.parse({
+          ...validTask,
+          source_ambient_task_id: "ambient-abc123",
+        });
+        expect(result.source_ambient_task_id).toBe("ambient-abc123");
+      });
+
+      it("should accept a task without source_ambient_task_id (optional)", () => {
+        const result = taskMarkdownSchema.parse(validTask);
+        expect(result.source_ambient_task_id).toBeUndefined();
+      });
+
+      it("should reject empty string for source_ambient_task_id", () => {
+        expect(() =>
+          taskMarkdownSchema.parse({
+            ...validTask,
+            source_ambient_task_id: "",
+          }),
+        ).toThrow();
+      });
+    });
+
+    describe("source_type", () => {
+      it("should accept source_type 'inbox'", () => {
+        const result = taskMarkdownSchema.parse({
+          ...validTask,
+          source_type: "inbox",
+        });
+        expect(result.source_type).toBe("inbox");
+      });
+
+      it("should accept source_type 'ambient'", () => {
+        const result = taskMarkdownSchema.parse({
+          ...validTask,
+          source_type: "ambient",
+        });
+        expect(result.source_type).toBe("ambient");
+      });
+
+      it("should accept source_type 'manual'", () => {
+        const result = taskMarkdownSchema.parse({
+          ...validTask,
+          source_type: "manual",
+        });
+        expect(result.source_type).toBe("manual");
+      });
+
+      it("should accept a task without source_type (optional)", () => {
+        const result = taskMarkdownSchema.parse(validTask);
+        expect(result.source_type).toBeUndefined();
+      });
+
+      it("should reject invalid source_type", () => {
+        expect(() =>
+          taskMarkdownSchema.parse({
+            ...validTask,
+            source_type: "unknown",
+          }),
+        ).toThrow();
+      });
+    });
+
+    describe("serialization round-trip with new fields", () => {
+      it("should preserve source_ambient_task_id and source_type through parse", () => {
+        const input = {
+          ...validTask,
+          source_ambient_task_id: "ambient-xyz789",
+          source_type: "ambient" as const,
+        };
+        const result = taskMarkdownSchema.parse(input);
+        expect(result.source_ambient_task_id).toBe("ambient-xyz789");
+        expect(result.source_type).toBe("ambient");
+      });
+
+      it("should preserve backward compatibility - existing tasks without new fields still parse", () => {
+        const legacyTask = { ...validTask };
+        const result = taskMarkdownSchema.parse(legacyTask);
+        expect(result.id).toBe(validTask.id);
+        expect(result.source_ambient_task_id).toBeUndefined();
+        expect(result.source_type).toBeUndefined();
+      });
+    });
   });
 });

@@ -417,4 +417,166 @@ describe("TaskMarkdownManager", () => {
       expect(task1.id).not.toBe(task2.id);
     });
   });
+
+  describe("source_type population", () => {
+    it("should set source_type to 'inbox' when creating from InboxEntry", async () => {
+      const entry: InboxEntry = {
+        description: "Test inbox source type",
+        repo: "test-repo",
+        mode: "ai",
+        raw: "Test inbox source type @repo:test-repo @ai",
+      };
+
+      const task = await manager.createTaskFromInboxEntry(entry, tempDir);
+      expect(task.source_type).toBe("inbox");
+    });
+
+    it("should set source_type to 'ambient' when creating from TaskPacket", async () => {
+      const packet: TaskPacket = {
+        packetId: "packet-src-type",
+        boundary: "work",
+        requester: "work_crew",
+        executionTarget: "local",
+        repo: { path: "/Users/test/dev/my-repo" },
+        objective: {
+          title: "Test source type",
+          description: "Verify source_type is set",
+          successCriteria: [],
+        },
+        context: {
+          summary: "Testing source_type field",
+          relevantFacts: [],
+          relatedLinks: [],
+        },
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        permissions: {
+          filesystem: "workspace_write",
+          network: "none",
+          git: "branch_write",
+          externalComms: "forbidden",
+        },
+        tools: { allow: ["claude_code"] },
+        outputs: {
+          requirePatch: false,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "ambient-source-type-test",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+
+      const task = await manager.createTaskFromTaskPacket(packet, tempDir);
+      expect(task.source_type).toBe("ambient");
+    });
+
+    it("should persist source_type through write/read cycle", async () => {
+      const entry: InboxEntry = {
+        description: "Persist test",
+        raw: "Persist test",
+        mode: "ai",
+      };
+
+      const task = await manager.createTaskFromInboxEntry(entry, tempDir);
+      const filePath = join(tempDir, `task-${task.id}.md`);
+      const readBack = await manager.readTask(filePath);
+      expect(readBack.source_type).toBe("inbox");
+    });
+  });
+
+  describe("source_ambient_task_id population", () => {
+    it("should set source_ambient_task_id from packet provenance.taskId", async () => {
+      const packet: TaskPacket = {
+        packetId: "packet-backref",
+        boundary: "work",
+        requester: "work_crew",
+        executionTarget: "local",
+        repo: { path: "/Users/test/dev/backref-repo" },
+        objective: {
+          title: "Test back-reference",
+          description: "Verify source_ambient_task_id is populated",
+          successCriteria: [],
+        },
+        context: {
+          summary: "Testing back-reference",
+          relevantFacts: [],
+          relatedLinks: [],
+        },
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        permissions: {
+          filesystem: "workspace_write",
+          network: "none",
+          git: "branch_write",
+          externalComms: "forbidden",
+        },
+        tools: { allow: ["claude_code"] },
+        outputs: {
+          requirePatch: false,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "ambient-backref-123",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+
+      const task = await manager.createTaskFromTaskPacket(packet, tempDir);
+      expect(task.source_ambient_task_id).toBe("ambient-backref-123");
+    });
+
+    it("should persist source_ambient_task_id through write/read cycle", async () => {
+      const packet: TaskPacket = {
+        packetId: "packet-persist-backref",
+        boundary: "private",
+        requester: "private_crew",
+        executionTarget: "local",
+        repo: { path: "/Users/test/dev/persist-repo" },
+        objective: {
+          title: "Persist back-reference",
+          description: "Verify persistence",
+          successCriteria: [],
+        },
+        context: {
+          summary: "Persistence test",
+          relevantFacts: [],
+          relatedLinks: [],
+        },
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        permissions: {
+          filesystem: "read_only",
+          network: "none",
+          git: "read_only",
+          externalComms: "forbidden",
+        },
+        tools: { allow: ["shell"] },
+        outputs: {
+          requirePatch: false,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "ambient-persist-456",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      };
+
+      const task = await manager.createTaskFromTaskPacket(packet, tempDir);
+      const filePath = join(tempDir, `task-${task.id}.md`);
+      const readBack = await manager.readTask(filePath);
+      expect(readBack.source_ambient_task_id).toBe("ambient-persist-456");
+    });
+
+    it("should not set source_ambient_task_id for inbox entries", async () => {
+      const entry: InboxEntry = {
+        description: "No backref",
+        raw: "No backref",
+        mode: "human",
+      };
+
+      const task = await manager.createTaskFromInboxEntry(entry, tempDir);
+      expect(task.source_ambient_task_id).toBeUndefined();
+    });
+  });
 });

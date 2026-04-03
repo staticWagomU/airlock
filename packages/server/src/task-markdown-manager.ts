@@ -203,6 +203,7 @@ export class TaskMarkdownManager {
     const task: TaskMarkdown = {
       id,
       source_line: entry.raw,
+      source_type: "inbox",
       state: "pending_triage",
       mode: entry.mode ?? "human",
       repo: entry.repo ?? "",
@@ -242,6 +243,8 @@ export class TaskMarkdownManager {
       id,
       source_line: `[packet:${packet.packetId}] ${packet.objective.title}`,
       source_repo_path: packet.repo.path,
+      source_ambient_task_id: packet.provenance.taskId,
+      source_type: "ambient",
       required_tools: [...packet.tools.allow],
       required_filesystem: packet.permissions.filesystem,
       required_network: packet.permissions.network,

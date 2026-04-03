@@ -6,10 +6,14 @@ import {
   taskStateSchema,
 } from "./task-state.js";
 
+export type TaskMarkdownSourceType = "inbox" | "ambient" | "manual";
+
 export interface TaskMarkdown {
   id: string;
   source_line: string;
   source_repo_path?: string;
+  source_ambient_task_id?: string;
+  source_type?: TaskMarkdownSourceType;
   required_tools?: string[];
   required_filesystem?: "read_only" | "workspace_write";
   required_network?: "none" | "limited" | "normal";
@@ -29,10 +33,14 @@ export interface TaskMarkdown {
   lease_token: string | null;
 }
 
+export const taskMarkdownSourceTypeSchema = z.enum(["inbox", "ambient", "manual"]);
+
 export const taskMarkdownSchema = z.object({
   id: z.string().min(1),
   source_line: z.string(),
   source_repo_path: z.string().min(1).optional(),
+  source_ambient_task_id: z.string().min(1).optional(),
+  source_type: taskMarkdownSourceTypeSchema.optional(),
   required_tools: z.array(z.string()).optional(),
   required_filesystem: z.enum(["read_only", "workspace_write"]).optional(),
   required_network: z.enum(["none", "limited", "normal"]).optional(),
