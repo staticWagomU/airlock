@@ -1,0 +1,271 @@
+import { describe, expect, it } from "vitest";
+import { actionPolicyRuleSchema } from "../ambient-policy.js";
+import { longTermMemoryEntrySchema, shortTermMemoryEntrySchema } from "../ambient-memory.js";
+import { ambientTaskSchema } from "../ambient-task.js";
+import { boundarySchema } from "../boundary.js";
+import { connectorCapabilitySchema } from "../connector-capability.js";
+import { executorResultSchema } from "../executor-result.js";
+import { taskPacketSchema } from "../task-packet.js";
+
+describe("Ambient domain schemas", () => {
+  it("validates boundaries", () => {
+    expect(boundarySchema.parse("work")).toBe("work");
+    expect(boundarySchema.parse("private")).toBe("private");
+    expect(() => boundarySchema.parse("unknown")).toThrow();
+  });
+
+  it("validates connector capabilities", () => {
+    const result = connectorCapabilitySchema.parse({
+      connector: "email",
+      boundary: "work",
+      modes: ["read", "draft"],
+    });
+    expect(result.modes).toEqual(["read", "draft"]);
+  });
+
+  it("validates action policy rules", () => {
+    const result = actionPolicyRuleSchema.parse({
+      boundary: "work",
+      target: "email_send",
+      level: "review",
+      note: "human-triggered only",
+    });
+    expect(result.level).toBe("review");
+  });
+
+  it("validates ambient task shape", () => {
+    const result = ambientTaskSchema.parse({
+      id: "task-ambient-001",
+      boundary: "work",
+      source: {
+        kind: "todo_text",
+        sourceId: "todo:1",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: {
+        text: "返信が必要そうなSlackを整理する",
+        title: "Slack返信確認",
+      },
+      state: {
+        kind: "enriched",
+        approvalStatus: "needs_review",
+      },
+      enrichment: {
+        summary: "関連スレッドを確認して返信草案を作る",
+        goal: "返信に必要な情報を整理する",
+        dueDateCandidate: "2026-04-04T09:00:00Z",
+        nextActions: ["該当スレッド確認", "返信案作成"],
+        relatedLinks: ["https://example.com/thread/123"],
+        replyDraft: "承知しました。確認して本日中に返信します。",
+        researchMemo: "過去の同種依頼を参照",
+        confidence: 0.86,
+        generatedAt: "2026-04-03T00:01:00Z",
+      },
+      evidence: [
+        {
+          sourceKind: "slack",
+          sourceRef: "slack://channel/thread-123",
+          excerpt: "今日中に確認お願いできますか",
+          rationale: "返信要求と締切候補の根拠",
+        },
+      ],
+      memoryRefs: {
+        shortTerm: ["stm-1"],
+        longTerm: ["ltm-1"],
+      },
+      dispatch: {
+        preferredExecution: "local",
+        localJobId: "job-local-1",
+      },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:02:00Z",
+      },
+    });
+
+    expect(result.boundary).toBe("work");
+    expect(result.enrichment.confidence).toBeCloseTo(0.86);
+  });
+
+  it("rejects ambient task confidence out of range", () => {
+    expect(() =>
+      ambientTaskSchema.parse({
+        id: "task-ambient-002",
+        boundary: "private",
+        source: {
+          kind: "manual",
+          sourceId: "manual:1",
+          capturedAt: "2026-04-03T00:00:00Z",
+        },
+        original: {
+          text: "新しいタスク",
+        },
+        state: {
+          kind: "new",
+          approvalStatus: "auto",
+        },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 1.5,
+        },
+        evidence: [],
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        dispatch: {
+          preferredExecution: "none",
+        },
+        audit: {
+          createdAt: "2026-04-03T00:00:00Z",
+          updatedAt: "2026-04-03T00:00:00Z",
+        },
+      }),
+    ).toThrow();
+  });
+
+  it("validates memory schemas", () => {
+    expect(
+      shortTermMemoryEntrySchema.parse({
+        id: "stm-001",
+        boundary: "work",
+        kind: "communication_context",
+        content: "Slackで返信待ち",
+        sourceRefs: ["slack://thread/1"],
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+        expiresAt: "2026-04-10T00:00:00Z",
+      }).kind,
+    ).toBe("communication_context");
+
+    expect(
+      longTermMemoryEntrySchema.parse({
+        id: "ltm-001",
+        boundary: "private",
+        kind: "project_fact",
+        fact: "家計簿リポジトリは monorepo 構成",
+        sourceRefs: ["task://123"],
+        observedCount: 2,
+        promotedFrom: ["stm-001"],
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      }).observedCount,
+    ).toBe(2);
+  });
+
+  it("validates task packets", () => {
+    const result = taskPacketSchema.parse({
+      packetId: "packet-001",
+      boundary: "work",
+      requester: "work_crew",
+      executionTarget: "remote",
+      repo: {
+        path: "/tmp/repo",
+        branch: "feature/ambient",
+      },
+      objective: {
+        title: "実装補助",
+        description: "返信案作成のために設定読み取り箇所を調査する",
+        successCriteria: ["設定箇所を特定する", "関連ファイルを要約する"],
+      },
+      context: {
+        summary: "仕事Slack返信の背景確認",
+        relevantFacts: ["今日中の返信が必要", "設定の参照元を知りたい"],
+        relatedLinks: ["https://example.com/ticket/42"],
+      },
+      memoryRefs: {
+        shortTerm: ["stm-1"],
+        longTerm: [],
+      },
+      permissions: {
+        filesystem: "workspace_write",
+        network: "limited",
+        git: "branch_write",
+        externalComms: "forbidden",
+      },
+      tools: {
+        allow: ["codex", "shell", "tests"],
+      },
+      outputs: {
+        requirePatch: false,
+        requireSummary: true,
+        requireTestResults: true,
+      },
+      provenance: {
+        taskId: "task-ambient-001",
+        createdAt: "2026-04-03T00:00:00Z",
+      },
+    });
+
+    expect(result.executionTarget).toBe("remote");
+    expect(result.tools.allow).toContain("codex");
+  });
+
+  it("rejects ambiguous boundary in task packet", () => {
+    expect(() =>
+      taskPacketSchema.parse({
+        packetId: "packet-002",
+        boundary: "ambiguous",
+        requester: "work_crew",
+        executionTarget: "local",
+        repo: { path: "/tmp/repo" },
+        objective: {
+          title: "bad packet",
+          description: "should fail",
+          successCriteria: [],
+        },
+        context: {
+          summary: "bad",
+          relevantFacts: [],
+          relatedLinks: [],
+        },
+        memoryRefs: {
+          shortTerm: [],
+          longTerm: [],
+        },
+        permissions: {
+          filesystem: "read_only",
+          network: "none",
+          git: "read_only",
+          externalComms: "forbidden",
+        },
+        tools: { allow: [] },
+        outputs: {
+          requirePatch: false,
+          requireSummary: true,
+          requireTestResults: false,
+        },
+        provenance: {
+          taskId: "task-ambient-002",
+          createdAt: "2026-04-03T00:00:00Z",
+        },
+      }),
+    ).toThrow();
+  });
+
+  it("validates executor results", () => {
+    const result = executorResultSchema.parse({
+      packetId: "packet-001",
+      boundary: "private",
+      executionTarget: "local",
+      status: "succeeded",
+      summary: "差分調査と要約を完了",
+      patchRef: "patch://packet-001",
+      verificationResults: [
+        {
+          name: "unit tests",
+          status: "passed",
+          details: "3 tests passed",
+        },
+      ],
+      followUps: ["必要なら PR 作成前に human review"],
+      approvalRequired: true,
+      startedAt: "2026-04-03T00:00:00Z",
+      finishedAt: "2026-04-03T00:10:00Z",
+    });
+
+    expect(result.status).toBe("succeeded");
+    expect(result.approvalRequired).toBe(true);
+  });
+});
