@@ -177,6 +177,37 @@ export {
   sanitizeConnectorModes,
 } from "./connector-capability.js";
 export {
+  type ClawProfile,
+  clawProfileSchema,
+} from "./claw-profile.js";
+export {
+  type ConnectorBinding,
+  connectorBindingSchema,
+} from "./connector-binding.js";
+export {
+  type CredentialScope,
+  credentialScopeSchema,
+  type CredentialStorage,
+  credentialStorageSchema,
+} from "./credential-scope.js";
+export {
+  type ExecutionApprovalPolicy,
+  executionApprovalPolicySchema,
+  type ExecutionProfile,
+  executionProfileSchema,
+  type RunnerAdapter,
+  runnerAdapterSchema,
+  type SandboxPolicy,
+  sandboxPolicySchema,
+} from "./execution-profile.js";
+export {
+  BUILT_IN_TOOLS,
+  type ToolRegistryEntry,
+  toolRegistryEntrySchema,
+  type ToolSafetyClass,
+  toolSafetyClassSchema,
+} from "./tool-registry.js";
+export {
   type ExecutionArtifacts,
   executionArtifactsSchema,
   type ExecutorCompletionState,
