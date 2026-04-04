@@ -91,7 +91,7 @@ describe("AmbientReviewPanel", () => {
     );
 
     fireEvent.click(screen.getByText("Approve"));
-    fireEvent.click(screen.getByText("Approve Work"));
+    fireEvent.click(screen.getByText("仕事 Work"));
     fireEvent.click(screen.getAllByText("Hold")[0]!);
     fireEvent.click(screen.getAllByText("Reject")[0]!);
 

@@ -1,4 +1,5 @@
 import type { AmbientTask, Boundary } from "@symphony/shared";
+import { BoundaryBadge } from "./BoundaryBadge.js";
 import { Card } from "./Card.js";
 
 export interface AmbientTaskListProps {
@@ -7,10 +8,16 @@ export interface AmbientTaskListProps {
   onBoundaryChange: (boundary: Boundary) => void;
 }
 
-const BOUNDARY_OPTIONS: { label: string; value: Boundary }[] = [
-  { label: "Work", value: "work" },
-  { label: "Private", value: "private" },
-  { label: "Ambiguous", value: "ambiguous" },
+const BOUNDARY_OPTIONS: {
+  label: string;
+  value: Boundary;
+  activeBg: string;
+  activeBorder: string;
+  activeText: string;
+}[] = [
+  { label: "Work", value: "work", activeBg: "#EBF0F7", activeBorder: "#93B5E1", activeText: "#4A6FA5" },
+  { label: "Private", value: "private", activeBg: "#FEF0EF", activeBorder: "#F2918C", activeText: "#C4635E" },
+  { label: "Ambiguous", value: "ambiguous", activeBg: "#FFF8EE", activeBorder: "#FFD6A5", activeText: "#B8860B" },
 ];
 
 const APPROVAL_LABELS: Record<AmbientTask["state"]["approvalStatus"], string> = {
@@ -27,20 +34,32 @@ export function AmbientTaskList({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        {BOUNDARY_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            className={`rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer ${
-              selectedBoundary === opt.value
-                ? "border-[#93B5E1] bg-[#F0F6FF] text-[#374151]"
-                : "border-[#E5E7EB] bg-transparent text-[#9CA3AF] hover:bg-[#F0F6FF]"
-            }`}
-            onClick={() => onBoundaryChange(opt.value)}
-          >
-            {opt.label}
-          </button>
-        ))}
+        {BOUNDARY_OPTIONS.map((opt) => {
+          const isActive = selectedBoundary === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? ""
+                  : "border-[#E5E7EB] bg-transparent text-[#9CA3AF] hover:bg-[#F0F6FF]"
+              }`}
+              style={
+                isActive
+                  ? {
+                      backgroundColor: opt.activeBg,
+                      borderColor: opt.activeBorder,
+                      color: opt.activeText,
+                    }
+                  : undefined
+              }
+              onClick={() => onBoundaryChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {tasks.length === 0 ? (
@@ -65,8 +84,11 @@ export function AmbientTaskList({
                 </span>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#9CA3AF]">
-                <span>{task.boundary}</span>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#9CA3AF]">
+                <BoundaryBadge
+                  boundary={task.boundary}
+                  confidence={task.classification?.boundaryConfidence}
+                />
                 <span aria-hidden="true">·</span>
                 <span>{task.state.kind}</span>
                 <span aria-hidden="true">·</span>
