@@ -5,3 +5,6 @@ refferencies/
 web-app-dist/
 release/
 .symphony-data/
+
+.claude/settings.local.json
+.claude/worktrees/

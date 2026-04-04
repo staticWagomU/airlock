@@ -22,6 +22,13 @@ agent:
   max_retry_backoff_ms: 300000
 ---
 
+> [!IMPORTANT]
+> この `WORKFLOW.md` は主に executor / 実行基盤向けのワークフロープロンプトです。
+> プロダクト全体の運用境界、権限方針、Work / Private / Ambiguous の正本は
+> [ambient-agent-runtime-spec.md](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/ambient-agent-runtime-spec.md)
+> を参照してください。
+> この文書の内容が正本仕様と衝突する場合は、`ambient-agent-runtime-spec.md` を優先します。
+
 You are working on task `{{ task.id }}`: {{ task.source_line }}
 
 {% if attempt %}

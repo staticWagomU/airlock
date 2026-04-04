@@ -4,6 +4,14 @@ Status: Draft v1
 Date: 2026-03-27
 参考実装: OpenClaw, Yagi, Symphony (Elixir)
 
+> [!IMPORTANT]
+> この文書は実行基盤や参考実装の設計メモを多く含む過去設計資料です。
+> プロダクト全体の現行正本は
+> [ambient-agent-runtime-spec.md](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/ambient-agent-runtime-spec.md)
+> です。
+> 特に Work / Private / Ambiguous の境界、承認マトリクス、記憶方針、Local Control Plane /
+> Shared Coding Executor の責務分離については、こちらではなく正本仕様を優先してください。
+
 ---
 
 ## 1. 設計の目的
