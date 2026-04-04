@@ -13,12 +13,15 @@
 - `AmbientTask` / memory / `TaskPacket` schema はある
 - `AmbientRouter` / `AmbientIntakeEvent` はある
 - `WorkCrew` / `PrivateCrew` / `AmbiguousDesk` の最小責務分離はある
+- `ambient-agent-runtime-spec.md` に「境界は固定し、その内側の profile / connector / credential / provider / tool / executor を抽象化する」方針を追加した
 - ambient task / memory / connector config は server-side SQLite に保存される
 - ambient store / connector config store は boundary ごとに物理分離されている
 - Web は Electron bridge がなくても server の control-plane snapshot を読める
 - `TaskPacket` は redaction / policy validation / runtime validation を一部行う
 - remote dispatch は worker capability と task の `agent/network/git/filesystem/tools` を照合する
 - read-only connector は mock source / file source から ambient ingest できる
+- `LLMProviderConfig` / `ModelRef` の型はあるが、runtime の provider / profile abstraction には未接続
+- connector / LLM credential は env resolver 中心で、profile-aware な `CredentialScope` にはなっていない
 
 ## Remaining Work
 
@@ -32,6 +35,7 @@ spec の中核価値（§2.1）と設計原則（§3）に直結するもの。
 - Ambiguous タスクのレビューワークフロー — §4.2 Ambiguous Desk の責務
 - Enrichment / Evidence の表示 — §10.1 タスクデータモデル、§2.1 中核価値
 - Long-term メモリ昇格の承認 UI — §11.4 昇格条件「ユーザー確認」
+- 抽象化レイヤの導入 — §16 抽象化方針
 
 ### B. spec に沿うが必須ではない（運用判断）
 
@@ -72,6 +76,74 @@ spec に記載がない、または spec が意図的に未確定としている
   `ConnectorOperationError` で種別/操作/プロファイルを型付きで報告。API ingest エンドポイントに統合済み (HTTP 403)。
   関連:
   [packages/server/src/connectors/capability-aware-connector-source.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/connectors/capability-aware-connector-source.ts)
+
+## 1.5 Abstracted Runtime Layers
+
+spec §16 に基づき、`boundary` は固定しつつ、その内側の実装層を抽象化する。
+
+- [x] `ClawProfile` の共有スキーマを定義する
+  完了:
+  `clawProfileSchema` を `packages/shared/src/claw-profile.ts` に定義。
+  profileId, boundary, displayName, executionProfileId, credentialScopeId, connectorBindingIds, memoryScopeId, isDefault を持つ。
+  12テスト追加。
+  関連:
+  [packages/shared/src/claw-profile.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/claw-profile.ts)
+
+- [x] control plane snapshot を profile-aware に拡張する
+  完了:
+  `AmbientControlPlaneSnapshot` に `selectedProfile`, `availableProfiles`, `executionProfiles` を追加。
+  関連:
+  [packages/shared/src/ambient-control-plane.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/ambient-control-plane.ts)
+
+- [x] `ExecutionProfile` スキーマを導入する
+  完了:
+  `executionProfileSchema` を `packages/shared/src/execution-profile.ts` に定義。
+  runnerAdapter, defaultModelRef, sandboxPolicy, approvalPolicy, allowedTools, max*Permission, preferredTarget を持つ。
+  18テスト追加。
+  関連:
+  [packages/shared/src/execution-profile.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/execution-profile.ts)
+
+- [x] `CredentialScope` スキーマと resolver contract を導入する
+  完了:
+  `credentialScopeSchema` を `packages/shared/src/credential-scope.ts` に定義。
+  scopeId, boundary, profileId, providerOrConnectorKind, accountIdentity, preferredStorage, envPrefix, configPath を持つ。
+  13テスト追加。
+  関連:
+  [packages/shared/src/credential-scope.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/credential-scope.ts)
+
+- [x] `ConnectorBinding` を `ConnectorConfiguration` から分離する
+  完了:
+  `connectorBindingSchema` を `packages/shared/src/connector-binding.ts` に定義。
+  bindingId, connectorKind, boundary, accountId, workspaceId, label, allowedProfiles, allowedModes, enabled を持つ。
+  13テスト追加。
+  関連:
+  [packages/shared/src/connector-binding.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/connector-binding.ts)
+
+- [x] tool を capability つき registry として再定義する
+  完了:
+  `toolRegistryEntrySchema` と `BUILT_IN_TOOLS` 定数を `packages/shared/src/tool-registry.ts` に定義。
+  toolId, displayName, safetyClass, canPatch, canTest, canExecuteCode, requiresNetwork, requiresFilesystem, requiresGit を持つ。
+  claude_code, codex, shell, tests の4エントリを定義。22テスト追加。
+  関連:
+  [packages/shared/src/tool-registry.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/tool-registry.ts)
+
+- [ ] provider abstraction を runtime に接続する
+  既存の `LLMProviderConfig` / `ModelRef` を、runner 選択・model 選択・usage monitor に実際に使う。
+  triage 用 LLM と coding 用 LLM を別 profile で指定可能にする。
+  関連:
+  [packages/shared/src/llm-provider.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/llm-provider.ts)
+  [packages/server/src/index.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/index.ts)
+
+- [ ] process-wide `agentRunner` 依存を profile-aware dispatch に置き換える
+  現状の `mock | claude-code | codex` グローバル選択を、task/profile ごとの execution profile 解決に移行する。
+  関連:
+  [packages/server/src/index.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/index.ts)
+  [packages/server/src/task-packet-runtime-policy.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/task-packet-runtime-policy.ts)
+
+- [ ] `TaskPacket` に抽象化参照を入れるか判断する
+  `execution_profile_ref` / `credential_scope_ref` を追加するかは未確定事項として扱い、導入するなら redaction と packet 契約を更新する。
+  関連:
+  [ambient-agent-runtime-spec.md](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/ambient-agent-runtime-spec.md)
 
 ## 2. Packet Enforcement
 
@@ -164,60 +236,86 @@ spec に記載がない、または spec が意図的に未確定としている
 
 spec §6.4 分離要件 + §4.2 Ambiguous Desk + §3.1「境界を先に定義する」
 
-- [ ] Work / Private / Ambiguous 境界の視覚的インジケーターをタスクリストに追加する
-  バックエンドの `TaskClassification` は定義済み。UI 側でバッジやカラーで区別する。
-  関連: `packages/shared/src/task-classification.ts`
+- [x] Work / Private / Ambiguous 境界の視覚的インジケーターをタスクリストに追加する
+  完了:
+  `BoundaryBadge` コンポーネントを作成。Work(青)/Private(コーラル)/Ambiguous(オレンジ) の色分けバッジ。
+  confidence に応じてボーダースタイルを変化 (high=solid, medium=dashed, low=dotted)。
+  `AmbientTaskList` と `AmbientReviewPanel` に統合。11テスト追加。
+  関連:
+  [packages/ui/src/BoundaryBadge.tsx](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/ui/src/BoundaryBadge.tsx)
 
-- [ ] Ambiguous タスク専用レビューパネルを拡充する
-  手動分類ボタン（Work/Private）、信頼度の上書き。
-  既存: `packages/ui/src/AmbientReviewPanel.tsx`（基本実装のみ）
+- [x] Ambiguous タスク専用レビューパネルを拡充する
+  完了:
+  `AmbientReviewPanel` に BoundaryBadge、分類情報表示、境界色のピル型ボタン（仕事 Work / 私用 Private）を追加。
+  関連:
+  [packages/ui/src/AmbientReviewPanel.tsx](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/ui/src/AmbientReviewPanel.tsx)
 
 ## 7. Enrichment / Evidence 表示（分類: A）
 
 spec §10.1 タスクデータモデル + §2.1「必要な文脈を付与する」
 
-- [ ] Enrichment / Evidence 表示 UI を作成する
-  タスクのソースリンク、要約、次アクション候補、信頼度スコアを表示。
-  spec §10.2 により AI 追記は enrichment フィールドに限定されるため、この UI がないと補足情報が見えない。
+- [x] Enrichment / Evidence 表示 UI を作成する
+  完了:
+  `EnrichmentPanel` (要約、ゴール、期日候補、次アクション、関連リンク、返信ドラフト、調査メモ、信頼度)、
+  `EvidenceList` (ソース種別バッジ付きエビデンス一覧)、
+  `TaskDetailPanel` (統合詳細パネル) を作成。30テスト追加。
+  関連:
+  [packages/ui/src/EnrichmentPanel.tsx](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/ui/src/EnrichmentPanel.tsx)
+  [packages/ui/src/EvidenceList.tsx](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/ui/src/EvidenceList.tsx)
+  [packages/ui/src/TaskDetailPanel.tsx](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/ui/src/TaskDetailPanel.tsx)
 
 ## 8. Long-term メモリ昇格 UI（分類: A）
 
 spec §11.4「ユーザー確認」が昇格条件の一つ
 
-- [ ] Long-term メモリ昇格の承認 UI を作成する
-  Short-term → Long-term への昇格候補を一覧し、承認/却下する画面。
-  `AmbientStore.listPromotionCandidates()` は実装済み。
+- [x] Long-term メモリ昇格の承認 UI を作成する
+  完了:
+  `MemoryPromotionPanel` コンポーネントを作成。昇格候補一覧、信頼度バー、boundary バッジ、承認/却下ボタン。
+  `AmbientStore.listPromotionCandidates()` と連携。11テスト追加。
+  関連:
+  [packages/ui/src/MemoryPromotionPanel.tsx](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/ui/src/MemoryPromotionPanel.tsx)
 
 ## 9. Reconciliation Engine — Worker リカバリ（分類: B）
 
 spec は障害回復を規定していないが、リモート実行の信頼性に直結する。
 
-- [ ] `reconcileWorkerHealth()` を実装する
-  Worker の heartbeat タイムアウトを検知し、切断された Worker のタスクを回収して retry_queued に戻す。
-  関連: `packages/server/src/reconciliation-engine.ts`
+- [x] `reconcileWorkerHealth()` を実装する
+  完了（以前のスプリントで実装済み — TODO.md の更新漏れ）:
+  `ReconciliationEngine.reconcileWorkerHealth()` で 90 秒の heartbeat タイムアウトを検知し、
+  切断 Worker のリースを revoke してタスクを回収。テスト済み。
+  関連:
+  [packages/server/src/reconciliation-engine.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/reconciliation-engine.ts)
 
-- [ ] `reconcileExpiredLeases()` を実装する
-  `LeaseManager.collectExpired()` を呼び出し、期限切れリースのタスクを回収・再ディスパッチする。
-  関連: `packages/server/src/reconciliation-engine.ts`, `packages/server/src/lease-manager.ts`
+- [x] `reconcileExpiredLeases()` を実装する
+  完了（以前のスプリントで実装済み — TODO.md の更新漏れ）:
+  `LeaseManager.collectExpired()` で期限切れリースを収集し再ディスパッチ。テスト済み。
+  関連:
+  [packages/server/src/reconciliation-engine.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/reconciliation-engine.ts)
+  [packages/server/src/lease-manager.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/lease-manager.ts)
 
 ## 10. その他 B 項目（分類: B）
 
 - [ ] 境界別タスクフィルター — 「Work のみ」「Private のみ」「Ambiguous のみ」で絞り込み
 - [ ] 実行監査ログ — 各実行でどの TaskPacket が使われたかを記録。§6.4 の監査ログ分離要件に関連
 - [ ] Connector 認証フロー UI — 環境変数でも動くが UX 改善。Gmail / Slack / Calendar / LINE WORKS
+- [ ] profile 切り替え UI — boundary 配下の複数 Claw を切り替える。仕様上は profile-aware control plane の UX 改善
+- [ ] provider / model 切り替え UI — profile ごとの ExecutionProfile を編集する。仕様上は runtime 抽象化の UX 改善
 
 ---
 
 ## Suggested Priority
 
-1. **境界の可視化とレビュー**（§6）— spec の設計原則「境界を先に定義する」の UI 反映
-2. **Enrichment / Evidence 表示**（§7）— spec の中核価値「文脈を付与する」の可視化
-3. **Long-term メモリ昇格 UI**（§8）— spec が要求する「ユーザー確認」の実現
-4. **Reconciliation Engine**（§9）— リモート実行の信頼性
-5. **その他 B 項目**（§10）— 運用判断で必要になったら
+1. ~~**抽象化レイヤの基礎型**（§1.5）~~ — 完了: 型定義 + テスト 78件
+2. **process-wide 実装の profile-aware 化**（§1.5）— runner / provider / tool / credential 解決の置換 ← 次の優先
+3. ~~**境界の可視化とレビュー**（§6）~~ — 完了: BoundaryBadge + レビューパネル拡充
+4. ~~**Enrichment / Evidence 表示**（§7）~~ — 完了: EnrichmentPanel + EvidenceList + TaskDetailPanel
+5. ~~**Long-term メモリ昇格 UI**（§8）~~ — 完了: MemoryPromotionPanel
+6. ~~**Reconciliation Engine**（§9）~~ — 以前のスプリントで完了済み
+7. **その他 B 項目**（§10）— 運用判断で必要になったら
 
 補足:
 
 - C 項目（Worker ダッシュボード、Electron Worker モード、Task Packet 可視化、AI Enrichment 高度化、運用 CLI）は spec スコープ外のため TODO から除外した
 - 将来必要になった場合は spec の改訂とあわせて再追加する
 - `TODO.md` の完了済み項目や順序は、今後も仕様に合わせて遠慮なく書き換える
+- `boundary` 自体を任意 namespace に抽象化する項目は、spec §16 に反するため TODO に入れない
