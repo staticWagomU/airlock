@@ -1,4 +1,4 @@
-import type { ShortTermMemoryKind } from "@symphony/shared";
+import type { ShortTermMemoryKind } from "@airlock/shared";
 import { useState } from "react";
 import { Button } from "./Button.js";
 import { Card } from "./Card.js";

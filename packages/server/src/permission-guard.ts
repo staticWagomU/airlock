@@ -2,7 +2,7 @@ import type {
   AgentTool,
   TaskPacketPermissions,
   TaskPacketTools,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 /**
  * Error thrown when a runtime operation violates TaskPacket permissions.

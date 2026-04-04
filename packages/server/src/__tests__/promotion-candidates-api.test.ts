@@ -1,4 +1,4 @@
-import type { PromotionCandidate } from "@symphony/shared";
+import type { PromotionCandidate } from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
 import type { Orchestrator } from "../orchestrator.js";

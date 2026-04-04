@@ -1,4 +1,4 @@
-import type { RetryEntry, TaskMarkdown } from "@symphony/shared";
+import type { RetryEntry, TaskMarkdown } from "@airlock/shared";
 
 export interface RetryManagerDeps {
   maxRetryBackoffMs: number;

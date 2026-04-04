@@ -1,4 +1,4 @@
-import type { Boundary } from "@symphony/shared";
+import type { Boundary } from "@airlock/shared";
 import type { ReadOnlyConnectorKind } from "./read-only-connector.js";
 
 export interface ReadOnlyConnectorRecord {

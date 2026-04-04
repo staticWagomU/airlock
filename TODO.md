@@ -132,7 +132,7 @@ spec §16 に基づき、`boundary` は固定しつつ、その内側の実装�
 - [x] provider abstraction を runtime に接続する
   完了:
   `createAgentRunnerFromProfile()` で ExecutionProfile の runnerAdapter と defaultModelRef を runner 作成時に使用。
-  config-loader に SYMPHONY_EXECUTION_PROFILES 環境変数を追加。
+  config-loader に AIRLOCK_EXECUTION_PROFILES 環境変数を追加。
   関連:
   [packages/shared/src/llm-provider.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/llm-provider.ts)
   [packages/server/src/agent-runner-factory.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/agent-runner-factory.ts)

@@ -13,7 +13,7 @@ import type {
   ConnectorConfiguration,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 const AMBIENT_TASK_BOUNDARIES: Boundary[] = ["work", "private", "ambiguous"];
 

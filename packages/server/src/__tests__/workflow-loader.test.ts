@@ -41,7 +41,7 @@ describe("loadWorkflow", () => {
   let tempDir: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-wf-test-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-wf-test-"));
   });
 
   afterEach(async () => {
@@ -93,7 +93,7 @@ describe("loadWorkflow", () => {
     const result = await loadWorkflow(filePath);
     expect(result.config.polling.interval_ms).toBe(5000);
     expect(result.config.agent.max_concurrent_agents).toBe(10);
-    expect(result.config.workspace.root).toBe("~/symphony-workspaces/");
+    expect(result.config.workspace.root).toBe("~/airlock-workspaces/");
   });
 
   it("should reject invalid config", async () => {
@@ -118,7 +118,7 @@ describe("loadWorkflow edge cases", () => {
   let tempDir: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-wf-edge-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-wf-edge-"));
   });
 
   afterEach(async () => {

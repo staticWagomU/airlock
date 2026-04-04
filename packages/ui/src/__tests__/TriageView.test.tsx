@@ -1,4 +1,4 @@
-import type { TriageResult } from "@symphony/shared";
+import type { TriageResult } from "@airlock/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TriageView } from "../TriageView.js";

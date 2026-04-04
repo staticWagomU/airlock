@@ -37,21 +37,21 @@ try {
 if (values.help) {
   console.log(
     `
-Symphony — Personal Ambient Coding Orchestrator
+Airlock — Personal Ambient Coding Orchestrator
 
-Usage: symphony [options]
+Usage: airlock [options]
 
 Options:
   -h, --help           Show this help message
   -v, --version        Show version
-  --inbox <path>       Path to inbox.txt (env: SYMPHONY_INBOX_PATH)
-  --tasks-dir <path>   Path to tasks directory (env: SYMPHONY_TASKS_DIR)
-  --workflow <path>    Path to WORKFLOW.md (env: SYMPHONY_WORKFLOW_PATH)
-  --ambient-store <path> Path to ambient store sqlite (env: SYMPHONY_AMBIENT_STORE_PATH)
-  --connector-config-store <path> Path to connector config sqlite (env: SYMPHONY_CONNECTOR_CONFIG_STORE_PATH)
-  --read-only-connector-data <dir> Path to directory of <connector>.json files (env: SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR)
-  -p, --port <number>  Server port (env: SYMPHONY_PORT, default: 3000)
-  --agent-runner <type> Agent runner: mock|claude-code|codex (env: SYMPHONY_AGENT_RUNNER)
+  --inbox <path>       Path to inbox.txt (env: AIRLOCK_INBOX_PATH)
+  --tasks-dir <path>   Path to tasks directory (env: AIRLOCK_TASKS_DIR)
+  --workflow <path>    Path to WORKFLOW.md (env: AIRLOCK_WORKFLOW_PATH)
+  --ambient-store <path> Path to ambient store sqlite (env: AIRLOCK_AMBIENT_STORE_PATH)
+  --connector-config-store <path> Path to connector config sqlite (env: AIRLOCK_CONNECTOR_CONFIG_STORE_PATH)
+  --read-only-connector-data <dir> Path to directory of <connector>.json files (env: AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR)
+  -p, --port <number>  Server port (env: AIRLOCK_PORT, default: 3000)
+  --agent-runner <type> Agent runner: mock|claude-code|codex (env: AIRLOCK_AGENT_RUNNER)
 
 Environment variables override defaults. CLI arguments override environment variables.
   `.trim(),
@@ -87,7 +87,7 @@ const server = createServer(config);
 
 // Graceful shutdown
 function shutdown() {
-  console.log("\nShutting down Symphony server...");
+  console.log("\nShutting down Airlock server...");
   server
     .stop()
     .then(() => {
@@ -107,7 +107,7 @@ process.on("SIGTERM", shutdown);
 server
   .start()
   .then(() => {
-    console.log(`Symphony server started on port ${config.port ?? 3000}`);
+    console.log(`Airlock server started on port ${config.port ?? 3000}`);
     console.log(`  Agent Runner: ${config.agentRunner ?? "mock"}`);
     console.log(
       `  Triage LLM: ${config.triage?.openaiApiKey ? "OpenAI" : "rule-based"}`,
@@ -124,6 +124,6 @@ server
     );
   })
   .catch((err) => {
-    console.error("Failed to start Symphony server:", err);
+    console.error("Failed to start Airlock server:", err);
     process.exit(1);
   });

@@ -9,7 +9,7 @@ import type {
   WorkerTaskComplete,
   WorkerTaskFailed,
   WorkerTaskProgress,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { LeaseManager } from "./lease-manager.js";
 import type { WorkerRegistry } from "./worker-registry.js";
 

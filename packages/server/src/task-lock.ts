@@ -1,4 +1,4 @@
-import type { TaskLock } from "@symphony/shared";
+import type { TaskLock } from "@airlock/shared";
 
 interface LockEntry {
   holder: string;

@@ -25,7 +25,7 @@ import {
   type TokenUsage,
   type TriageResult,
   type WorkflowConfig,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import {
   type AgentRunnerConfig,
   createAgentRunnerFromProfile,

@@ -1,4 +1,4 @@
-import type { AgentTool, Boundary, MemoryStore } from "@symphony/shared";
+import type { AgentTool, Boundary, MemoryStore } from "@airlock/shared";
 import type { AmbientStore } from "./ambient-store.js";
 import { syncMemoryEntryToAmbient } from "./memory-bridge.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";

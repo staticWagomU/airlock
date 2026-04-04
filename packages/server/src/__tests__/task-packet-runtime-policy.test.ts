@@ -1,4 +1,4 @@
-import type { ExecutionProfile, TaskPacket } from "@symphony/shared";
+import type { ExecutionProfile, TaskPacket } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import {
   selectTaskAgentFromPacket,

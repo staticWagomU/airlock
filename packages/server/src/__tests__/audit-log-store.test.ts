@@ -1,4 +1,4 @@
-import type { AuditLogEntry } from "@symphony/shared";
+import type { AuditLogEntry } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAuditLogStore } from "../audit-log-store.js";
 

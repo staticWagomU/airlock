@@ -1,4 +1,4 @@
-import type { WorkerRegistration } from "@symphony/shared";
+import type { WorkerRegistration } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkerRegistry } from "../worker-registry.js";
 

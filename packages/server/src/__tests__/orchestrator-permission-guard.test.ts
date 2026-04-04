@@ -1,4 +1,4 @@
-import type { ServerEvent } from "@symphony/shared";
+import type { ServerEvent } from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AmbientMonitor } from "../ambient-monitor.js";
 import { Orchestrator, type OrchestratorDeps } from "../orchestrator.js";

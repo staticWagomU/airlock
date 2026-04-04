@@ -1,4 +1,4 @@
-import type { AmbientTask } from "@symphony/shared";
+import type { AmbientTask } from "@airlock/shared";
 import { BoundaryBadge } from "./BoundaryBadge.js";
 import { Card } from "./Card.js";
 

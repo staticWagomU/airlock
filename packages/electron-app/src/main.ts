@@ -1,5 +1,5 @@
 /**
- * Symphony Electron メインプロセス
+ * Airlock Electron メインプロセス
  *
  * - BrowserWindow 作成
  * - System Tray（常駐）
@@ -27,7 +27,7 @@ import type {
   ConnectorConfiguration,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { LocalControlPlane } from "./local-control-plane.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,7 +45,7 @@ export interface ElectronAppConfig {
 }
 
 export const DEFAULT_CONFIG: ElectronAppConfig = {
-  serverUrl: process.env.SYMPHONY_SERVER_URL ?? "http://localhost:3000",
+  serverUrl: process.env.AIRLOCK_SERVER_URL ?? "http://localhost:3000",
   enableTray: true,
   enableGlobalShortcuts: true,
   enableNotifications: true,
@@ -144,7 +144,7 @@ function getControlPlaneStatePath(): string {
 function emitLocalControlPlaneState(): void {
   if (!mainWindow || !localControlPlane) return;
   mainWindow.webContents.send(
-    "symphony:local-control-plane-state",
+    "airlock:local-control-plane-state",
     localControlPlane.getSnapshot(),
   );
 }
@@ -185,9 +185,9 @@ function createTrayIcon(): Electron.NativeImage {
 
 function buildTrayTooltip(count: number): string {
   if (count > 0) {
-    return `Symphony - ${count}件の判断待ち`;
+    return `Airlock - ${count}件の判断待ち`;
   }
-  return "Symphony";
+  return "Airlock";
 }
 
 function buildTrayContextMenu(): Electron.Menu {
@@ -249,7 +249,7 @@ function createWindow(): void {
       : {}),
     minWidth: 800,
     minHeight: 600,
-    title: "Symphony",
+    title: "Airlock",
     show: false,
     webPreferences: {
       preload: join(__dirname, "preload.js"),
@@ -279,7 +279,7 @@ function createWindow(): void {
 
   mainWindow.on("ready-to-show", () => {
     // renderer にサーバー設定を送信（api-client.ts が参照する）
-    mainWindow?.webContents.send("symphony:server-config", {
+    mainWindow?.webContents.send("airlock:server-config", {
       serverUrl: config.serverUrl,
     });
     emitLocalControlPlaneState();
@@ -326,7 +326,7 @@ function buildFallbackHtml(): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Symphony</title>
+  <title>Airlock</title>
   <style>
     body {
       font-family: 'Inter', 'Noto Sans JP', sans-serif;
@@ -347,7 +347,7 @@ function buildFallbackHtml(): string {
 </head>
 <body>
   <div class="loading">
-    <p>Symphony を読み込み中...</p>
+    <p>Airlock を読み込み中...</p>
     <p style="font-size: 0.85em;">Web アプリが起動していません。pnpm dev で開発サーバーを起動してください。</p>
   </div>
 </body>
@@ -375,7 +375,7 @@ function showAndFocusWindow(): void {
 function registerGlobalShortcuts(): void {
   if (!config.enableGlobalShortcuts) return;
 
-  // CommandOrControl+Shift+S で Symphony ウィンドウを表示 / フォーカス
+  // CommandOrControl+Shift+S で Airlock ウィンドウを表示 / フォーカス
   globalShortcut.register("CommandOrControl+Shift+S", () => {
     showAndFocusWindow();
   });
@@ -394,7 +394,7 @@ function showTriageNotification(count: number): void {
   if (!Notification.isSupported()) return;
 
   const notification = new Notification({
-    title: "Symphony",
+    title: "Airlock",
     body: `${count}件の新しいタスク`,
   });
 
@@ -412,7 +412,7 @@ function showTaskCompletedNotification(taskId: string): void {
   if (!Notification.isSupported()) return;
 
   const notification = new Notification({
-    title: "Symphony",
+    title: "Airlock",
     body: `タスク完了: ${taskId}`,
   });
 

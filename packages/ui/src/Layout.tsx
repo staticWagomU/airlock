@@ -27,7 +27,7 @@ export function Layout({ children, currentView, onNavigate }: LayoutProps) {
       {/* Sidebar - desktop */}
       <aside className="hidden w-56 shrink-0 border-r border-[#E5E7EB] bg-[#F0F6FF] md:block">
         <div className="p-6">
-          <h1 className="text-lg font-semibold text-[#374151]">Symphony</h1>
+          <h1 className="text-lg font-semibold text-[#374151]">Airlock</h1>
           <p className="mt-1 text-xs text-[#9CA3AF]">Ambient Orchestrator</p>
         </div>
         <nav className="mt-2 px-3">
@@ -52,7 +52,7 @@ export function Layout({ children, currentView, onNavigate }: LayoutProps) {
       <main className="flex-1 overflow-y-auto">
         {/* Mobile header */}
         <header className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3 md:hidden">
-          <h1 className="text-base font-semibold text-[#374151]">Symphony</h1>
+          <h1 className="text-base font-semibold text-[#374151]">Airlock</h1>
         </header>
 
         <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">{children}</div>

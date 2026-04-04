@@ -1,4 +1,4 @@
-import type { WorkflowConfig } from "@symphony/shared";
+import type { WorkflowConfig } from "@airlock/shared";
 
 /**
  * Validate runtime configuration.

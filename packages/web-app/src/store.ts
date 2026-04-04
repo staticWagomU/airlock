@@ -16,12 +16,12 @@ import type {
   TaskMarkdown,
   TriageResult,
   UsageSummary,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { create } from "zustand";
 
 export type ViewId = "dashboard" | "triage" | "tasks" | "sub-agents" | "memory";
 
-export interface SymphonyStore {
+export interface AirlockStore {
   tasks: TaskMarkdown[];
   ambientTasks: AmbientTask[];
   connectorConfigurations: ConnectorConfiguration[];
@@ -76,7 +76,7 @@ export interface SymphonyStore {
   setUsageSummary: (usage: UsageSummary) => void;
 }
 
-export const useSymphonyStore = create<SymphonyStore>((set) => ({
+export const useAirlockStore = create<AirlockStore>((set) => ({
   tasks: [],
   ambientTasks: [],
   connectorConfigurations: [],

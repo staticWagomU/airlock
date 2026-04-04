@@ -1,4 +1,4 @@
-import type { AgentTool, MCPServerConfig } from "@symphony/shared";
+import type { AgentTool, MCPServerConfig } from "@airlock/shared";
 
 export interface MCPConnection {
   name: string;

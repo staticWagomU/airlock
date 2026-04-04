@@ -1,12 +1,12 @@
-import { serverEventSchema } from "@symphony/shared";
-import type { SymphonyStore } from "./store.js";
+import { serverEventSchema } from "@airlock/shared";
+import type { AirlockStore } from "./store.js";
 
 interface WsClient {
   connect: () => void;
   disconnect: () => void;
 }
 
-export function createWsClient(url: string, store: SymphonyStore): WsClient {
+export function createWsClient(url: string, store: AirlockStore): WsClient {
   let ws: WebSocket | null = null;
   let reconnectAttempt = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;

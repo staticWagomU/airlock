@@ -16,7 +16,7 @@ describe("WorkflowConfig", () => {
       ]);
       expect(result.tracker.terminal_states).toEqual(["done", "cancelled"]);
       expect(result.polling.interval_ms).toBe(5000);
-      expect(result.workspace.root).toBe("~/symphony-workspaces/");
+      expect(result.workspace.root).toBe("~/airlock-workspaces/");
       expect(result.hooks.timeout_ms).toBe(60000);
       expect(result.hooks.after_create).toBeUndefined();
       expect(result.agent.max_concurrent_agents).toBe(10);
@@ -66,7 +66,7 @@ describe("WorkflowConfig", () => {
       });
       expect(result.tracker.kind).toBe("github");
       expect(result.polling.interval_ms).toBe(3000);
-      expect(result.workspace.root).toBe("~/symphony-workspaces/");
+      expect(result.workspace.root).toBe("~/airlock-workspaces/");
       expect(result.agent.max_concurrent_agents).toBe(10);
     });
 
@@ -120,7 +120,7 @@ describe("WorkflowConfig", () => {
       });
       expect(result.memory).toEqual({
         enabled: false,
-        path: "~/.symphony/memory.json",
+        path: "~/.airlock/memory.json",
         injectIntoPrompt: true,
       });
     });
@@ -193,7 +193,7 @@ describe("WorkflowConfig", () => {
         mcp: {},
       });
       expect(result.mcp).toEqual({
-        configPath: "~/.symphony/mcp.json",
+        configPath: "~/.airlock/mcp.json",
       });
     });
 
@@ -271,7 +271,7 @@ describe("WorkflowConfig", () => {
         context: { compressThreshold: 60000 },
       });
       expect(result.memory?.enabled).toBe(true);
-      expect(result.memory?.path).toBe("~/.symphony/memory.json");
+      expect(result.memory?.path).toBe("~/.airlock/memory.json");
       expect(result.subAgents?.enabled).toBe(true);
       expect(result.subAgents?.maxConcurrent).toBe(2);
       expect(result.subAgents?.maxIterations).toBe(5);

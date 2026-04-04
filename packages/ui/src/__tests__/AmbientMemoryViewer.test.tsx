@@ -1,7 +1,7 @@
 import type {
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AmbientMemoryViewer } from "../AmbientMemoryViewer.js";

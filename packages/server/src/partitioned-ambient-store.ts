@@ -5,7 +5,7 @@ import type {
   LongTermMemoryEntry,
   PromotionCandidate,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { AmbientStore } from "./ambient-store.js";
 import {
   defaultAmbientStoreDir,

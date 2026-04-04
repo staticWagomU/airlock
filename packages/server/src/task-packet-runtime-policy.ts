@@ -1,4 +1,4 @@
-import type { ExecutionProfile, TaskPacket } from "@symphony/shared";
+import type { ExecutionProfile, TaskPacket } from "@airlock/shared";
 
 export type RuntimeAgentRunner = "mock" | "claude-code" | "codex";
 

@@ -1,4 +1,4 @@
-import type { InboxEntry } from "@symphony/shared";
+import type { InboxEntry } from "@airlock/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   LLMTriageClient,

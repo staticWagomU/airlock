@@ -1,4 +1,4 @@
-import type { ProviderUsageSnapshot, UsageSummary, UsageWindow } from "@symphony/shared";
+import type { ProviderUsageSnapshot, UsageSummary, UsageWindow } from "@airlock/shared";
 
 export interface UsageSummaryPanelProps {
   usage: UsageSummary | null;

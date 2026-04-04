@@ -5,8 +5,8 @@ import type {
   AmbientTaskSourceKind,
   Boundary,
   InboxEntry,
-} from "@symphony/shared";
-import { routeAmbientInput, type AmbientRoutingDecision } from "@symphony/shared";
+} from "@airlock/shared";
+import { routeAmbientInput, type AmbientRoutingDecision } from "@airlock/shared";
 
 function stripBoundaryTags(text: string): string {
   return text

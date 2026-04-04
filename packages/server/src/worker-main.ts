@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Symphony Worker CLI
+ * Airlock Worker CLI
  * Connects to an Orchestrator as a remote worker and executes assigned tasks.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { AgentRunner } from "@symphony/shared";
+import type { AgentRunner } from "@airlock/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import { WorkerClient } from "./worker-client.js";
@@ -21,19 +21,19 @@ const pkg = JSON.parse(
 function printHelp(): void {
   console.log(
     `
-symphony-worker - Symphony Remote Worker
+airlock-worker - Airlock Remote Worker
 
-Usage: symphony-worker [options]
+Usage: airlock-worker [options]
 
 Options:
-  --server <url>          Orchestrator WebSocket URL (env: SYMPHONY_SERVER_URL)
-  --hostname <name>       Worker hostname (env: SYMPHONY_HOSTNAME)
-  --agent-runner <type>   Agent runner type: mock|claude-code (env: SYMPHONY_AGENT_RUNNER, default: mock)
-  --network <mode>        Worker network capability: none|limited|normal (env: SYMPHONY_WORKER_NETWORK, default: normal)
-  --git <mode>            Worker git capability: read_only|branch_write (env: SYMPHONY_WORKER_GIT, default: branch_write)
-  --filesystem <mode>     Worker filesystem capability: read_only|workspace_write (env: SYMPHONY_WORKER_FILESYSTEM, default: workspace_write)
-  --max-concurrent <n>    Max concurrent tasks (env: SYMPHONY_MAX_CONCURRENT, default: 2)
-  --workspace-root <path> Root directory for workspaces (env: SYMPHONY_WORKSPACE_ROOT, default: ./workspaces)
+  --server <url>          Orchestrator WebSocket URL (env: AIRLOCK_SERVER_URL)
+  --hostname <name>       Worker hostname (env: AIRLOCK_HOSTNAME)
+  --agent-runner <type>   Agent runner type: mock|claude-code (env: AIRLOCK_AGENT_RUNNER, default: mock)
+  --network <mode>        Worker network capability: none|limited|normal (env: AIRLOCK_WORKER_NETWORK, default: normal)
+  --git <mode>            Worker git capability: read_only|branch_write (env: AIRLOCK_WORKER_GIT, default: branch_write)
+  --filesystem <mode>     Worker filesystem capability: read_only|workspace_write (env: AIRLOCK_WORKER_FILESYSTEM, default: workspace_write)
+  --max-concurrent <n>    Max concurrent tasks (env: AIRLOCK_MAX_CONCURRENT, default: 2)
+  --workspace-root <path> Root directory for workspaces (env: AIRLOCK_WORKSPACE_ROOT, default: ./workspaces)
   -h, --help              Show this help
   -v, --version           Show version
 
@@ -57,7 +57,7 @@ function createWorkerAgentRunner(type: string): AgentRunner {
         }
       }
       return new ClaudeCodeRunner({
-        cliPath: process.env.SYMPHONY_CLAUDE_CLI_PATH,
+        cliPath: process.env.AIRLOCK_CLAUDE_CLI_PATH,
         env,
       });
     }
@@ -101,44 +101,44 @@ async function main(): Promise<void> {
 
   // Resolve config from CLI args and env vars (CLI takes priority)
   const serverUrl =
-    (values.server as string | undefined) ?? process.env.SYMPHONY_SERVER_URL;
+    (values.server as string | undefined) ?? process.env.AIRLOCK_SERVER_URL;
   if (!serverUrl) {
-    console.error("Error: --server <url> or SYMPHONY_SERVER_URL is required");
+    console.error("Error: --server <url> or AIRLOCK_SERVER_URL is required");
     process.exit(1);
   }
 
   const hostname =
-    (values.hostname as string | undefined) ?? process.env.SYMPHONY_HOSTNAME;
+    (values.hostname as string | undefined) ?? process.env.AIRLOCK_HOSTNAME;
   if (!hostname) {
-    console.error("Error: --hostname <name> or SYMPHONY_HOSTNAME is required");
+    console.error("Error: --hostname <name> or AIRLOCK_HOSTNAME is required");
     process.exit(1);
   }
 
   const runnerType =
     (values["agent-runner"] as string | undefined) ??
-    process.env.SYMPHONY_AGENT_RUNNER ??
+    process.env.AIRLOCK_AGENT_RUNNER ??
     "mock";
   const maxConcurrent = Number.parseInt(
     (values["max-concurrent"] as string | undefined) ??
-      process.env.SYMPHONY_MAX_CONCURRENT ??
+      process.env.AIRLOCK_MAX_CONCURRENT ??
       "2",
     10,
   );
   const workspaceRoot =
     (values["workspace-root"] as string | undefined) ??
-    process.env.SYMPHONY_WORKSPACE_ROOT ??
+    process.env.AIRLOCK_WORKSPACE_ROOT ??
     "./workspaces";
   const networkCapability =
     (values.network as string | undefined) ??
-    process.env.SYMPHONY_WORKER_NETWORK ??
+    process.env.AIRLOCK_WORKER_NETWORK ??
     "normal";
   const gitCapability =
     (values.git as string | undefined) ??
-    process.env.SYMPHONY_WORKER_GIT ??
+    process.env.AIRLOCK_WORKER_GIT ??
     "branch_write";
   const filesystemCapability =
     (values.filesystem as string | undefined) ??
-    process.env.SYMPHONY_WORKER_FILESYSTEM ??
+    process.env.AIRLOCK_WORKER_FILESYSTEM ??
     "workspace_write";
 
   // Create agent runner based on type

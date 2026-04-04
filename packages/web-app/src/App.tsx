@@ -8,10 +8,10 @@ import type {
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
   ShortTermMemoryKind,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import {
   sanitizeConnectorConfiguration,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import {
   AgentLogPanel,
   AuditLogPanel,
@@ -34,14 +34,14 @@ import {
   TaskList,
   TriageView,
   UsageSummaryPanel,
-} from "@symphony/ui";
+} from "@airlock/ui";
 import { useEffect, useRef, useState } from "react";
 import "./app.css";
 import { apiClient } from "./api-client.js";
-import { useSymphonyStore } from "./store.js";
+import { useAirlockStore } from "./store.js";
 import { createWsClient } from "./ws-client.js";
 
-interface SymphonyBridge {
+interface AirlockBridge {
   getLocalControlPlaneState?: () => Promise<AmbientControlPlaneSnapshot | null>;
   setLocalControlPlaneBoundary?: (
     boundary: Boundary,
@@ -58,23 +58,23 @@ interface SymphonyBridge {
   ) => void;
 }
 
-function getSymphonyBridge(): SymphonyBridge | null {
+function getAirlockBridge(): AirlockBridge | null {
   const browserGlobal = globalThis as typeof globalThis & {
-    symphonyBridge?: SymphonyBridge;
+    airlockBridge?: AirlockBridge;
   };
-  return browserGlobal.symphonyBridge ?? null;
+  return browserGlobal.airlockBridge ?? null;
 }
 
 function getWsUrl(): string {
   const browserConfig = globalThis as typeof globalThis & {
-    __SYMPHONY_CONFIG__?: { serverUrl?: string };
+    __AIRLOCK_CONFIG__?: { serverUrl?: string };
   };
 
   if (
     typeof window !== "undefined" &&
-    browserConfig.__SYMPHONY_CONFIG__ != null
+    browserConfig.__AIRLOCK_CONFIG__ != null
   ) {
-    const cfg = browserConfig.__SYMPHONY_CONFIG__;
+    const cfg = browserConfig.__AIRLOCK_CONFIG__;
     if (cfg.serverUrl) {
       return `${cfg.serverUrl.replace(/^http/, "ws")}/ws`;
     }
@@ -84,60 +84,60 @@ function getWsUrl(): string {
 }
 
 export function App() {
-  const currentView = useSymphonyStore((s) => s.currentView);
-  const setView = useSymphonyStore((s) => s.setView);
-  const snapshot = useSymphonyStore((s) => s.snapshot);
-  const tasks = useSymphonyStore((s) => s.tasks);
-  const ambientTasks = useSymphonyStore((s) => s.ambientTasks);
-  const connectorConfigurations = useSymphonyStore(
+  const currentView = useAirlockStore((s) => s.currentView);
+  const setView = useAirlockStore((s) => s.setView);
+  const snapshot = useAirlockStore((s) => s.snapshot);
+  const tasks = useAirlockStore((s) => s.tasks);
+  const ambientTasks = useAirlockStore((s) => s.ambientTasks);
+  const connectorConfigurations = useAirlockStore(
     (s) => s.connectorConfigurations,
   );
-  const executorPackets = useSymphonyStore((s) => s.executorPackets);
-  const executorResults = useSymphonyStore((s) => s.executorResults);
-  const triageQueue = useSymphonyStore((s) => s.triageQueue);
-  const removeTriageItem = useSymphonyStore((s) => s.removeTriageItem);
-  const subAgents = useSymphonyStore((s) => s.subAgents);
-  const setSubAgents = useSymphonyStore((s) => s.setSubAgents);
-  const memoryEntries = useSymphonyStore((s) => s.memoryEntries);
-  const setMemoryEntries = useSymphonyStore((s) => s.setMemoryEntries);
-  const selectedBoundary = useSymphonyStore((s) => s.selectedBoundary);
-  const setSelectedBoundary = useSymphonyStore((s) => s.setSelectedBoundary);
-  const selectedMemoryTier = useSymphonyStore((s) => s.selectedMemoryTier);
-  const setSelectedMemoryTier = useSymphonyStore((s) => s.setSelectedMemoryTier);
-  const shortTermMemoryEntries = useSymphonyStore(
+  const executorPackets = useAirlockStore((s) => s.executorPackets);
+  const executorResults = useAirlockStore((s) => s.executorResults);
+  const triageQueue = useAirlockStore((s) => s.triageQueue);
+  const removeTriageItem = useAirlockStore((s) => s.removeTriageItem);
+  const subAgents = useAirlockStore((s) => s.subAgents);
+  const setSubAgents = useAirlockStore((s) => s.setSubAgents);
+  const memoryEntries = useAirlockStore((s) => s.memoryEntries);
+  const setMemoryEntries = useAirlockStore((s) => s.setMemoryEntries);
+  const selectedBoundary = useAirlockStore((s) => s.selectedBoundary);
+  const setSelectedBoundary = useAirlockStore((s) => s.setSelectedBoundary);
+  const selectedMemoryTier = useAirlockStore((s) => s.selectedMemoryTier);
+  const setSelectedMemoryTier = useAirlockStore((s) => s.setSelectedMemoryTier);
+  const shortTermMemoryEntries = useAirlockStore(
     (s) => s.shortTermMemoryEntries,
   );
-  const longTermMemoryEntries = useSymphonyStore(
+  const longTermMemoryEntries = useAirlockStore(
     (s) => s.longTermMemoryEntries,
   );
-  const setAmbientTasks = useSymphonyStore((s) => s.setAmbientTasks);
-  const setConnectorConfigurations = useSymphonyStore(
+  const setAmbientTasks = useAirlockStore((s) => s.setAmbientTasks);
+  const setConnectorConfigurations = useAirlockStore(
     (s) => s.setConnectorConfigurations,
   );
-  const setExecutorPackets = useSymphonyStore((s) => s.setExecutorPackets);
-  const setExecutorResults = useSymphonyStore((s) => s.setExecutorResults);
-  const setShortTermMemoryEntries = useSymphonyStore(
+  const setExecutorPackets = useAirlockStore((s) => s.setExecutorPackets);
+  const setExecutorResults = useAirlockStore((s) => s.setExecutorResults);
+  const setShortTermMemoryEntries = useAirlockStore(
     (s) => s.setShortTermMemoryEntries,
   );
-  const setLongTermMemoryEntries = useSymphonyStore(
+  const setLongTermMemoryEntries = useAirlockStore(
     (s) => s.setLongTermMemoryEntries,
   );
-  const approvalQueue = useSymphonyStore((s) => s.approvalQueue);
-  const ambiguousQueue = useSymphonyStore((s) => s.ambiguousQueue);
-  const setApprovalQueue = useSymphonyStore((s) => s.setApprovalQueue);
-  const setAmbiguousQueue = useSymphonyStore((s) => s.setAmbiguousQueue);
-  const selectedAmbientTaskId = useSymphonyStore((s) => s.selectedAmbientTaskId);
-  const setSelectedAmbientTaskId = useSymphonyStore((s) => s.setSelectedAmbientTaskId);
-  const promotionCandidates = useSymphonyStore((s) => s.promotionCandidates);
-  const setPromotionCandidates = useSymphonyStore((s) => s.setPromotionCandidates);
-  const agentLogs = useSymphonyStore((s) => s.agentLogs);
-  const auditLogEntries = useSymphonyStore((s) => s.auditLogEntries);
-  const setAuditLogEntries = useSymphonyStore((s) => s.setAuditLogEntries);
-  const escalations = useSymphonyStore((s) => s.escalations);
-  const clearEscalations = useSymphonyStore((s) => s.clearEscalations);
-  const usageSummary = useSymphonyStore((s) => s.usageSummary);
-  const setSnapshot = useSymphonyStore((s) => s.setSnapshot);
-  const setTasks = useSymphonyStore((s) => s.setTasks);
+  const approvalQueue = useAirlockStore((s) => s.approvalQueue);
+  const ambiguousQueue = useAirlockStore((s) => s.ambiguousQueue);
+  const setApprovalQueue = useAirlockStore((s) => s.setApprovalQueue);
+  const setAmbiguousQueue = useAirlockStore((s) => s.setAmbiguousQueue);
+  const selectedAmbientTaskId = useAirlockStore((s) => s.selectedAmbientTaskId);
+  const setSelectedAmbientTaskId = useAirlockStore((s) => s.setSelectedAmbientTaskId);
+  const promotionCandidates = useAirlockStore((s) => s.promotionCandidates);
+  const setPromotionCandidates = useAirlockStore((s) => s.setPromotionCandidates);
+  const agentLogs = useAirlockStore((s) => s.agentLogs);
+  const auditLogEntries = useAirlockStore((s) => s.auditLogEntries);
+  const setAuditLogEntries = useAirlockStore((s) => s.setAuditLogEntries);
+  const escalations = useAirlockStore((s) => s.escalations);
+  const clearEscalations = useAirlockStore((s) => s.clearEscalations);
+  const usageSummary = useAirlockStore((s) => s.usageSummary);
+  const setSnapshot = useAirlockStore((s) => s.setSnapshot);
+  const setTasks = useAirlockStore((s) => s.setTasks);
   const [selectedDispatchTaskId, setSelectedDispatchTaskId] = useState("");
   const [dispatchRepoPath, setDispatchRepoPath] = useState("");
   const [dispatchBranch, setDispatchBranch] = useState("");
@@ -188,7 +188,7 @@ export function App() {
       .then(setTasks)
       .catch(() => {});
 
-    const store = useSymphonyStore.getState();
+    const store = useAirlockStore.getState();
     const ws = createWsClient(getWsUrl(), store);
     ws.connect();
     wsRef.current = ws;
@@ -216,12 +216,12 @@ export function App() {
   }, [currentView, setMemoryEntries]);
 
   useEffect(() => {
-    const symphonyBridge = getSymphonyBridge();
-    if (!symphonyBridge?.getLocalControlPlaneState) {
+    const airlockBridge = getAirlockBridge();
+    if (!airlockBridge?.getLocalControlPlaneState) {
       return;
     }
 
-    symphonyBridge
+    airlockBridge
       .getLocalControlPlaneState()
       .then((snapshot) => {
         if (snapshot) {
@@ -230,7 +230,7 @@ export function App() {
       })
       .catch(() => {});
 
-    symphonyBridge.onLocalControlPlaneState?.((snapshot) => {
+    airlockBridge.onLocalControlPlaneState?.((snapshot) => {
       applyLocalControlPlaneSnapshot(snapshot);
     });
   }, [
@@ -244,8 +244,8 @@ export function App() {
   ]);
 
   useEffect(() => {
-    const symphonyBridge = getSymphonyBridge();
-    if (symphonyBridge?.getLocalControlPlaneState) {
+    const airlockBridge = getAirlockBridge();
+    if (airlockBridge?.getLocalControlPlaneState) {
       return;
     }
 
@@ -282,8 +282,8 @@ export function App() {
   ]);
 
   useEffect(() => {
-    const symphonyBridge = getSymphonyBridge();
-    if (symphonyBridge?.getLocalControlPlaneState) {
+    const airlockBridge = getAirlockBridge();
+    if (airlockBridge?.getLocalControlPlaneState) {
       return;
     }
 
@@ -319,8 +319,8 @@ export function App() {
       .fetchAuditLog({ boundary: selectedBoundary, limit: 50 })
       .then(setAuditLogEntries)
       .catch(() => {});
-    const symphonyBridge = getSymphonyBridge();
-    if (!symphonyBridge?.getLocalControlPlaneState) {
+    const airlockBridge = getAirlockBridge();
+    if (!airlockBridge?.getLocalControlPlaneState) {
       apiClient
         .fetchAmbientControlPlane(selectedBoundary)
         .then(applyLocalControlPlaneSnapshot)
@@ -373,10 +373,10 @@ export function App() {
   }
 
   async function handleBoundaryChange(boundary: Boundary) {
-    const symphonyBridge = getSymphonyBridge();
-    if (symphonyBridge?.setLocalControlPlaneBoundary) {
+    const airlockBridge = getAirlockBridge();
+    if (airlockBridge?.setLocalControlPlaneBoundary) {
       const snapshot =
-        await symphonyBridge.setLocalControlPlaneBoundary(boundary);
+        await airlockBridge.setLocalControlPlaneBoundary(boundary);
       if (snapshot) {
         applyLocalControlPlaneSnapshot(snapshot);
         return;
@@ -416,15 +416,15 @@ export function App() {
   }, [ambientTasks, selectedDispatchTaskId]);
 
   async function handleQuickCapture(input: string, boundary: Boundary) {
-    const symphonyBridge = getSymphonyBridge();
-    if (!symphonyBridge?.ingestTextCapture) {
+    const airlockBridge = getAirlockBridge();
+    if (!airlockBridge?.ingestTextCapture) {
       await apiClient.ingestAmbientTasks({ input, boundary });
       const snapshot = await apiClient.fetchAmbientControlPlane(selectedBoundary);
       applyLocalControlPlaneSnapshot(snapshot);
       return;
     }
 
-    const snapshot = await symphonyBridge.ingestTextCapture(input, boundary);
+    const snapshot = await airlockBridge.ingestTextCapture(input, boundary);
     if (snapshot) {
       applyLocalControlPlaneSnapshot(snapshot);
     }
@@ -434,10 +434,10 @@ export function App() {
     configuration: ConnectorConfiguration,
   ) {
     const sanitized = sanitizeConnectorConfiguration(configuration);
-    const symphonyBridge = getSymphonyBridge();
-    if (symphonyBridge?.upsertConnectorConfiguration) {
+    const airlockBridge = getAirlockBridge();
+    if (airlockBridge?.upsertConnectorConfiguration) {
       const snapshot =
-        await symphonyBridge.upsertConnectorConfiguration(sanitized);
+        await airlockBridge.upsertConnectorConfiguration(sanitized);
       if (snapshot) {
         applyLocalControlPlaneSnapshot(snapshot);
         return;
@@ -447,10 +447,10 @@ export function App() {
     apiClient
       .upsertConnectorConfiguration(sanitized)
       .then((configuration) => {
-        useSymphonyStore.getState().upsertConnectorConfiguration(configuration);
+        useAirlockStore.getState().upsertConnectorConfiguration(configuration);
       })
       .catch(() => {
-        useSymphonyStore.getState().upsertConnectorConfiguration(sanitized);
+        useAirlockStore.getState().upsertConnectorConfiguration(sanitized);
       });
   }
 
@@ -603,7 +603,7 @@ export function App() {
         <div className="space-y-6">
           <AmbientCaptureForm
             defaultBoundary={selectedBoundary}
-            enabled={Boolean(getSymphonyBridge()?.ingestTextCapture)}
+            enabled={Boolean(getAirlockBridge()?.ingestTextCapture)}
             onSubmit={handleQuickCapture}
           />
           <AmbientTaskList

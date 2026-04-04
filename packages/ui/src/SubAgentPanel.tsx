@@ -1,4 +1,4 @@
-import type { SubAgentTask } from "@symphony/shared";
+import type { SubAgentTask } from "@airlock/shared";
 import { useState } from "react";
 import { Card } from "./Card.js";
 

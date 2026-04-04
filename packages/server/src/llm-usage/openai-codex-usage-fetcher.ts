@@ -1,4 +1,4 @@
-import type { ProviderUsageSnapshot, UsageWindow } from "@symphony/shared";
+import type { ProviderUsageSnapshot, UsageWindow } from "@airlock/shared";
 import {
   type ProviderUsageFetcher,
   buildErrorSnapshot,
@@ -55,7 +55,7 @@ export class OpenAICodexUsageFetcher implements ProviderUsageFetcher {
     try {
       const headers: Record<string, string> = {
         Authorization: `Bearer ${this.oauthToken}`,
-        "User-Agent": "Symphony",
+        "User-Agent": "Airlock",
         Accept: "application/json",
       };
 

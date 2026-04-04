@@ -81,13 +81,13 @@ describe("CredentialScope", () => {
       ...validScope,
       profileId: "work-default",
       accountIdentity: "work-email-primary",
-      envPrefix: "SYMPHONY_OPENAI",
+      envPrefix: "AIRLOCK_OPENAI",
       configPath: "providers.openai.apiKey",
     };
     const result = credentialScopeSchema.parse(full);
     expect(result.profileId).toBe("work-default");
     expect(result.accountIdentity).toBe("work-email-primary");
-    expect(result.envPrefix).toBe("SYMPHONY_OPENAI");
+    expect(result.envPrefix).toBe("AIRLOCK_OPENAI");
     expect(result.configPath).toBe("providers.openai.apiKey");
   });
 

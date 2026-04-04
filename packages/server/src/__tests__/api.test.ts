@@ -9,7 +9,7 @@ import type {
   SubAgentTask,
   TaskPacket,
   TaskMarkdown,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
 import {

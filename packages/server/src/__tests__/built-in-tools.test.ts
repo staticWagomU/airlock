@@ -5,7 +5,7 @@ import type {
   MemoryStore,
   TaskPacketPermissions,
   TaskPacketTools,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryAmbientStore } from "../ambient-store.js";
 import {

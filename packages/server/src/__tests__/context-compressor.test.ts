@@ -1,4 +1,4 @@
-import type { AgentMessage, ContextCompressorConfig } from "@symphony/shared";
+import type { AgentMessage, ContextCompressorConfig } from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ContextCompressor } from "../context-compressor.js";
 

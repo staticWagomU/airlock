@@ -1,4 +1,4 @@
-import type { AuditLogEntry } from "@symphony/shared";
+import type { AuditLogEntry } from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
 import { InMemoryAuditLogStore } from "../audit-log-store.js";

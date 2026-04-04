@@ -2,7 +2,7 @@ import type {
   AmbientTask,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteAmbientStore } from "../sqlite-ambient-store.js";
 

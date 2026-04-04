@@ -1,4 +1,4 @@
-import type { WorkerInfo, WorkerRegistration } from "@symphony/shared";
+import type { WorkerInfo, WorkerRegistration } from "@airlock/shared";
 
 export class WorkerRegistry {
   private readonly workers = new Map<string, WorkerInfo>();

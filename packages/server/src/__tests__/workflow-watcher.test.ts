@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorkflowConfig, WorkflowDefinition } from "@symphony/shared";
+import type { WorkflowConfig, WorkflowDefinition } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AmbientMonitor } from "../ambient-monitor.js";
 import { Orchestrator, type OrchestratorDeps } from "../orchestrator.js";
@@ -78,7 +78,7 @@ describe("WorkflowWatcher", () => {
   let workflowPath: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-ww-test-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-ww-test-"));
     workflowPath = join(tempDir, "WORKFLOW.md");
     await writeFile(workflowPath, VALID_WORKFLOW_CONTENT);
   });

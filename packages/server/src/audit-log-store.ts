@@ -1,4 +1,4 @@
-import type { AuditLogEntry, Boundary } from "@symphony/shared";
+import type { AuditLogEntry, Boundary } from "@airlock/shared";
 
 export interface AuditLogStore {
   append(entry: AuditLogEntry): void;

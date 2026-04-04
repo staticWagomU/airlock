@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { InboxEntry, TaskMarkdown, TaskPacket } from "@symphony/shared";
-import { isValidTransition } from "@symphony/shared";
+import type { InboxEntry, TaskMarkdown, TaskPacket } from "@airlock/shared";
+import { isValidTransition } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TaskMarkdownManager } from "../task-markdown-manager.js";
 
@@ -11,7 +11,7 @@ describe("TaskMarkdownManager", () => {
   let manager: TaskMarkdownManager;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-test-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-test-"));
     manager = new TaskMarkdownManager();
   });
 

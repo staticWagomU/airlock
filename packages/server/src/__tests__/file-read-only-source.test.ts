@@ -7,7 +7,7 @@ import { FileReadOnlyConnectorSource } from "../connectors/file-read-only-source
 const tempDirs: string[] = [];
 
 function createDir() {
-  const dir = mkdtempSync(join(tmpdir(), "symphony-read-only-source-"));
+  const dir = mkdtempSync(join(tmpdir(), "airlock-read-only-source-"));
   tempDirs.push(dir);
   return dir;
 }

@@ -3,7 +3,7 @@ import {
   type WorkflowConfig,
   type WorkflowDefinition,
   workflowConfigSchema,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import * as yaml from "js-yaml";
 import { Liquid } from "liquidjs";
 

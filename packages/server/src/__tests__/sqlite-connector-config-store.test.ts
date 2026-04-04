@@ -1,4 +1,4 @@
-import type { ConnectorConfiguration } from "@symphony/shared";
+import type { ConnectorConfiguration } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteConnectorConfigStore } from "../sqlite-connector-config-store.js";
 

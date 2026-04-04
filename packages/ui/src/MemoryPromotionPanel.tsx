@@ -1,4 +1,4 @@
-import type { PromotionCandidate } from "@symphony/shared";
+import type { PromotionCandidate } from "@airlock/shared";
 import { Card } from "./Card.js";
 
 export interface MemoryPromotionPanelProps {

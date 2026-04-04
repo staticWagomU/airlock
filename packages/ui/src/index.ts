@@ -1,4 +1,4 @@
-// @symphony/ui - Shared React components
+// @airlock/ui - Shared React components
 
 export {
   AgentLogPanel,

@@ -1,4 +1,4 @@
-import type { RunAttemptPhase } from "@symphony/shared";
+import type { RunAttemptPhase } from "@airlock/shared";
 
 /** SPEC §10.6: turn_timeout_ms exceeded */
 export class TurnTimeoutError extends Error {

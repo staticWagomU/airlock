@@ -1,5 +1,5 @@
 {
-  "name": "@symphony/web-app",
+  "name": "@airlock/web-app",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@symphony/shared": "workspace:*",
-    "@symphony/ui": "workspace:*",
+    "@airlock/shared": "workspace:*",
+    "@airlock/ui": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zustand": "^5.0.0"

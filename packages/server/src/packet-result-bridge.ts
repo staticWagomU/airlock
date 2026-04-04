@@ -4,7 +4,7 @@ import type {
   ExecutionArtifacts,
   ExecutorCompletionState,
   TaskStatusUpdate,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { ExecutorQueue } from "./executor-queue.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { splitFrontMatter } from "./workflow-loader.js";

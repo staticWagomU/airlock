@@ -1,4 +1,4 @@
-import type { Boundary, MemoryEntry } from "@symphony/shared";
+import type { Boundary, MemoryEntry } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAmbientStore } from "../ambient-store.js";
 import { syncMemoryEntryToAmbient } from "../memory-bridge.js";

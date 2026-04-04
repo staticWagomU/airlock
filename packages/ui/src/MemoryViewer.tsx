@@ -1,4 +1,4 @@
-import type { MemoryEntry } from "@symphony/shared";
+import type { MemoryEntry } from "@airlock/shared";
 import { Button } from "./Button.js";
 import { Card } from "./Card.js";
 

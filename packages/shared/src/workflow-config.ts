@@ -75,7 +75,7 @@ export const workflowConfigSchema = z.object({
     .default({}),
   workspace: z
     .object({
-      root: z.string().default("~/symphony-workspaces/"),
+      root: z.string().default("~/airlock-workspaces/"),
     })
     .default({}),
   hooks: z
@@ -111,7 +111,7 @@ export const workflowConfigSchema = z.object({
   memory: z
     .object({
       enabled: z.boolean().default(false),
-      path: z.string().default("~/.symphony/memory.json"),
+      path: z.string().default("~/.airlock/memory.json"),
       injectIntoPrompt: z.boolean().default(true),
     })
     .optional(),
@@ -124,7 +124,7 @@ export const workflowConfigSchema = z.object({
     .optional(),
   mcp: z
     .object({
-      configPath: z.string().default("~/.symphony/mcp.json"),
+      configPath: z.string().default("~/.airlock/mcp.json"),
     })
     .optional(),
   context: z

@@ -18,19 +18,19 @@ import type {
   SubAgentTask,
   TaskPacket,
   TaskMarkdown,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
-/** サーバーの base URL を取得する。Electron では window.__SYMPHONY_CONFIG__ 経由で注入される。 */
+/** サーバーの base URL を取得する。Electron では window.__AIRLOCK_CONFIG__ 経由で注入される。 */
 function getBaseUrl(): string {
   const browserConfig = globalThis as typeof globalThis & {
-    __SYMPHONY_CONFIG__?: { serverUrl?: string };
+    __AIRLOCK_CONFIG__?: { serverUrl?: string };
   };
 
   if (
     typeof window !== "undefined" &&
-    browserConfig.__SYMPHONY_CONFIG__ != null
+    browserConfig.__AIRLOCK_CONFIG__ != null
   ) {
-    const cfg = browserConfig.__SYMPHONY_CONFIG__;
+    const cfg = browserConfig.__AIRLOCK_CONFIG__;
     if (cfg.serverUrl) {
       return `${cfg.serverUrl}/api/v1`;
     }

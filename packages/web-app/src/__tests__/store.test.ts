@@ -8,9 +8,9 @@ import type {
   TaskMarkdown,
   TriageResult,
   UsageSummary,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { describe, expect, it } from "vitest";
-import { useSymphonyStore } from "../store.js";
+import { useAirlockStore } from "../store.js";
 
 function createTask(overrides: Partial<TaskMarkdown> = {}): TaskMarkdown {
   return {
@@ -196,7 +196,7 @@ function createUsageSummary(
 }
 
 function resetStore() {
-  useSymphonyStore.setState({
+  useAirlockStore.setState({
     tasks: [],
     ambientTasks: [],
     connectorConfigurations: [],
@@ -222,10 +222,10 @@ function resetStore() {
   });
 }
 
-describe("SymphonyStore", () => {
+describe("AirlockStore", () => {
   it("has correct initial ambient-aware state", () => {
     resetStore();
-    const state = useSymphonyStore.getState();
+    const state = useAirlockStore.getState();
     expect(state.tasks).toEqual([]);
     expect(state.ambientTasks).toEqual([]);
     expect(state.snapshot).toBeNull();
@@ -243,8 +243,8 @@ describe("SymphonyStore", () => {
   it("setTasks updates legacy task state", () => {
     resetStore();
     const tasks = [createTask({ id: "t1" }), createTask({ id: "t2" })];
-    useSymphonyStore.getState().setTasks(tasks);
-    expect(useSymphonyStore.getState().tasks).toEqual(tasks);
+    useAirlockStore.getState().setTasks(tasks);
+    expect(useAirlockStore.getState().tasks).toEqual(tasks);
   });
 
   it("setAmbientTasks updates ambient tasks", () => {
@@ -253,8 +253,8 @@ describe("SymphonyStore", () => {
       createAmbientTask({ id: "a1" }),
       createAmbientTask({ id: "a2", boundary: "private" }),
     ];
-    useSymphonyStore.getState().setAmbientTasks(tasks);
-    expect(useSymphonyStore.getState().ambientTasks).toEqual(tasks);
+    useAirlockStore.getState().setAmbientTasks(tasks);
+    expect(useAirlockStore.getState().ambientTasks).toEqual(tasks);
   });
 
   it("upsertAmbientTask appends and replaces ambient tasks", () => {
@@ -269,26 +269,26 @@ describe("SymphonyStore", () => {
       },
     });
 
-    useSymphonyStore.getState().upsertAmbientTask(first);
-    expect(useSymphonyStore.getState().ambientTasks).toEqual([first]);
+    useAirlockStore.getState().upsertAmbientTask(first);
+    expect(useAirlockStore.getState().ambientTasks).toEqual([first]);
 
-    useSymphonyStore.getState().upsertAmbientTask(updated);
-    expect(useSymphonyStore.getState().ambientTasks).toEqual([updated]);
+    useAirlockStore.getState().upsertAmbientTask(updated);
+    expect(useAirlockStore.getState().ambientTasks).toEqual([updated]);
   });
 
   it("setSnapshot updates snapshot", () => {
     resetStore();
     const snapshot = createSnapshot();
-    useSymphonyStore.getState().setSnapshot(snapshot);
-    expect(useSymphonyStore.getState().snapshot).toEqual(snapshot);
+    useAirlockStore.getState().setSnapshot(snapshot);
+    expect(useAirlockStore.getState().snapshot).toEqual(snapshot);
   });
 
   it("addTriageItem adds to queue", () => {
     resetStore();
     const item = createTriageResult();
-    useSymphonyStore.getState().addTriageItem(item);
-    expect(useSymphonyStore.getState().triageQueue).toHaveLength(1);
-    expect(useSymphonyStore.getState().triageQueue[0]).toEqual(item);
+    useAirlockStore.getState().addTriageItem(item);
+    expect(useAirlockStore.getState().triageQueue).toHaveLength(1);
+    expect(useAirlockStore.getState().triageQueue[0]).toEqual(item);
   });
 
   it("removeTriageItem removes from queue by description", () => {
@@ -299,34 +299,34 @@ describe("SymphonyStore", () => {
     const item2 = createTriageResult({
       entry: { description: "Task B", raw: "Task B" },
     });
-    useSymphonyStore.setState({ triageQueue: [item1, item2] });
-    useSymphonyStore.getState().removeTriageItem("Task A");
-    expect(useSymphonyStore.getState().triageQueue).toHaveLength(1);
-    expect(useSymphonyStore.getState().triageQueue[0].entry.description).toBe(
+    useAirlockStore.setState({ triageQueue: [item1, item2] });
+    useAirlockStore.getState().removeTriageItem("Task A");
+    expect(useAirlockStore.getState().triageQueue).toHaveLength(1);
+    expect(useAirlockStore.getState().triageQueue[0].entry.description).toBe(
       "Task B",
     );
   });
 
   it("setView updates current view", () => {
     resetStore();
-    useSymphonyStore.getState().setView("triage");
-    expect(useSymphonyStore.getState().currentView).toBe("triage");
+    useAirlockStore.getState().setView("triage");
+    expect(useAirlockStore.getState().currentView).toBe("triage");
   });
 
   it("setWsConnected updates connection status", () => {
     resetStore();
-    useSymphonyStore.getState().setWsConnected(true);
-    expect(useSymphonyStore.getState().wsConnected).toBe(true);
-    useSymphonyStore.getState().setWsConnected(false);
-    expect(useSymphonyStore.getState().wsConnected).toBe(false);
+    useAirlockStore.getState().setWsConnected(true);
+    expect(useAirlockStore.getState().wsConnected).toBe(true);
+    useAirlockStore.getState().setWsConnected(false);
+    expect(useAirlockStore.getState().wsConnected).toBe(false);
   });
 
   it("tracks selected boundary and memory tier", () => {
     resetStore();
-    useSymphonyStore.getState().setSelectedBoundary("private");
-    useSymphonyStore.getState().setSelectedMemoryTier("long_term");
-    expect(useSymphonyStore.getState().selectedBoundary).toBe("private");
-    expect(useSymphonyStore.getState().selectedMemoryTier).toBe("long_term");
+    useAirlockStore.getState().setSelectedBoundary("private");
+    useAirlockStore.getState().setSelectedMemoryTier("long_term");
+    expect(useAirlockStore.getState().selectedBoundary).toBe("private");
+    expect(useAirlockStore.getState().selectedMemoryTier).toBe("long_term");
   });
 
   it("stores short-term and long-term memory independently", () => {
@@ -334,13 +334,13 @@ describe("SymphonyStore", () => {
     const shortTerm = [createShortTermMemoryEntry()];
     const longTerm = [createLongTermMemoryEntry()];
 
-    useSymphonyStore.getState().setShortTermMemoryEntries(shortTerm);
-    useSymphonyStore.getState().setLongTermMemoryEntries(longTerm);
+    useAirlockStore.getState().setShortTermMemoryEntries(shortTerm);
+    useAirlockStore.getState().setLongTermMemoryEntries(longTerm);
 
-    expect(useSymphonyStore.getState().shortTermMemoryEntries).toEqual(
+    expect(useAirlockStore.getState().shortTermMemoryEntries).toEqual(
       shortTerm,
     );
-    expect(useSymphonyStore.getState().longTermMemoryEntries).toEqual(
+    expect(useAirlockStore.getState().longTermMemoryEntries).toEqual(
       longTerm,
     );
   });
@@ -355,27 +355,27 @@ describe("SymphonyStore", () => {
       }),
     ];
 
-    useSymphonyStore.getState().setApprovalQueue(approvalQueue);
-    useSymphonyStore.getState().setAmbiguousQueue(ambiguousQueue);
+    useAirlockStore.getState().setApprovalQueue(approvalQueue);
+    useAirlockStore.getState().setAmbiguousQueue(ambiguousQueue);
 
-    expect(useSymphonyStore.getState().approvalQueue).toEqual(approvalQueue);
-    expect(useSymphonyStore.getState().ambiguousQueue).toEqual(ambiguousQueue);
+    expect(useAirlockStore.getState().approvalQueue).toEqual(approvalQueue);
+    expect(useAirlockStore.getState().ambiguousQueue).toEqual(ambiguousQueue);
   });
 
   it("initial state has empty selectedAmbientTaskId", () => {
     resetStore();
-    expect(useSymphonyStore.getState().selectedAmbientTaskId).toBe("");
+    expect(useAirlockStore.getState().selectedAmbientTaskId).toBe("");
   });
 
   it("setSelectedAmbientTaskId updates the value", () => {
     resetStore();
-    useSymphonyStore.getState().setSelectedAmbientTaskId("ambient-42");
-    expect(useSymphonyStore.getState().selectedAmbientTaskId).toBe("ambient-42");
+    useAirlockStore.getState().setSelectedAmbientTaskId("ambient-42");
+    expect(useAirlockStore.getState().selectedAmbientTaskId).toBe("ambient-42");
   });
 
   it("initial state has empty promotionCandidates", () => {
     resetStore();
-    expect(useSymphonyStore.getState().promotionCandidates).toEqual([]);
+    expect(useAirlockStore.getState().promotionCandidates).toEqual([]);
   });
 
   it("setPromotionCandidates replaces the array", () => {
@@ -384,14 +384,14 @@ describe("SymphonyStore", () => {
       createPromotionCandidate({ id: "pc-1" }),
       createPromotionCandidate({ id: "pc-2", boundary: "private" }),
     ];
-    useSymphonyStore.getState().setPromotionCandidates(candidates);
-    expect(useSymphonyStore.getState().promotionCandidates).toEqual(candidates);
+    useAirlockStore.getState().setPromotionCandidates(candidates);
+    expect(useAirlockStore.getState().promotionCandidates).toEqual(candidates);
 
     const replaced: PromotionCandidate[] = [
       createPromotionCandidate({ id: "pc-3" }),
     ];
-    useSymphonyStore.getState().setPromotionCandidates(replaced);
-    expect(useSymphonyStore.getState().promotionCandidates).toEqual(replaced);
+    useAirlockStore.getState().setPromotionCandidates(replaced);
+    expect(useAirlockStore.getState().promotionCandidates).toEqual(replaced);
   });
 
   it("addAgentLog appends to the array", () => {
@@ -399,11 +399,11 @@ describe("SymphonyStore", () => {
     const log1 = createAgentLog({ taskId: "t1", message: "started" });
     const log2 = createAgentLog({ taskId: "t2", message: "finished" });
 
-    useSymphonyStore.getState().addAgentLog(log1);
-    expect(useSymphonyStore.getState().agentLogs).toEqual([log1]);
+    useAirlockStore.getState().addAgentLog(log1);
+    expect(useAirlockStore.getState().agentLogs).toEqual([log1]);
 
-    useSymphonyStore.getState().addAgentLog(log2);
-    expect(useSymphonyStore.getState().agentLogs).toEqual([log1, log2]);
+    useAirlockStore.getState().addAgentLog(log2);
+    expect(useAirlockStore.getState().agentLogs).toEqual([log1, log2]);
   });
 
   it("addAgentLog caps at 500 entries, dropping oldest", () => {
@@ -411,13 +411,13 @@ describe("SymphonyStore", () => {
     const logs = Array.from({ length: 500 }, (_, i) =>
       createAgentLog({ taskId: `t-${i}`, message: `msg-${i}` }),
     );
-    useSymphonyStore.setState({ agentLogs: logs });
-    expect(useSymphonyStore.getState().agentLogs).toHaveLength(500);
+    useAirlockStore.setState({ agentLogs: logs });
+    expect(useAirlockStore.getState().agentLogs).toHaveLength(500);
 
     const overflow = createAgentLog({ taskId: "t-overflow", message: "new" });
-    useSymphonyStore.getState().addAgentLog(overflow);
+    useAirlockStore.getState().addAgentLog(overflow);
 
-    const result = useSymphonyStore.getState().agentLogs;
+    const result = useAirlockStore.getState().agentLogs;
     expect(result).toHaveLength(500);
     expect(result[0].taskId).toBe("t-1");
     expect(result[499].taskId).toBe("t-overflow");
@@ -426,13 +426,13 @@ describe("SymphonyStore", () => {
   it("setUsageSummary sets the value", () => {
     resetStore();
     const usage: UsageSummary = createUsageSummary();
-    useSymphonyStore.getState().setUsageSummary(usage);
-    expect(useSymphonyStore.getState().usageSummary).toEqual(usage);
+    useAirlockStore.getState().setUsageSummary(usage);
+    expect(useAirlockStore.getState().usageSummary).toEqual(usage);
   });
 
   it("setUsageSummary from null to a value", () => {
     resetStore();
-    expect(useSymphonyStore.getState().usageSummary).toBeNull();
+    expect(useAirlockStore.getState().usageSummary).toBeNull();
 
     const usage: UsageSummary = createUsageSummary({
       providers: [
@@ -443,11 +443,11 @@ describe("SymphonyStore", () => {
         },
       ],
     });
-    useSymphonyStore.getState().setUsageSummary(usage);
-    expect(useSymphonyStore.getState().usageSummary).toEqual(usage);
-    expect(useSymphonyStore.getState().usageSummary?.providers).toHaveLength(1);
+    useAirlockStore.getState().setUsageSummary(usage);
+    expect(useAirlockStore.getState().usageSummary).toEqual(usage);
+    expect(useAirlockStore.getState().usageSummary?.providers).toHaveLength(1);
     expect(
-      useSymphonyStore.getState().usageSummary?.providers[0].provider,
+      useAirlockStore.getState().usageSummary?.providers[0].provider,
     ).toBe("anthropic");
   });
 });

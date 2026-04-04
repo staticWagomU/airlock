@@ -7,7 +7,7 @@ import type {
   TaskAssign,
   TaskCancel,
   WorkerMessage,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import {
   collectArtifactsFromWorkspace,
   type ExecCommand,

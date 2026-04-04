@@ -13,7 +13,7 @@ import type {
   ConnectorConfiguration,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FileLocalControlPlaneStore,
@@ -24,7 +24,7 @@ import {
 const tempDirs: string[] = [];
 
 function createStoreDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "symphony-local-control-store-"));
+  const dir = mkdtempSync(join(tmpdir(), "airlock-local-control-store-"));
   tempDirs.push(dir);
   return dir;
 }

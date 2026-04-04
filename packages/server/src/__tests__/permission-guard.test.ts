@@ -1,11 +1,11 @@
-import type { AgentTool } from "@symphony/shared";
+import type { AgentTool } from "@airlock/shared";
 import type {
   ExecutorTool,
   GitPermission,
   NetworkPermission,
   TaskPacketPermissions,
   TaskPacketTools,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import {
   PermissionGuard,

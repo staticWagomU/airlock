@@ -3,7 +3,7 @@ import type {
   AgentSession,
   BaseSessionState,
   TokenUsage,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { BaseAgentRunner } from "./base-agent-runner.js";
 
 /**

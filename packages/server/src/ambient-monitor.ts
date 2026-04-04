@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { InboxEntry } from "@symphony/shared";
+import type { InboxEntry } from "@airlock/shared";
 import { watch } from "chokidar";
 import { parseInbox } from "./inbox-parser.js";
 

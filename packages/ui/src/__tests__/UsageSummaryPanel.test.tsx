@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import type { ProviderUsageSnapshot, UsageSummary } from "@symphony/shared";
+import type { ProviderUsageSnapshot, UsageSummary } from "@airlock/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { UsageSummaryPanel } from "../UsageSummaryPanel.js";
 

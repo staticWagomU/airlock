@@ -1,4 +1,4 @@
-import type { WorkflowDefinition } from "@symphony/shared";
+import type { WorkflowDefinition } from "@airlock/shared";
 import { type FSWatcher, watch } from "chokidar";
 import { loadWorkflow } from "./workflow-loader.js";
 

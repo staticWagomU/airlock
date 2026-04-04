@@ -1,4 +1,4 @@
-import type { TriageResult } from "@symphony/shared";
+import type { TriageResult } from "@airlock/shared";
 import { TriageCard } from "./TriageCard.js";
 
 export interface TriageViewProps {

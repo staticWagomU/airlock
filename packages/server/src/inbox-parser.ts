@@ -1,4 +1,4 @@
-import { type InboxEntry, parseInboxLine } from "@symphony/shared";
+import { type InboxEntry, parseInboxLine } from "@airlock/shared";
 
 /**
  * Parse inbox.txt content into InboxEntry array.

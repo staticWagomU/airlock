@@ -3,7 +3,7 @@
  * Provides intelligent task classification beyond simple rule-based heuristics.
  */
 
-import type { TaskMode } from "@symphony/shared";
+import type { TaskMode } from "@airlock/shared";
 import {
   AI_STRONG_KEYWORDS,
   AI_WEAK_KEYWORDS,

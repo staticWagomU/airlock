@@ -1,4 +1,4 @@
-import type { AmbientTask, LongTermMemoryEntry, PromotionCandidate } from "@symphony/shared";
+import type { AmbientTask, LongTermMemoryEntry, PromotionCandidate } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAmbientStore } from "../ambient-store.js";
 import {

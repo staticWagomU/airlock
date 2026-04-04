@@ -6,7 +6,7 @@ import type {
   TaskMarkdown,
   TokenUsage,
   WorkflowConfig,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { vi } from "vitest";
 import type { AmbientMonitor } from "../ambient-monitor.js";
 import type { TaskMarkdownManager } from "../task-markdown-manager.js";
@@ -122,7 +122,7 @@ export const defaultConfig: WorkflowConfig = {
     terminal_states: ["done", "cancelled"],
   },
   polling: { interval_ms: 100 },
-  workspace: { root: "/tmp/symphonytest" },
+  workspace: { root: "/tmp/airlocktest" },
   hooks: { timeout_ms: 5000 },
   agent: {
     max_concurrent_agents: 2,

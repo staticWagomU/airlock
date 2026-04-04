@@ -1,4 +1,4 @@
-import type { WorkerInfo } from "@symphony/shared";
+import type { WorkerInfo } from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
 

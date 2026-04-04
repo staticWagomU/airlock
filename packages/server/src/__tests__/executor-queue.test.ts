@@ -1,4 +1,4 @@
-import type { ExecutorResult, TaskPacket } from "@symphony/shared";
+import type { ExecutorResult, TaskPacket } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryExecutorQueue } from "../executor-queue.js";
 

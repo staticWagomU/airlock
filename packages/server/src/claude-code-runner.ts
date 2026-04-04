@@ -6,7 +6,7 @@ import type {
   BaseSessionState,
   SandboxMode,
   TaskMarkdown,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { BaseAgentRunner } from "./base-agent-runner.js";
 import {
   type CliProcess,

@@ -1,4 +1,4 @@
-import type { AmbientTask, ExecutionTarget } from "@symphony/shared";
+import type { AmbientTask, ExecutionTarget } from "@airlock/shared";
 import { Button } from "./Button.js";
 import { Card } from "./Card.js";
 

@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Writable } from "node:stream";
-import type { AgentEvent, TaskMarkdown } from "@symphony/shared";
+import type { AgentEvent, TaskMarkdown } from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ClaudeCodeRunner } from "../claude-code-runner.js";
 import type { SpawnFn } from "../cli-process.js";

@@ -1,4 +1,4 @@
-import type { TaskMarkdown, TaskState } from "@symphony/shared";
+import type { TaskMarkdown, TaskState } from "@airlock/shared";
 import { Card } from "./Card.js";
 
 export interface TaskCardProps {

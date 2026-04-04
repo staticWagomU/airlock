@@ -1,5 +1,5 @@
 {
-  "name": "@symphony/electron-app",
+  "name": "@airlock/electron-app",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -16,8 +16,8 @@
     "clean": "rm -rf dist web-app-dist release"
   },
   "dependencies": {
-    "@symphony/shared": "workspace:*",
-    "@symphony/ui": "workspace:*"
+    "@airlock/shared": "workspace:*",
+    "@airlock/ui": "workspace:*"
   },
   "devDependencies": {
     "electron": "^33.4.11",
@@ -26,8 +26,8 @@
     "vitest": "^3.1.0"
   },
   "build": {
-    "appId": "dev.symphony.orchestrator",
-    "productName": "Symphony",
+    "appId": "dev.airlock.orchestrator",
+    "productName": "Airlock",
     "directories": {
       "output": "release"
     },

@@ -1,4 +1,4 @@
-import type { TaskMarkdown } from "@symphony/shared";
+import type { TaskMarkdown } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { MockAgentRunner } from "../agent-runner-mock.js";
 

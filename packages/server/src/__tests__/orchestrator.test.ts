@@ -3,7 +3,7 @@ import type {
   ServerEvent,
   TaskMarkdown,
   WorkflowConfig,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AmbientMonitor } from "../ambient-monitor.js";
 import { Orchestrator, type OrchestratorDeps } from "../orchestrator.js";

@@ -1,4 +1,4 @@
-import type { AmbientTask } from "@symphony/shared";
+import type { AmbientTask } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAmbientStore } from "../ambient-store.js";
 import {

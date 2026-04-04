@@ -1,4 +1,4 @@
-import type { InboxEntry, TriageResult } from "@symphony/shared";
+import type { InboxEntry, TriageResult } from "@airlock/shared";
 import type { LLMTriageClient } from "./llm-triage-client.js";
 
 /**

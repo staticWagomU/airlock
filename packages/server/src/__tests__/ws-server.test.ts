@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import type { OrchestratorMessage, ServerEvent } from "@symphony/shared";
+import type { OrchestratorMessage, ServerEvent } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { LeaseManager } from "../lease-manager.js";

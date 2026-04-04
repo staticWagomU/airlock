@@ -6,7 +6,7 @@ import type {
   WorkerTaskComplete,
   WorkerTaskFailed,
   WorkerTaskProgress,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { LeaseManager } from "../lease-manager.js";
 import {

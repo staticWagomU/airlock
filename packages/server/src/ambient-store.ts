@@ -4,7 +4,7 @@ import type {
   LongTermMemoryEntry,
   PromotionCandidate,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 export interface AmbientStore {
   listTasks(boundary?: Boundary): AmbientTask[];

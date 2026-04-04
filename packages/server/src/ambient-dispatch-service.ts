@@ -3,7 +3,7 @@ import {
   type AmbientTask,
   type AmbientDispatchRequest,
   type TaskPacket,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { AmbientStore } from "./ambient-store.js";
 import type { AmbientCrewRegistry } from "./ambient-crew.js";
 import type { ExecutorQueue } from "./executor-queue.js";

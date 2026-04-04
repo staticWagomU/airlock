@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { InboxEntry } from "@symphony/shared";
+import type { InboxEntry } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AmbientMonitor } from "../ambient-monitor.js";
 
@@ -10,7 +10,7 @@ describe("AmbientMonitor", () => {
   let inboxPath: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-monitor-test-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-monitor-test-"));
     inboxPath = join(tempDir, "inbox.txt");
     await writeFile(inboxPath, "");
   });

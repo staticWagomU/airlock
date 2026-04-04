@@ -1,4 +1,4 @@
-import type { ExecutorResult, TaskPacket } from "@symphony/shared";
+import type { ExecutorResult, TaskPacket } from "@airlock/shared";
 import { Card } from "./Card.js";
 
 export interface ExecutorQueuePanelProps {

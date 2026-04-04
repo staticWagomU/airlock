@@ -1,6 +1,6 @@
-import type { TaskMarkdown } from "@symphony/shared";
+import type { TaskMarkdown } from "@airlock/shared";
 import type { WorkerRegistry } from "./worker-registry.js";
-import type { WorkerInfo } from "@symphony/shared";
+import type { WorkerInfo } from "@airlock/shared";
 
 export interface DispatchTarget {
   type: "local" | "remote";

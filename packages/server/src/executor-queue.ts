@@ -1,4 +1,4 @@
-import type { Boundary, ExecutorResult, TaskPacket } from "@symphony/shared";
+import type { Boundary, ExecutorResult, TaskPacket } from "@airlock/shared";
 
 export interface ExecutorQueue {
   enqueue(packet: TaskPacket): void;

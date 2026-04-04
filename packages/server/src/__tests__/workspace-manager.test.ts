@@ -1,7 +1,7 @@
 import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TaskMarkdown } from "@symphony/shared";
+import type { TaskMarkdown } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WorkspaceManager } from "../workspace-manager.js";
 
@@ -9,7 +9,7 @@ describe("WorkspaceManager", () => {
   let tempDir: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-ws-test-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-ws-test-"));
   });
 
   afterEach(async () => {

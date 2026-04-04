@@ -3,20 +3,20 @@ import { loadConfig, loadConfigFromEnv } from "../config-loader.js";
 
 describe("loadConfigFromEnv", () => {
   const requiredEnv = {
-    SYMPHONY_INBOX_PATH: "/tmp/inbox.txt",
-    SYMPHONY_TASKS_DIR: "/tmp/tasks",
+    AIRLOCK_INBOX_PATH: "/tmp/inbox.txt",
+    AIRLOCK_TASKS_DIR: "/tmp/tasks",
   };
 
-  it("throws when SYMPHONY_INBOX_PATH is missing", () => {
+  it("throws when AIRLOCK_INBOX_PATH is missing", () => {
     expect(() =>
-      loadConfigFromEnv({ SYMPHONY_TASKS_DIR: "/tmp/tasks" }),
-    ).toThrow("SYMPHONY_INBOX_PATH");
+      loadConfigFromEnv({ AIRLOCK_TASKS_DIR: "/tmp/tasks" }),
+    ).toThrow("AIRLOCK_INBOX_PATH");
   });
 
-  it("throws when SYMPHONY_TASKS_DIR is missing", () => {
+  it("throws when AIRLOCK_TASKS_DIR is missing", () => {
     expect(() =>
-      loadConfigFromEnv({ SYMPHONY_INBOX_PATH: "/tmp/inbox.txt" }),
-    ).toThrow("SYMPHONY_TASKS_DIR");
+      loadConfigFromEnv({ AIRLOCK_INBOX_PATH: "/tmp/inbox.txt" }),
+    ).toThrow("AIRLOCK_TASKS_DIR");
   });
 
   it("returns config with defaults for minimal env", () => {
@@ -30,14 +30,14 @@ describe("loadConfigFromEnv", () => {
   });
 
   it("parses port as number", () => {
-    const config = loadConfigFromEnv({ ...requiredEnv, SYMPHONY_PORT: "8080" });
+    const config = loadConfigFromEnv({ ...requiredEnv, AIRLOCK_PORT: "8080" });
     expect(config.port).toBe(8080);
   });
 
-  it("maps SYMPHONY_AGENT_RUNNER to agentRunner", () => {
+  it("maps AIRLOCK_AGENT_RUNNER to agentRunner", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_AGENT_RUNNER: "claude-code",
+      AIRLOCK_AGENT_RUNNER: "claude-code",
     });
     expect(config.agentRunner).toBe("claude-code");
   });
@@ -45,7 +45,7 @@ describe("loadConfigFromEnv", () => {
   it("builds claudeCode options from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_CLAUDE_CLI_PATH: "/usr/local/bin/claude",
+      AIRLOCK_CLAUDE_CLI_PATH: "/usr/local/bin/claude",
     });
     expect(config.claudeCode).toEqual({ cliPath: "/usr/local/bin/claude" });
   });
@@ -53,9 +53,9 @@ describe("loadConfigFromEnv", () => {
   it("builds codex options from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_CODEX_API_KEY: "sk-test",
-      SYMPHONY_CODEX_MODEL: "codex-mini",
-      SYMPHONY_CODEX_BASE_URL: "https://custom.api.com",
+      AIRLOCK_CODEX_API_KEY: "sk-test",
+      AIRLOCK_CODEX_MODEL: "codex-mini",
+      AIRLOCK_CODEX_BASE_URL: "https://custom.api.com",
     });
     expect(config.codex).toEqual({
       apiKey: "sk-test",
@@ -67,8 +67,8 @@ describe("loadConfigFromEnv", () => {
   it("builds triage options from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_TRIAGE_API_KEY: "sk-triage",
-      SYMPHONY_TRIAGE_MODEL: "gpt-4o",
+      AIRLOCK_TRIAGE_API_KEY: "sk-triage",
+      AIRLOCK_TRIAGE_MODEL: "gpt-4o",
     });
     expect(config.triage).toEqual({
       openaiApiKey: "sk-triage",
@@ -80,7 +80,7 @@ describe("loadConfigFromEnv", () => {
   it("maps ambient store path from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_AMBIENT_STORE_PATH: "/tmp/ambient.sqlite",
+      AIRLOCK_AMBIENT_STORE_PATH: "/tmp/ambient.sqlite",
     });
     expect(config.ambientStorePath).toBe("/tmp/ambient.sqlite");
   });
@@ -88,7 +88,7 @@ describe("loadConfigFromEnv", () => {
   it("maps connector config store path from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_CONNECTOR_CONFIG_STORE_PATH: "/tmp/connectors.sqlite",
+      AIRLOCK_CONNECTOR_CONFIG_STORE_PATH: "/tmp/connectors.sqlite",
     });
     expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
   });
@@ -96,112 +96,112 @@ describe("loadConfigFromEnv", () => {
   it("maps read-only connector data dir from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR: "/tmp/connector-data",
+      AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR: "/tmp/connector-data",
     });
     expect(config.readOnlyConnectorDataDir).toBe("/tmp/connector-data");
   });
 
-  it("does not set claudeCode when SYMPHONY_CLAUDE_CLI_PATH is absent", () => {
+  it("does not set claudeCode when AIRLOCK_CLAUDE_CLI_PATH is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.claudeCode).toBeUndefined();
   });
 
-  it("does not set codex when SYMPHONY_CODEX_API_KEY is absent", () => {
+  it("does not set codex when AIRLOCK_CODEX_API_KEY is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.codex).toBeUndefined();
   });
 
-  it("does not set triage when SYMPHONY_TRIAGE_API_KEY is absent", () => {
+  it("does not set triage when AIRLOCK_TRIAGE_API_KEY is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.triage).toBeUndefined();
   });
 
-  it("throws when SYMPHONY_PORT is not a valid number", () => {
+  it("throws when AIRLOCK_PORT is not a valid number", () => {
     expect(() =>
-      loadConfigFromEnv({ ...requiredEnv, SYMPHONY_PORT: "abc" }),
-    ).toThrow("SYMPHONY_PORT");
+      loadConfigFromEnv({ ...requiredEnv, AIRLOCK_PORT: "abc" }),
+    ).toThrow("AIRLOCK_PORT");
   });
 
-  it("throws when SYMPHONY_AGENT_RUNNER is invalid", () => {
+  it("throws when AIRLOCK_AGENT_RUNNER is invalid", () => {
     expect(() =>
-      loadConfigFromEnv({ ...requiredEnv, SYMPHONY_AGENT_RUNNER: "invalid" }),
-    ).toThrow("SYMPHONY_AGENT_RUNNER");
+      loadConfigFromEnv({ ...requiredEnv, AIRLOCK_AGENT_RUNNER: "invalid" }),
+    ).toThrow("AIRLOCK_AGENT_RUNNER");
   });
 
   it("accepts all valid agent runner values", () => {
     for (const runner of ["mock", "claude-code", "codex"]) {
       const config = loadConfigFromEnv({
         ...requiredEnv,
-        SYMPHONY_AGENT_RUNNER: runner,
+        AIRLOCK_AGENT_RUNNER: runner,
       });
       expect(config.agentRunner).toBe(runner);
     }
   });
 
-  it("SYMPHONY_OPENAI_API_KEY falls back to codex.apiKey and triage.openaiApiKey", () => {
+  it("AIRLOCK_OPENAI_API_KEY falls back to codex.apiKey and triage.openaiApiKey", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_OPENAI_API_KEY: "sk-unified",
+      AIRLOCK_OPENAI_API_KEY: "sk-unified",
     });
     expect(config.codex?.apiKey).toBe("sk-unified");
     expect(config.triage?.openaiApiKey).toBe("sk-unified");
   });
 
-  it("SYMPHONY_OPENAI_API_KEY does not overwrite existing codex/triage keys", () => {
+  it("AIRLOCK_OPENAI_API_KEY does not overwrite existing codex/triage keys", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_CODEX_API_KEY: "sk-codex-specific",
-      SYMPHONY_TRIAGE_API_KEY: "sk-triage-specific",
-      SYMPHONY_OPENAI_API_KEY: "sk-unified",
+      AIRLOCK_CODEX_API_KEY: "sk-codex-specific",
+      AIRLOCK_TRIAGE_API_KEY: "sk-triage-specific",
+      AIRLOCK_OPENAI_API_KEY: "sk-unified",
     });
     // Specific keys were set first, so unified key should not overwrite
     expect(config.codex?.apiKey).toBe("sk-codex-specific");
     expect(config.triage?.openaiApiKey).toBe("sk-triage-specific");
   });
 
-  it("loads executionProfiles from SYMPHONY_EXECUTION_PROFILES JSON env var", () => {
+  it("loads executionProfiles from AIRLOCK_EXECUTION_PROFILES JSON env var", () => {
     const profiles = [
       { profileId: "ep-work", label: "Work", agentRunner: "claude-code" },
       { profileId: "ep-private", label: "Private", agentRunner: "codex" },
     ];
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_EXECUTION_PROFILES: JSON.stringify(profiles),
+      AIRLOCK_EXECUTION_PROFILES: JSON.stringify(profiles),
     });
     expect(config.executionProfiles).toEqual(profiles);
   });
 
-  it("loads defaultExecutionProfileId from SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID env var", () => {
+  it("loads defaultExecutionProfileId from AIRLOCK_DEFAULT_EXECUTION_PROFILE_ID env var", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID: "ep-work",
+      AIRLOCK_DEFAULT_EXECUTION_PROFILE_ID: "ep-work",
     });
     expect(config.defaultExecutionProfileId).toBe("ep-work");
   });
 
-  it("does not set executionProfiles when SYMPHONY_EXECUTION_PROFILES is absent", () => {
+  it("does not set executionProfiles when AIRLOCK_EXECUTION_PROFILES is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.executionProfiles).toBeUndefined();
   });
 
-  it("does not set defaultExecutionProfileId when SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID is absent", () => {
+  it("does not set defaultExecutionProfileId when AIRLOCK_DEFAULT_EXECUTION_PROFILE_ID is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.defaultExecutionProfileId).toBeUndefined();
   });
 
-  it("throws when SYMPHONY_EXECUTION_PROFILES contains invalid JSON", () => {
+  it("throws when AIRLOCK_EXECUTION_PROFILES contains invalid JSON", () => {
     expect(() =>
       loadConfigFromEnv({
         ...requiredEnv,
-        SYMPHONY_EXECUTION_PROFILES: "not-valid-json{",
+        AIRLOCK_EXECUTION_PROFILES: "not-valid-json{",
       }),
-    ).toThrow("SYMPHONY_EXECUTION_PROFILES must be valid JSON");
+    ).toThrow("AIRLOCK_EXECUTION_PROFILES must be valid JSON");
   });
 
-  it("SYMPHONY_USAGE_POLL_INTERVAL_MS sets usageMonitor config", () => {
+  it("AIRLOCK_USAGE_POLL_INTERVAL_MS sets usageMonitor config", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
-      SYMPHONY_USAGE_POLL_INTERVAL_MS: "60000",
+      AIRLOCK_USAGE_POLL_INTERVAL_MS: "60000",
     });
     expect(config.usageMonitor).toEqual({
       enabled: true,
@@ -209,36 +209,36 @@ describe("loadConfigFromEnv", () => {
     });
   });
 
-  it("does not set usageMonitor when SYMPHONY_USAGE_POLL_INTERVAL_MS is absent", () => {
+  it("does not set usageMonitor when AIRLOCK_USAGE_POLL_INTERVAL_MS is absent", () => {
     const config = loadConfigFromEnv(requiredEnv);
     expect(config.usageMonitor).toBeUndefined();
   });
 });
 
 describe("loadConfig", () => {
-  const symphonyEnvKeys = [
-    "SYMPHONY_INBOX_PATH",
-    "SYMPHONY_TASKS_DIR",
-    "SYMPHONY_WORKFLOW_PATH",
-    "SYMPHONY_AMBIENT_STORE_PATH",
-    "SYMPHONY_CONNECTOR_CONFIG_STORE_PATH",
-    "SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR",
-    "SYMPHONY_PORT",
-    "SYMPHONY_AGENT_RUNNER",
-    "SYMPHONY_CLAUDE_CLI_PATH",
-    "SYMPHONY_CODEX_API_KEY",
-    "SYMPHONY_CODEX_MODEL",
-    "SYMPHONY_CODEX_BASE_URL",
-    "SYMPHONY_TRIAGE_API_KEY",
-    "SYMPHONY_TRIAGE_MODEL",
-    "SYMPHONY_TRIAGE_BASE_URL",
+  const airlockEnvKeys = [
+    "AIRLOCK_INBOX_PATH",
+    "AIRLOCK_TASKS_DIR",
+    "AIRLOCK_WORKFLOW_PATH",
+    "AIRLOCK_AMBIENT_STORE_PATH",
+    "AIRLOCK_CONNECTOR_CONFIG_STORE_PATH",
+    "AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR",
+    "AIRLOCK_PORT",
+    "AIRLOCK_AGENT_RUNNER",
+    "AIRLOCK_CLAUDE_CLI_PATH",
+    "AIRLOCK_CODEX_API_KEY",
+    "AIRLOCK_CODEX_MODEL",
+    "AIRLOCK_CODEX_BASE_URL",
+    "AIRLOCK_TRIAGE_API_KEY",
+    "AIRLOCK_TRIAGE_MODEL",
+    "AIRLOCK_TRIAGE_BASE_URL",
   ] as const;
 
   const savedEnv: Record<string, string | undefined> = {};
 
   afterEach(() => {
     // Restore saved env vars
-    for (const key of symphonyEnvKeys) {
+    for (const key of airlockEnvKeys) {
       if (savedEnv[key] !== undefined) {
         process.env[key] = savedEnv[key];
       } else {
@@ -249,8 +249,8 @@ describe("loadConfig", () => {
   });
 
   it("returns config from CLI overrides alone when no env vars are set", () => {
-    // Save and unset ALL SYMPHONY_* env vars
-    for (const key of symphonyEnvKeys) {
+    // Save and unset ALL AIRLOCK_* env vars
+    for (const key of airlockEnvKeys) {
       savedEnv[key] = process.env[key];
       delete process.env[key];
     }
@@ -273,11 +273,11 @@ describe("loadConfig", () => {
   });
 
   it("CLI overrides take precedence over environment variables", () => {
-    vi.stubEnv("SYMPHONY_INBOX_PATH", "/env/inbox.txt");
-    vi.stubEnv("SYMPHONY_TASKS_DIR", "/env/tasks");
-    vi.stubEnv("SYMPHONY_WORKFLOW_PATH", "/env/workflow.md");
-    vi.stubEnv("SYMPHONY_PORT", "3000");
-    vi.stubEnv("SYMPHONY_AGENT_RUNNER", "mock");
+    vi.stubEnv("AIRLOCK_INBOX_PATH", "/env/inbox.txt");
+    vi.stubEnv("AIRLOCK_TASKS_DIR", "/env/tasks");
+    vi.stubEnv("AIRLOCK_WORKFLOW_PATH", "/env/workflow.md");
+    vi.stubEnv("AIRLOCK_PORT", "3000");
+    vi.stubEnv("AIRLOCK_AGENT_RUNNER", "mock");
 
     const config = loadConfig({ port: 9999, agentRunner: "claude-code" });
 

@@ -7,11 +7,11 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { ConnectorConfiguration } from "@symphony/shared";
+import type { ConnectorConfiguration } from "@airlock/shared";
 import {
   buildDefaultConnectorConfigurations,
   sanitizeConnectorConfiguration,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 export interface LocalConnectorConfigurationStore {
   load(): ConnectorConfiguration[] | null;

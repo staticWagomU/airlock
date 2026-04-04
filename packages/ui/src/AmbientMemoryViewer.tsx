@@ -3,7 +3,7 @@ import type {
   LongTermMemoryEntry,
   MemoryTier,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { Card } from "./Card.js";
 
 export interface AmbientMemoryViewerProps {

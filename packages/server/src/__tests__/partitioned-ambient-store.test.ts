@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { AmbientTask } from "@symphony/shared";
+import type { AmbientTask } from "@airlock/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { PartitionedAmbientStore } from "../partitioned-ambient-store.js";
 
 const tempDirs: string[] = [];
 
 function createDir() {
-  const dir = mkdtempSync(join(tmpdir(), "symphony-ambient-store-"));
+  const dir = mkdtempSync(join(tmpdir(), "airlock-ambient-store-"));
   tempDirs.push(dir);
   return dir;
 }

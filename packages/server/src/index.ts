@@ -1,4 +1,4 @@
-// @symphony/server - Orchestrator, AmbientMonitor, TriageEngine, AgentRunner
+// @airlock/server - Orchestrator, AmbientMonitor, TriageEngine, AgentRunner
 
 import { createServer as createNodeServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
@@ -7,7 +7,7 @@ import type {
   ExecutionProfile,
   LLMProviderConfig,
   ServerEvent,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { createAgentRunner, type AgentRunnerType } from "./agent-runner-factory.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
 import { InMemoryAuditLogStore } from "./audit-log-store.js";
@@ -302,7 +302,7 @@ function createTriageEngine(config: ServerConfig): TriageEngine {
 }
 
 /**
- * Create and start the Symphony server.
+ * Create and start the Airlock server.
  */
 export function createServer(config: ServerConfig): ServerHandle {
   const port = config.port ?? 3000;
@@ -382,7 +382,7 @@ export function createServer(config: ServerConfig): ServerHandle {
         tasksDir: config.tasksDir,
         workerRegistry,
         leaseManager,
-        localHostname: process.env.SYMPHONY_HOSTNAME ?? "",
+        localHostname: process.env.AIRLOCK_HOSTNAME ?? "",
         executionProfiles: config.executionProfiles,
         defaultExecutionProfileId: config.defaultExecutionProfileId,
         agentRunnerConfig: config.executionProfiles?.length

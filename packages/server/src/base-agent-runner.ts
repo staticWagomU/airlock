@@ -7,7 +7,7 @@ import type {
   BaseSessionState,
   TaskMarkdown,
   TokenUsage,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { ReadTimeoutError } from "./errors.js";
 
 /**

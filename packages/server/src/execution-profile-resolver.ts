@@ -6,7 +6,7 @@
  * for profile-aware dispatch.
  */
 
-import type { ExecutionProfile, TaskMarkdown } from "@symphony/shared";
+import type { ExecutionProfile, TaskMarkdown } from "@airlock/shared";
 
 /**
  * Resolve which ExecutionProfile to use for a task.

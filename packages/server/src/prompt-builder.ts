@@ -1,5 +1,5 @@
 import { platform } from "node:os";
-import type { AgentTool, MemoryStore, TaskMarkdown } from "@symphony/shared";
+import type { AgentTool, MemoryStore, TaskMarkdown } from "@airlock/shared";
 import { renderPrompt } from "./workflow-loader.js";
 
 interface PromptContext extends Record<string, unknown> {

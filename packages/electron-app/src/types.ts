@@ -1,8 +1,8 @@
 /**
- * Symphony Electron IPC Bridge 型定義
+ * Airlock Electron IPC Bridge 型定義
  *
  * preload.ts で contextBridge 経由で公開される API の型を定義する。
- * renderer プロセスから window.symphonyBridge でアクセスできる。
+ * renderer プロセスから window.airlockBridge でアクセスできる。
  */
 
 import type {
@@ -11,12 +11,12 @@ import type {
   ConnectorConfiguration,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { ElectronAppConfig } from "./main.js";
 import type { LocalControlPlaneSnapshot } from "./local-control-plane.js";
 
 /** renderer プロセスに公開される IPC ブリッジ */
-export interface SymphonyBridge {
+export interface AirlockBridge {
   /** アプリ設定を取得 */
   getConfig: () => Promise<ElectronAppConfig>;
   /** ネイティブ通知を表示 */
@@ -63,15 +63,15 @@ export interface SymphonyBridge {
 }
 
 /** renderer に注入されるサーバー設定 */
-export interface SymphonyConfig {
+export interface AirlockConfig {
   serverUrl: string;
 }
 
-/** Window 型を拡張して symphonyBridge と __SYMPHONY_CONFIG__ を追加 */
+/** Window 型を拡張して airlockBridge と __AIRLOCK_CONFIG__ を追加 */
 declare global {
   interface Window {
-    symphonyBridge: SymphonyBridge;
-    __SYMPHONY_CONFIG__?: SymphonyConfig;
-    __SYMPHONY_LOCAL_CONTROL_PLANE__?: LocalControlPlaneSnapshot;
+    airlockBridge: AirlockBridge;
+    __AIRLOCK_CONFIG__?: AirlockConfig;
+    __AIRLOCK_LOCAL_CONTROL_PLANE__?: LocalControlPlaneSnapshot;
   }
 }

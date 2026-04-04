@@ -26,14 +26,14 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
     envConfig = {
       inboxPath: "",
       tasksDir: "",
-      workflowPath: process.env.SYMPHONY_WORKFLOW_PATH ?? "./WORKFLOW.md",
-      ambientStorePath: process.env.SYMPHONY_AMBIENT_STORE_PATH,
-      connectorConfigStorePath: process.env.SYMPHONY_CONNECTOR_CONFIG_STORE_PATH,
-      readOnlyConnectorDataDir: process.env.SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR,
-      port: process.env.SYMPHONY_PORT
-        ? Number(process.env.SYMPHONY_PORT)
+      workflowPath: process.env.AIRLOCK_WORKFLOW_PATH ?? "./WORKFLOW.md",
+      ambientStorePath: process.env.AIRLOCK_AMBIENT_STORE_PATH,
+      connectorConfigStorePath: process.env.AIRLOCK_CONNECTOR_CONFIG_STORE_PATH,
+      readOnlyConnectorDataDir: process.env.AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR,
+      port: process.env.AIRLOCK_PORT
+        ? Number(process.env.AIRLOCK_PORT)
         : undefined,
-      agentRunner: process.env.SYMPHONY_AGENT_RUNNER as
+      agentRunner: process.env.AIRLOCK_AGENT_RUNNER as
         | ServerConfig["agentRunner"]
         | undefined,
     };
@@ -43,11 +43,11 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
     // No CLI args — env must be complete, re-validate
     if (!envConfig.inboxPath)
       throw new Error(
-        "SYMPHONY_INBOX_PATH is required (set env var or use --inbox)",
+        "AIRLOCK_INBOX_PATH is required (set env var or use --inbox)",
       );
     if (!envConfig.tasksDir)
       throw new Error(
-        "SYMPHONY_TASKS_DIR is required (set env var or use --tasks-dir)",
+        "AIRLOCK_TASKS_DIR is required (set env var or use --tasks-dir)",
       );
     return envConfig;
   }
@@ -75,11 +75,11 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
   // Validate required fields are present (from either env or CLI)
   if (!merged.inboxPath)
     throw new Error(
-      "inboxPath is required (set SYMPHONY_INBOX_PATH or use --inbox)",
+      "inboxPath is required (set AIRLOCK_INBOX_PATH or use --inbox)",
     );
   if (!merged.tasksDir)
     throw new Error(
-      "tasksDir is required (set SYMPHONY_TASKS_DIR or use --tasks-dir)",
+      "tasksDir is required (set AIRLOCK_TASKS_DIR or use --tasks-dir)",
     );
 
   return merged;
@@ -96,33 +96,33 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
 export function loadConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): ServerConfig {
-  const inboxPath = env.SYMPHONY_INBOX_PATH;
-  const tasksDir = env.SYMPHONY_TASKS_DIR;
+  const inboxPath = env.AIRLOCK_INBOX_PATH;
+  const tasksDir = env.AIRLOCK_TASKS_DIR;
 
   if (!inboxPath) {
     throw new Error(
-      "SYMPHONY_INBOX_PATH is required but was not set in the environment",
+      "AIRLOCK_INBOX_PATH is required but was not set in the environment",
     );
   }
   if (!tasksDir) {
     throw new Error(
-      "SYMPHONY_TASKS_DIR is required but was not set in the environment",
+      "AIRLOCK_TASKS_DIR is required but was not set in the environment",
     );
   }
 
-  const workflowPath = env.SYMPHONY_WORKFLOW_PATH ?? "./WORKFLOW.md";
-  const port = env.SYMPHONY_PORT ? Number(env.SYMPHONY_PORT) : undefined;
+  const workflowPath = env.AIRLOCK_WORKFLOW_PATH ?? "./WORKFLOW.md";
+  const port = env.AIRLOCK_PORT ? Number(env.AIRLOCK_PORT) : undefined;
   if (port !== undefined && Number.isNaN(port)) {
-    throw new Error("SYMPHONY_PORT must be a valid number");
+    throw new Error("AIRLOCK_PORT must be a valid number");
   }
 
-  const rawRunner = env.SYMPHONY_AGENT_RUNNER;
+  const rawRunner = env.AIRLOCK_AGENT_RUNNER;
   if (
     rawRunner &&
     !(AGENT_RUNNER_TYPES as readonly string[]).includes(rawRunner)
   ) {
     throw new Error(
-      `SYMPHONY_AGENT_RUNNER must be one of: ${AGENT_RUNNER_TYPES.join(", ")} (got "${rawRunner}")`,
+      `AIRLOCK_AGENT_RUNNER must be one of: ${AGENT_RUNNER_TYPES.join(", ")} (got "${rawRunner}")`,
     );
   }
   const agentRunner = rawRunner as ServerConfig["agentRunner"];
@@ -131,67 +131,67 @@ export function loadConfigFromEnv(
     inboxPath,
     tasksDir,
     workflowPath,
-    ambientStorePath: env.SYMPHONY_AMBIENT_STORE_PATH,
-    connectorConfigStorePath: env.SYMPHONY_CONNECTOR_CONFIG_STORE_PATH,
-    readOnlyConnectorDataDir: env.SYMPHONY_READ_ONLY_CONNECTOR_DATA_DIR,
+    ambientStorePath: env.AIRLOCK_AMBIENT_STORE_PATH,
+    connectorConfigStorePath: env.AIRLOCK_CONNECTOR_CONFIG_STORE_PATH,
+    readOnlyConnectorDataDir: env.AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR,
     port,
     agentRunner,
   };
 
   // ClaudeCode options
-  if (env.SYMPHONY_CLAUDE_CLI_PATH) {
-    config.claudeCode = { cliPath: env.SYMPHONY_CLAUDE_CLI_PATH };
+  if (env.AIRLOCK_CLAUDE_CLI_PATH) {
+    config.claudeCode = { cliPath: env.AIRLOCK_CLAUDE_CLI_PATH };
   }
 
   // Codex options
-  if (env.SYMPHONY_CODEX_API_KEY) {
+  if (env.AIRLOCK_CODEX_API_KEY) {
     config.codex = {
-      apiKey: env.SYMPHONY_CODEX_API_KEY,
-      model: env.SYMPHONY_CODEX_MODEL,
-      baseUrl: env.SYMPHONY_CODEX_BASE_URL,
+      apiKey: env.AIRLOCK_CODEX_API_KEY,
+      model: env.AIRLOCK_CODEX_MODEL,
+      baseUrl: env.AIRLOCK_CODEX_BASE_URL,
     };
   }
 
   // Triage LLM options
-  if (env.SYMPHONY_TRIAGE_API_KEY) {
+  if (env.AIRLOCK_TRIAGE_API_KEY) {
     config.triage = {
-      openaiApiKey: env.SYMPHONY_TRIAGE_API_KEY,
-      model: env.SYMPHONY_TRIAGE_MODEL,
-      baseUrl: env.SYMPHONY_TRIAGE_BASE_URL,
+      openaiApiKey: env.AIRLOCK_TRIAGE_API_KEY,
+      model: env.AIRLOCK_TRIAGE_MODEL,
+      baseUrl: env.AIRLOCK_TRIAGE_BASE_URL,
     };
   }
 
   // Unified OpenAI API key (backward-compatible fallback to codex + triage)
-  if (env.SYMPHONY_OPENAI_API_KEY) {
+  if (env.AIRLOCK_OPENAI_API_KEY) {
     if (!config.codex) config.codex = {};
     if (!config.codex.apiKey)
-      config.codex.apiKey = env.SYMPHONY_OPENAI_API_KEY;
+      config.codex.apiKey = env.AIRLOCK_OPENAI_API_KEY;
 
     if (!config.triage) config.triage = {};
     if (!config.triage.openaiApiKey)
-      config.triage.openaiApiKey = env.SYMPHONY_OPENAI_API_KEY;
+      config.triage.openaiApiKey = env.AIRLOCK_OPENAI_API_KEY;
   }
 
   // Execution Profiles (JSON array from env)
-  const executionProfilesJson = env.SYMPHONY_EXECUTION_PROFILES;
+  const executionProfilesJson = env.AIRLOCK_EXECUTION_PROFILES;
   if (executionProfilesJson) {
     try {
       config.executionProfiles = JSON.parse(executionProfilesJson);
     } catch {
-      throw new Error("SYMPHONY_EXECUTION_PROFILES must be valid JSON");
+      throw new Error("AIRLOCK_EXECUTION_PROFILES must be valid JSON");
     }
   }
 
   // Default Execution Profile ID
-  const defaultExecutionProfileId = env.SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID;
+  const defaultExecutionProfileId = env.AIRLOCK_DEFAULT_EXECUTION_PROFILE_ID;
   if (defaultExecutionProfileId) {
     config.defaultExecutionProfileId = defaultExecutionProfileId;
   }
 
   // Usage Monitor
-  if (env.SYMPHONY_USAGE_POLL_INTERVAL_MS) {
+  if (env.AIRLOCK_USAGE_POLL_INTERVAL_MS) {
     const pollIntervalMs = Number.parseInt(
-      env.SYMPHONY_USAGE_POLL_INTERVAL_MS,
+      env.AIRLOCK_USAGE_POLL_INTERVAL_MS,
       10,
     );
     if (!Number.isNaN(pollIntervalMs)) {

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Boundary, ConnectorConfiguration } from "@symphony/shared";
+import type { Boundary, ConnectorConfiguration } from "@airlock/shared";
 import type { ConnectorConfigStore } from "./sqlite-connector-config-store.js";
 import {
   defaultConnectorConfigStoreDir,

@@ -1,4 +1,4 @@
-import type { RuntimeSnapshot, TaskMarkdown } from "@symphony/shared";
+import type { RuntimeSnapshot, TaskMarkdown } from "@airlock/shared";
 import { Card } from "./Card.js";
 
 export interface DashboardProps {

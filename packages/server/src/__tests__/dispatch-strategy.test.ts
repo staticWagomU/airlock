@@ -1,4 +1,4 @@
-import type { TaskMarkdown, WorkerInfo } from "@symphony/shared";
+import type { TaskMarkdown, WorkerInfo } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import { resolveDispatchTarget } from "../dispatch-strategy.js";
 import type { WorkerRegistry } from "../worker-registry.js";

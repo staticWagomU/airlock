@@ -1,5 +1,5 @@
 {
-  "name": "@symphony/server",
+  "name": "@airlock/server",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     }
   },
   "bin": {
-    "symphony": "./dist/main.js"
+    "airlock": "./dist/main.js"
   },
   "scripts": {
     "build": "tsc",
@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.14.0",
-    "@symphony/shared": "workspace:*",
+    "@airlock/shared": "workspace:*",
     "better-sqlite3": "^12.8.0",
     "chokidar": "^4.0.0",
     "hono": "^4.7.0",

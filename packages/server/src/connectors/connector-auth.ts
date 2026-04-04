@@ -45,10 +45,10 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
   const store = new EnvConnectorCredentialStore();
 
   // Google (Gmail + Calendar) — work
-  const googleClientId = process.env.SYMPHONY_GOOGLE_CLIENT_ID;
-  const googleClientSecret = process.env.SYMPHONY_GOOGLE_CLIENT_SECRET;
-  const googleAccessToken = process.env.SYMPHONY_GOOGLE_ACCESS_TOKEN;
-  const googleRefreshToken = process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN;
+  const googleClientId = process.env.AIRLOCK_GOOGLE_CLIENT_ID;
+  const googleClientSecret = process.env.AIRLOCK_GOOGLE_CLIENT_SECRET;
+  const googleAccessToken = process.env.AIRLOCK_GOOGLE_ACCESS_TOKEN;
+  const googleRefreshToken = process.env.AIRLOCK_GOOGLE_REFRESH_TOKEN;
 
   if (googleClientId && googleClientSecret && googleRefreshToken) {
     const googleCreds: GoogleOAuth2Credentials = {
@@ -67,10 +67,10 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
     });
 
     // Google — private (falls back to work credentials if not configured)
-    const privateClientId = process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_ID;
-    const privateClientSecret = process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_SECRET;
-    const privateRefreshToken = process.env.SYMPHONY_GOOGLE_PRIVATE_REFRESH_TOKEN;
-    const privateAccessToken = process.env.SYMPHONY_GOOGLE_PRIVATE_ACCESS_TOKEN;
+    const privateClientId = process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_ID;
+    const privateClientSecret = process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_SECRET;
+    const privateRefreshToken = process.env.AIRLOCK_GOOGLE_PRIVATE_REFRESH_TOKEN;
+    const privateAccessToken = process.env.AIRLOCK_GOOGLE_PRIVATE_ACCESS_TOKEN;
 
     const privateCreds: GoogleOAuth2Credentials =
       privateClientId && privateClientSecret && privateRefreshToken
@@ -93,7 +93,7 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
   }
 
   // Slack
-  const slackBotToken = process.env.SYMPHONY_SLACK_BOT_TOKEN;
+  const slackBotToken = process.env.AIRLOCK_SLACK_BOT_TOKEN;
   if (slackBotToken) {
     store.register("work-slack-primary", {
       kind: "slack",
@@ -106,10 +106,10 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
   }
 
   // LINE WORKS
-  const lwClientId = process.env.SYMPHONY_LINE_WORKS_CLIENT_ID;
-  const lwClientSecret = process.env.SYMPHONY_LINE_WORKS_CLIENT_SECRET;
-  const lwServiceAccountId = process.env.SYMPHONY_LINE_WORKS_SERVICE_ACCOUNT_ID;
-  const lwPrivateKey = process.env.SYMPHONY_LINE_WORKS_PRIVATE_KEY;
+  const lwClientId = process.env.AIRLOCK_LINE_WORKS_CLIENT_ID;
+  const lwClientSecret = process.env.AIRLOCK_LINE_WORKS_CLIENT_SECRET;
+  const lwServiceAccountId = process.env.AIRLOCK_LINE_WORKS_SERVICE_ACCOUNT_ID;
+  const lwPrivateKey = process.env.AIRLOCK_LINE_WORKS_PRIVATE_KEY;
   if (lwClientId && lwClientSecret && lwServiceAccountId && lwPrivateKey) {
     store.register("work-line-works-primary", {
       kind: "line_works",

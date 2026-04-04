@@ -1,4 +1,4 @@
-import type { ConnectorKind } from "@symphony/shared";
+import type { ConnectorKind } from "@airlock/shared";
 
 export type ReadOnlyConnectorKind = Extract<
   ConnectorKind,

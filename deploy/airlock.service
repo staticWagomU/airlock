@@ -1,13 +1,13 @@
 [Unit]
-Description=Symphony Ambient Coding Orchestrator
+Description=Airlock Ambient Coding Orchestrator
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=<user>
-WorkingDirectory=/home/<user>/symphony-github
-EnvironmentFile=/etc/symphony/.env
+WorkingDirectory=/home/<user>/airlock-github
+EnvironmentFile=/etc/airlock/.env
 ExecStart=/usr/bin/node packages/server/dist/main.js
 Restart=on-failure
 RestartSec=5
@@ -17,7 +17,7 @@ StandardError=journal
 # Security hardening
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/home/<user>/obsidian-vault /home/<user>/.symphony
+ReadWritePaths=/home/<user>/obsidian-vault /home/<user>/.airlock
 PrivateTmp=true
 
 [Install]

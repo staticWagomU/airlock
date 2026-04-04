@@ -1,4 +1,4 @@
-# Symphony 実装計画
+# Airlock 実装計画
 
 ## 完了済み
 
@@ -20,7 +20,7 @@
 
 ## 進行中: LLM Provider Abstraction + 認証管理 + Usage 監視
 
-OpenClaw のパターンを参考に、Symphony に統一的な LLM プロバイダ層を導入する。
+OpenClaw のパターンを参考に、Airlock に統一的な LLM プロバイダ層を導入する。
 
 ### 目標
 
@@ -95,9 +95,9 @@ packages/server/src/llm-auth/
 ```
 
 解決チェーン:
-1. 環境変数 (SYMPHONY_OPENAI_API_KEY, etc.)
+1. 環境変数 (AIRLOCK_OPENAI_API_KEY, etc.)
 2. Config ファイル (providers[].apiKey)
-3. 将来: Auth Profile Store (~/.symphony/auth-profiles.json)
+3. 将来: Auth Profile Store (~/.airlock/auth-profiles.json)
 
 #### Layer 3: Usage Fetchers（server パッケージ）
 
@@ -133,22 +133,22 @@ ChatGPT Subscription Usage（OpenClaw パターン）:
 
 ```bash
 # Provider API Keys（統一命名）
-SYMPHONY_OPENAI_API_KEY=sk-...
-SYMPHONY_ANTHROPIC_API_KEY=sk-ant-...
+AIRLOCK_OPENAI_API_KEY=sk-...
+AIRLOCK_ANTHROPIC_API_KEY=sk-ant-...
 
 # ChatGPT Subscription（OAuth）
-SYMPHONY_CHATGPT_OAUTH_TOKEN=...
-SYMPHONY_CHATGPT_ACCOUNT_ID=...
+AIRLOCK_CHATGPT_OAUTH_TOKEN=...
+AIRLOCK_CHATGPT_ACCOUNT_ID=...
 
 # Usage Monitor
-SYMPHONY_USAGE_POLL_INTERVAL_MS=300000  # 5分
+AIRLOCK_USAGE_POLL_INTERVAL_MS=300000  # 5分
 ```
 
 ### 既存環境変数との互換
 
 | 既存 | 新規 | 関係 |
 |------|------|------|
-| SYMPHONY_CODEX_API_KEY | SYMPHONY_OPENAI_API_KEY | fallback 互換 |
-| SYMPHONY_TRIAGE_API_KEY | SYMPHONY_OPENAI_API_KEY | 統合可能 |
-| SYMPHONY_CODEX_MODEL | providers[].models[].id | config で管理 |
-| SYMPHONY_CODEX_BASE_URL | providers[].baseUrl | config で管理 |
+| AIRLOCK_CODEX_API_KEY | AIRLOCK_OPENAI_API_KEY | fallback 互換 |
+| AIRLOCK_TRIAGE_API_KEY | AIRLOCK_OPENAI_API_KEY | 統合可能 |
+| AIRLOCK_CODEX_MODEL | providers[].models[].id | config で管理 |
+| AIRLOCK_CODEX_BASE_URL | providers[].baseUrl | config で管理 |

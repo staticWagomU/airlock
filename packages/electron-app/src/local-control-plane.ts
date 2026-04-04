@@ -7,12 +7,12 @@ import type {
   ConnectorKind,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import {
   buildDefaultConnectorConfigurations as buildDefaultConnectorConfigurationsShared,
   hasConnectorCapability,
   sanitizeConnectorConfiguration,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import {
   FileLocalControlPlaneStore,
   type LocalControlPlaneStore,

@@ -5,7 +5,7 @@ import {
   type ServerEvent,
   type TaskLock,
   type TokenUsage,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { LeaseManager } from "./lease-manager.js";
 import type { RetryManager } from "./retry-manager.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";

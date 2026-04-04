@@ -8,7 +8,7 @@ import type {
   NetworkPermission,
   TaskMarkdown,
   TaskPacketOutputs,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { splitFrontMatter } from "./workflow-loader.js";
 
 const PACKET_SOURCE_LINE_RE = /^\[packet:([^\]]+)\]/;

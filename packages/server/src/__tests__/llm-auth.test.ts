@@ -10,51 +10,51 @@ import type { LLMCredential, LLMCredentialStore } from "../llm-auth/types.js";
 
 describe("EnvCredentialResolver", () => {
   describe("openai provider", () => {
-    it("resolves SYMPHONY_OPENAI_API_KEY when set", () => {
+    it("resolves AIRLOCK_OPENAI_API_KEY when set", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_OPENAI_API_KEY: "sk-openai-123",
+        AIRLOCK_OPENAI_API_KEY: "sk-openai-123",
       });
       const cred = resolver.resolve("openai");
       expect(cred).toEqual({
         apiKey: "sk-openai-123",
         mode: "api-key",
-        source: "env:SYMPHONY_OPENAI_API_KEY",
+        source: "env:AIRLOCK_OPENAI_API_KEY",
       });
     });
 
-    it("falls back to SYMPHONY_CODEX_API_KEY when OPENAI key is absent", () => {
+    it("falls back to AIRLOCK_CODEX_API_KEY when OPENAI key is absent", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_CODEX_API_KEY: "sk-codex-456",
+        AIRLOCK_CODEX_API_KEY: "sk-codex-456",
       });
       const cred = resolver.resolve("openai");
       expect(cred).toEqual({
         apiKey: "sk-codex-456",
         mode: "api-key",
-        source: "env:SYMPHONY_CODEX_API_KEY",
+        source: "env:AIRLOCK_CODEX_API_KEY",
       });
     });
 
-    it("falls back to SYMPHONY_TRIAGE_API_KEY when other keys are absent", () => {
+    it("falls back to AIRLOCK_TRIAGE_API_KEY when other keys are absent", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_TRIAGE_API_KEY: "sk-triage-789",
+        AIRLOCK_TRIAGE_API_KEY: "sk-triage-789",
       });
       const cred = resolver.resolve("openai");
       expect(cred).toEqual({
         apiKey: "sk-triage-789",
         mode: "api-key",
-        source: "env:SYMPHONY_TRIAGE_API_KEY",
+        source: "env:AIRLOCK_TRIAGE_API_KEY",
       });
     });
 
-    it("prefers SYMPHONY_OPENAI_API_KEY over fallbacks", () => {
+    it("prefers AIRLOCK_OPENAI_API_KEY over fallbacks", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_OPENAI_API_KEY: "sk-primary",
-        SYMPHONY_CODEX_API_KEY: "sk-codex",
-        SYMPHONY_TRIAGE_API_KEY: "sk-triage",
+        AIRLOCK_OPENAI_API_KEY: "sk-primary",
+        AIRLOCK_CODEX_API_KEY: "sk-codex",
+        AIRLOCK_TRIAGE_API_KEY: "sk-triage",
       });
       const cred = resolver.resolve("openai");
       expect(cred?.apiKey).toBe("sk-primary");
-      expect(cred?.source).toBe("env:SYMPHONY_OPENAI_API_KEY");
+      expect(cred?.source).toBe("env:AIRLOCK_OPENAI_API_KEY");
     });
 
     it("returns undefined when no openai keys are set", () => {
@@ -66,27 +66,27 @@ describe("EnvCredentialResolver", () => {
   describe("openai-codex provider (OAuth)", () => {
     it("resolves OAuth token and accountId", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_CHATGPT_OAUTH_TOKEN: "oauth-token-abc",
-        SYMPHONY_CHATGPT_ACCOUNT_ID: "acct-123",
+        AIRLOCK_CHATGPT_OAUTH_TOKEN: "oauth-token-abc",
+        AIRLOCK_CHATGPT_ACCOUNT_ID: "acct-123",
       });
       const cred = resolver.resolve("openai-codex");
       expect(cred).toEqual({
         oauthToken: "oauth-token-abc",
         mode: "oauth",
-        source: "env:SYMPHONY_CHATGPT_OAUTH_TOKEN",
+        source: "env:AIRLOCK_CHATGPT_OAUTH_TOKEN",
         accountId: "acct-123",
       });
     });
 
     it("resolves OAuth token without accountId", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_CHATGPT_OAUTH_TOKEN: "oauth-token-abc",
+        AIRLOCK_CHATGPT_OAUTH_TOKEN: "oauth-token-abc",
       });
       const cred = resolver.resolve("openai-codex");
       expect(cred).toEqual({
         oauthToken: "oauth-token-abc",
         mode: "oauth",
-        source: "env:SYMPHONY_CHATGPT_OAUTH_TOKEN",
+        source: "env:AIRLOCK_CHATGPT_OAUTH_TOKEN",
       });
     });
 
@@ -97,15 +97,15 @@ describe("EnvCredentialResolver", () => {
   });
 
   describe("anthropic provider", () => {
-    it("resolves SYMPHONY_ANTHROPIC_API_KEY", () => {
+    it("resolves AIRLOCK_ANTHROPIC_API_KEY", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_ANTHROPIC_API_KEY: "sk-ant-123",
+        AIRLOCK_ANTHROPIC_API_KEY: "sk-ant-123",
       });
       const cred = resolver.resolve("anthropic");
       expect(cred).toEqual({
         apiKey: "sk-ant-123",
         mode: "api-key",
-        source: "env:SYMPHONY_ANTHROPIC_API_KEY",
+        source: "env:AIRLOCK_ANTHROPIC_API_KEY",
       });
     });
 
@@ -114,40 +114,40 @@ describe("EnvCredentialResolver", () => {
       expect(resolver.resolve("anthropic")).toBeUndefined();
     });
 
-    it("resolves OAuth token when SYMPHONY_ANTHROPIC_OAUTH_TOKEN is set", () => {
+    it("resolves OAuth token when AIRLOCK_ANTHROPIC_OAUTH_TOKEN is set", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_ANTHROPIC_OAUTH_TOKEN: "ant-oauth-token",
+        AIRLOCK_ANTHROPIC_OAUTH_TOKEN: "ant-oauth-token",
       });
       const cred = resolver.resolve("anthropic");
       expect(cred).toEqual({
         oauthToken: "ant-oauth-token",
         mode: "oauth",
-        source: "env:SYMPHONY_ANTHROPIC_OAUTH_TOKEN",
+        source: "env:AIRLOCK_ANTHROPIC_OAUTH_TOKEN",
       });
     });
 
     it("prefers OAuth token over API Key when both are set", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_ANTHROPIC_OAUTH_TOKEN: "ant-oauth-token",
-        SYMPHONY_ANTHROPIC_API_KEY: "ant-api-key",
+        AIRLOCK_ANTHROPIC_OAUTH_TOKEN: "ant-oauth-token",
+        AIRLOCK_ANTHROPIC_API_KEY: "ant-api-key",
       });
       const cred = resolver.resolve("anthropic");
       expect(cred).toEqual({
         oauthToken: "ant-oauth-token",
         mode: "oauth",
-        source: "env:SYMPHONY_ANTHROPIC_OAUTH_TOKEN",
+        source: "env:AIRLOCK_ANTHROPIC_OAUTH_TOKEN",
       });
     });
 
     it("falls back to API Key when OAuth token is not set", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_ANTHROPIC_API_KEY: "ant-api-key",
+        AIRLOCK_ANTHROPIC_API_KEY: "ant-api-key",
       });
       const cred = resolver.resolve("anthropic");
       expect(cred).toEqual({
         apiKey: "ant-api-key",
         mode: "api-key",
-        source: "env:SYMPHONY_ANTHROPIC_API_KEY",
+        source: "env:AIRLOCK_ANTHROPIC_API_KEY",
       });
     });
   });
@@ -155,7 +155,7 @@ describe("EnvCredentialResolver", () => {
   describe("unknown provider", () => {
     it("returns undefined for unknown providerId", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_OPENAI_API_KEY: "sk-123",
+        AIRLOCK_OPENAI_API_KEY: "sk-123",
       });
       expect(resolver.resolve("unknown-provider")).toBeUndefined();
     });
@@ -164,7 +164,7 @@ describe("EnvCredentialResolver", () => {
   describe("empty string values", () => {
     it("treats empty string as not set", () => {
       const resolver = new EnvCredentialResolver({
-        SYMPHONY_OPENAI_API_KEY: "",
+        AIRLOCK_OPENAI_API_KEY: "",
       });
       expect(resolver.resolve("openai")).toBeUndefined();
     });
@@ -230,12 +230,12 @@ describe("CredentialResolver", () => {
 describe("buildDefaultCredentialResolver", () => {
   it("resolves openai with custom env", () => {
     const resolver = buildDefaultCredentialResolver({
-      SYMPHONY_OPENAI_API_KEY: "sk-from-factory",
+      AIRLOCK_OPENAI_API_KEY: "sk-from-factory",
     });
     const cred = resolver.resolve("openai");
     expect(cred).toBeDefined();
     expect(cred?.apiKey).toBe("sk-from-factory");
-    expect(cred?.source).toBe("env:SYMPHONY_OPENAI_API_KEY");
+    expect(cred?.source).toBe("env:AIRLOCK_OPENAI_API_KEY");
   });
 
   it("returns undefined when env has no relevant keys", () => {

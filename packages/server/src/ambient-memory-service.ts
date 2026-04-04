@@ -7,7 +7,7 @@ import type {
   PromotionCandidate,
   ShortTermMemoryEntry,
   ShortTermMemoryKind,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { AmbientStore } from "./ambient-store.js";
 
 const DEFAULT_SHORT_TERM_TTL_HOURS = 72;

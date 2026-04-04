@@ -2,7 +2,7 @@ import {
   deriveAmbientTaskDispatchPreference,
   type AmbientTask,
   type Boundary,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 export interface AmbientCrew {
   readonly boundary: Boundary;

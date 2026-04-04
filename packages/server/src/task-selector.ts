@@ -2,7 +2,7 @@ import {
   isTerminalState,
   type TaskMarkdown,
   type TaskState,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 /**
  * Check if there is an available execution slot for a task.

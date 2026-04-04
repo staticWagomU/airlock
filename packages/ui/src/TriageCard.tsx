@@ -1,4 +1,4 @@
-import type { TriageResult } from "@symphony/shared";
+import type { TriageResult } from "@airlock/shared";
 import { useState } from "react";
 import { Button } from "./Button.js";
 import { Card } from "./Card.js";

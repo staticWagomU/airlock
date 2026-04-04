@@ -1,4 +1,4 @@
-import type { ExecutionArtifacts, VerificationResult } from "@symphony/shared";
+import type { ExecutionArtifacts, VerificationResult } from "@airlock/shared";
 
 // --- Vitest/Jest output parsing ---
 

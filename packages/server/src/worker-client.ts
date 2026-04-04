@@ -3,8 +3,8 @@ import type {
   WorkerConfig,
   WorkerMessage,
   WorkerRegistered,
-} from "@symphony/shared";
-import { orchestratorMessageSchema } from "@symphony/shared";
+} from "@airlock/shared";
+import { orchestratorMessageSchema } from "@airlock/shared";
 import WebSocket from "ws";
 import { safeParseJson } from "./safe-parse-json.js";
 import { WorkerTaskExecutor } from "./worker-task-executor.js";
@@ -14,7 +14,7 @@ export interface WorkerClientConfig {
   hostname: string;
   capabilities: string[];
   maxConcurrent: number;
-  agentRunner: import("@symphony/shared").AgentRunner;
+  agentRunner: import("@airlock/shared").AgentRunner;
   workspaceRoot: string;
   heartbeatIntervalMs?: number;
 }

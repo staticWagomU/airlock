@@ -1,4 +1,4 @@
-import type { AgentTool, MCPServerConfig } from "@symphony/shared";
+import type { AgentTool, MCPServerConfig } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import {
   MCPManager,

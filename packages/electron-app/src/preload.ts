@@ -1,8 +1,8 @@
 /**
- * Symphony Electron Preload Script
+ * Airlock Electron Preload Script
  *
  * contextBridge 経由で renderer プロセスに安全な IPC メソッドを公開する。
- * renderer からは window.symphonyBridge でアクセス可能。
+ * renderer からは window.airlockBridge でアクセス可能。
  */
 
 import { contextBridge, ipcRenderer } from "electron";
@@ -12,30 +12,30 @@ import type {
   ConnectorConfiguration,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { LocalControlPlaneSnapshot } from "./local-control-plane.js";
 
 // メインプロセスから送信されるサーバー設定を renderer の window に注入する。
-// web-app の api-client.ts が window.__SYMPHONY_CONFIG__.serverUrl を参照する。
+// web-app の api-client.ts が window.__AIRLOCK_CONFIG__.serverUrl を参照する。
 ipcRenderer.on(
-  "symphony:server-config",
+  "airlock:server-config",
   (_event, serverConfig: { serverUrl: string }) => {
-    (globalThis as Record<string, unknown>).__SYMPHONY_CONFIG__ = serverConfig;
+    (globalThis as Record<string, unknown>).__AIRLOCK_CONFIG__ = serverConfig;
   },
 );
 
 ipcRenderer.on(
-  "symphony:local-control-plane-state",
+  "airlock:local-control-plane-state",
   (_event, snapshot: LocalControlPlaneSnapshot) => {
     (
       globalThis as typeof globalThis & {
-        __SYMPHONY_LOCAL_CONTROL_PLANE__?: LocalControlPlaneSnapshot;
+        __AIRLOCK_LOCAL_CONTROL_PLANE__?: LocalControlPlaneSnapshot;
       }
-    ).__SYMPHONY_LOCAL_CONTROL_PLANE__ = snapshot;
+    ).__AIRLOCK_LOCAL_CONTROL_PLANE__ = snapshot;
   },
 );
 
-contextBridge.exposeInMainWorld("symphonyBridge", {
+contextBridge.exposeInMainWorld("airlockBridge", {
   /** アプリ設定を取得 */
   getConfig: () => ipcRenderer.invoke("ipc:get-config"),
 
@@ -85,7 +85,7 @@ contextBridge.exposeInMainWorld("symphonyBridge", {
 
   /** Local Control Plane 状態更新を受け取る */
   onLocalControlPlaneState: (callback: (snapshot: LocalControlPlaneSnapshot) => void) => {
-    ipcRenderer.on("symphony:local-control-plane-state", (_event, snapshot) =>
+    ipcRenderer.on("airlock:local-control-plane-state", (_event, snapshot) =>
       callback(snapshot),
     );
   },

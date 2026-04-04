@@ -1,4 +1,4 @@
-import type { ExecutorResult, TaskPacket } from "@symphony/shared";
+import type { ExecutorResult, TaskPacket } from "@airlock/shared";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ExecutorQueuePanel } from "../ExecutorQueuePanel.js";

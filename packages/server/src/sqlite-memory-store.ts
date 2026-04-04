@@ -1,14 +1,14 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { MemoryEntry, MemoryFilter, MemoryStore } from "@symphony/shared";
+import type { MemoryEntry, MemoryFilter, MemoryStore } from "@airlock/shared";
 import type BetterSqlite3 from "better-sqlite3";
 import Database from "better-sqlite3";
 
 /**
- * Default path for the Symphony SQLite database.
+ * Default path for the Airlock SQLite database.
  */
-const DEFAULT_DB_PATH = join(homedir(), ".symphony", "symphony.db");
+const DEFAULT_DB_PATH = join(homedir(), ".airlock", "airlock.db");
 
 /**
  * SQLite-backed implementation of MemoryStore.

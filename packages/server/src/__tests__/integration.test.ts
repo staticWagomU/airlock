@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { InboxEntry, ServerEvent } from "@symphony/shared";
+import type { InboxEntry, ServerEvent } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it, type vi } from "vitest";
 import type { AmbientMonitor } from "../ambient-monitor.js";
 import { createApp } from "../api.js";
@@ -26,7 +26,7 @@ describe("createServer integration", () => {
   let server: ServerHandle | null = null;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-integration-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-integration-"));
     await writeFile(join(tempDir, "inbox.txt"), "");
     await mkdir(join(tempDir, "tasks"));
     const workspacesDir = join(tempDir, "workspaces");

@@ -1,4 +1,4 @@
-import type { ProviderUsageSnapshot, UsageWindow } from "@symphony/shared";
+import type { ProviderUsageSnapshot, UsageWindow } from "@airlock/shared";
 import {
   type ProviderUsageFetcher,
   buildErrorSnapshot,
@@ -60,7 +60,7 @@ export class AnthropicUsageFetcher implements ProviderUsageFetcher {
           method: "GET",
           headers: {
             Authorization: `Bearer ${this.oauthToken}`,
-            "User-Agent": "Symphony",
+            "User-Agent": "Airlock",
             Accept: "application/json",
             "anthropic-version": "2023-06-01",
             "anthropic-beta": "oauth-2025-04-20",

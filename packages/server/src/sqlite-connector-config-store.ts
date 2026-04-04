@@ -1,10 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Boundary, ConnectorConfiguration } from "@symphony/shared";
+import type { Boundary, ConnectorConfiguration } from "@airlock/shared";
 import {
   buildDefaultConnectorConfigurations,
   sanitizeConnectorConfiguration,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type BetterSqlite3 from "better-sqlite3";
 import Database from "better-sqlite3";
 

@@ -1,4 +1,4 @@
-import type { AmbientTask } from "@symphony/shared";
+import type { AmbientTask } from "@airlock/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AmbientDispatchPanel } from "../AmbientDispatchPanel.js";

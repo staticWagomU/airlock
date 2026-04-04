@@ -1,4 +1,4 @@
-import type { MemoryEntry } from "@symphony/shared";
+import type { MemoryEntry } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteMemoryStore } from "../sqlite-memory-store.js";
 

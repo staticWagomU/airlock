@@ -1,4 +1,4 @@
-// @symphony/shared - Type definitions, validation schemas, and protocol definitions
+// @airlock/shared - Type definitions, validation schemas, and protocol definitions
 
 export {
   type AuditAction,

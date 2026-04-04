@@ -1,4 +1,4 @@
-import type { ExecutionProfile, TaskMarkdown } from "@symphony/shared";
+import type { ExecutionProfile, TaskMarkdown } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
 import {
   intersectAllowedTools,

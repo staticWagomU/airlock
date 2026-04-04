@@ -2,7 +2,7 @@ import { exec as execCb } from "node:child_process";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { TaskMarkdown, WorkflowConfig } from "@symphony/shared";
+import type { TaskMarkdown, WorkflowConfig } from "@airlock/shared";
 
 const exec = promisify(execCb);
 

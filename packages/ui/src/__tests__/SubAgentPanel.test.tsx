@@ -1,4 +1,4 @@
-import type { SubAgentTask } from "@symphony/shared";
+import type { SubAgentTask } from "@airlock/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SubAgentPanel } from "../SubAgentPanel.js";

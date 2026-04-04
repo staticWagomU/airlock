@@ -1,4 +1,4 @@
-import type { ProviderUsageSnapshot, UsageSummary } from "@symphony/shared";
+import type { ProviderUsageSnapshot, UsageSummary } from "@airlock/shared";
 import type { ProviderUsageFetcher } from "./usage-fetcher.js";
 import { buildErrorSnapshot } from "./usage-fetcher.js";
 

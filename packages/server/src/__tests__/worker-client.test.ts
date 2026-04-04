@@ -4,7 +4,7 @@ import type {
   OrchestratorMessage,
   TaskMarkdown,
   WorkerMessage,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer, type WebSocket as WsWebSocket } from "ws";
 import { WorkerClient } from "../worker-client.js";
@@ -195,7 +195,7 @@ describe("WorkerClient", () => {
       capabilities: ["claude-code"],
       maxConcurrent: overrides?.maxConcurrent ?? 2,
       agentRunner: mockRunner,
-      workspaceRoot: "/tmp/symphony-test",
+      workspaceRoot: "/tmp/airlock-test",
       heartbeatIntervalMs: overrides?.heartbeatIntervalMs,
     });
     return client;

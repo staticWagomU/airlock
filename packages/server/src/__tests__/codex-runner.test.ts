@@ -1,4 +1,4 @@
-import type { AgentEvent, TaskMarkdown } from "@symphony/shared";
+import type { AgentEvent, TaskMarkdown } from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   CodexRunner,

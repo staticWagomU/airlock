@@ -1,5 +1,5 @@
 import { platform } from "node:os";
-import type { AgentTool, MemoryStore, TaskMarkdown } from "@symphony/shared";
+import type { AgentTool, MemoryStore, TaskMarkdown } from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import { PromptBuilder } from "../prompt-builder.js";
 
@@ -11,7 +11,7 @@ function createTask(overrides: Partial<TaskMarkdown> = {}): TaskMarkdown {
     source_line: "Fix the login bug",
     state: "pending_triage",
     mode: "ai",
-    repo: "symphony",
+    repo: "airlock",
     host: "desktop",
     agent: "claude",
     priority: 1,

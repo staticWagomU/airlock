@@ -6,11 +6,11 @@ import type { LLMCredential, LLMCredentialStore } from "./types.js";
  */
 const ENV_KEY_MAP: Record<string, string[]> = {
   openai: [
-    "SYMPHONY_OPENAI_API_KEY",
-    "SYMPHONY_CODEX_API_KEY",
-    "SYMPHONY_TRIAGE_API_KEY",
+    "AIRLOCK_OPENAI_API_KEY",
+    "AIRLOCK_CODEX_API_KEY",
+    "AIRLOCK_TRIAGE_API_KEY",
   ],
-  anthropic: ["SYMPHONY_ANTHROPIC_API_KEY"],
+  anthropic: ["AIRLOCK_ANTHROPIC_API_KEY"],
 };
 
 /**
@@ -18,11 +18,11 @@ const ENV_KEY_MAP: Record<string, string[]> = {
  */
 const ENV_OAUTH_MAP: Record<string, { token: string; accountId?: string }> = {
   "openai-codex": {
-    token: "SYMPHONY_CHATGPT_OAUTH_TOKEN",
-    accountId: "SYMPHONY_CHATGPT_ACCOUNT_ID",
+    token: "AIRLOCK_CHATGPT_OAUTH_TOKEN",
+    accountId: "AIRLOCK_CHATGPT_ACCOUNT_ID",
   },
   anthropic: {
-    token: "SYMPHONY_ANTHROPIC_OAUTH_TOKEN",
+    token: "AIRLOCK_ANTHROPIC_OAUTH_TOKEN",
   },
 };
 

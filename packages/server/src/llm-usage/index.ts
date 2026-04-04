@@ -3,7 +3,7 @@ export type {
   UsageProviderId,
   UsageSummary,
   UsageWindow,
-} from "@symphony/shared";
+} from "@airlock/shared";
 
 export {
   type ProviderUsageFetcher,

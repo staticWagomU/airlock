@@ -1,4 +1,4 @@
-import type { Boundary, MemoryEntry, ShortTermMemoryKind } from "@symphony/shared";
+import type { Boundary, MemoryEntry, ShortTermMemoryKind } from "@airlock/shared";
 import type { AmbientStore } from "./ambient-store.js";
 import { createShortTermMemoryEntry } from "./ambient-memory-service.js";
 

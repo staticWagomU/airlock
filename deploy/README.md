@@ -1,6 +1,6 @@
-# Symphony Deployment Guide
+# Airlock Deployment Guide
 
-Ubuntu Desktop (always-on) への Symphony サーバーデプロイ手順。
+Ubuntu Desktop (always-on) への Airlock サーバーデプロイ手順。
 
 ## Prerequisites
 
@@ -11,7 +11,7 @@ Ubuntu Desktop (always-on) への Symphony サーバーデプロイ手順。
 ## 1. Build
 
 ```bash
-cd /home/<user>/symphony-github
+cd /home/<user>/airlock-github
 pnpm install
 pnpm build
 ```
@@ -19,25 +19,25 @@ pnpm build
 ## 2. Configure
 
 ```bash
-sudo mkdir -p /etc/symphony
-sudo cp deploy/.env.example /etc/symphony/.env
-sudo chmod 600 /etc/symphony/.env
-sudo vim /etc/symphony/.env   # Fill in required values
+sudo mkdir -p /etc/airlock
+sudo cp deploy/.env.example /etc/airlock/.env
+sudo chmod 600 /etc/airlock/.env
+sudo vim /etc/airlock/.env   # Fill in required values
 ```
 
 ## 3. Install systemd service
 
 ```bash
-# Edit deploy/symphony.service — replace all <user> placeholders
-sudo cp deploy/symphony.service /etc/systemd/system/symphony.service
+# Edit deploy/airlock.service — replace all <user> placeholders
+sudo cp deploy/airlock.service /etc/systemd/system/airlock.service
 sudo systemctl daemon-reload
-sudo systemctl enable symphony
+sudo systemctl enable airlock
 ```
 
 ## 4. Start
 
 ```bash
-sudo systemctl start symphony
+sudo systemctl start airlock
 ```
 
 ## 5. Tailscale Serve (optional)
@@ -56,37 +56,37 @@ tailscale serve status
 
 ```bash
 # Start / Stop / Restart
-sudo systemctl start symphony
-sudo systemctl stop symphony
-sudo systemctl restart symphony
+sudo systemctl start airlock
+sudo systemctl stop airlock
+sudo systemctl restart airlock
 
 # Status
-sudo systemctl status symphony
+sudo systemctl status airlock
 
 # Enable at boot / Disable
-sudo systemctl enable symphony
-sudo systemctl disable symphony
+sudo systemctl enable airlock
+sudo systemctl disable airlock
 ```
 
 ## Logs
 
 ```bash
 # Follow logs in real-time
-journalctl -u symphony -f
+journalctl -u airlock -f
 
 # Last 100 lines
-journalctl -u symphony -n 100
+journalctl -u airlock -n 100
 
 # Logs since last boot
-journalctl -u symphony -b
+journalctl -u airlock -b
 
 # Logs from specific time
-journalctl -u symphony --since "2025-01-01 00:00:00"
+journalctl -u airlock --since "2025-01-01 00:00:00"
 ```
 
 ## Troubleshooting
 
-- **Server won't start**: Check `journalctl -u symphony -n 50` for error messages.
-- **Permission denied**: Verify `ReadWritePaths` in the service file includes all directories Symphony needs to write to.
-- **Env vars not loaded**: Confirm `/etc/symphony/.env` exists and has correct permissions (`600`).
-- **Port conflict**: Change `SYMPHONY_PORT` in `/etc/symphony/.env` and restart.
+- **Server won't start**: Check `journalctl -u airlock -n 50` for error messages.
+- **Permission denied**: Verify `ReadWritePaths` in the service file includes all directories Airlock needs to write to.
+- **Env vars not loaded**: Confirm `/etc/airlock/.env` exists and has correct permissions (`600`).
+- **Port conflict**: Change `AIRLOCK_PORT` in `/etc/airlock/.env` and restart.

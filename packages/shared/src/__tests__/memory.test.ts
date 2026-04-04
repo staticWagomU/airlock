@@ -5,9 +5,9 @@ describe("Memory schemas", () => {
   describe("memoryEntrySchema", () => {
     const now = Date.now();
     const validEntry = {
-      key: "project/symphony/architecture",
+      key: "project/airlock/architecture",
       value: "pnpm monorepo with 5 packages",
-      repo: "symphony-github",
+      repo: "airlock-github",
       tags: ["architecture", "setup"],
       createdAt: now,
       updatedAt: now,
@@ -92,7 +92,7 @@ describe("Memory schemas", () => {
 
   describe("memoryFilterSchema", () => {
     it("should validate filter with repo", () => {
-      const filter = { repo: "symphony-github" };
+      const filter = { repo: "airlock-github" };
       expect(memoryFilterSchema.parse(filter)).toEqual(filter);
     });
 
@@ -102,7 +102,7 @@ describe("Memory schemas", () => {
     });
 
     it("should validate filter with both repo and tags", () => {
-      const filter = { repo: "symphony-github", tags: ["architecture"] };
+      const filter = { repo: "airlock-github", tags: ["architecture"] };
       expect(memoryFilterSchema.parse(filter)).toEqual(filter);
     });
 

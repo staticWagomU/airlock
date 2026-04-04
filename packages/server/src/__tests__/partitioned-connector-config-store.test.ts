@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { ConnectorConfiguration } from "@symphony/shared";
+import type { ConnectorConfiguration } from "@airlock/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { PartitionedConnectorConfigStore } from "../partitioned-connector-config-store.js";
 
 const tempDirs: string[] = [];
 
 function createDir() {
-  const dir = mkdtempSync(join(tmpdir(), "symphony-connector-config-"));
+  const dir = mkdtempSync(join(tmpdir(), "airlock-connector-config-"));
   tempDirs.push(dir);
   return dir;
 }

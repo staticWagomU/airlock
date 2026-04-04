@@ -5,7 +5,7 @@ import type {
   AmbientTask,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { FileLocalControlPlaneStore } from "../local-control-plane-store.js";
 import {
@@ -16,7 +16,7 @@ import {
 const tempDirs: string[] = [];
 
 function createStatePath(): string {
-  const dir = mkdtempSync(join(tmpdir(), "symphony-local-control-"));
+  const dir = mkdtempSync(join(tmpdir(), "airlock-local-control-"));
   tempDirs.push(dir);
   return join(dir, "control-plane-state.json");
 }
@@ -178,7 +178,7 @@ describe("LocalControlPlane", () => {
   });
 
   it("migrates legacy file-store state into sqlite-backed control plane", () => {
-    const stateDir = mkdtempSync(join(tmpdir(), "symphony-local-control-migrate-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "airlock-local-control-migrate-"));
     tempDirs.push(stateDir);
 
     const legacyStore = new FileLocalControlPlaneStore(

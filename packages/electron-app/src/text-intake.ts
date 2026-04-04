@@ -1,4 +1,4 @@
-import type { AmbientTask, Boundary } from "@symphony/shared";
+import type { AmbientTask, Boundary } from "@airlock/shared";
 
 export interface CaptureTextOptions {
   boundary: Boundary;

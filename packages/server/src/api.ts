@@ -11,7 +11,7 @@ import {
   reassignRequestSchema,
   taskPacketSchema,
   validateTaskPacketPolicy,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";

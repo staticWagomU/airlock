@@ -17,7 +17,7 @@ export const credentialScopeSchema = z.object({
   // Where to look for credentials
   preferredStorage: credentialStorageSchema.default("env"),
   // Resolution hints
-  envPrefix: z.string().optional(), // e.g., "SYMPHONY_OPENAI"
+  envPrefix: z.string().optional(), // e.g., "AIRLOCK_OPENAI"
   configPath: z.string().optional(), // e.g., "providers.openai.apiKey"
 });
 

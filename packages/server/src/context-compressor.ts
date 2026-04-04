@@ -1,4 +1,4 @@
-import type { AgentMessage, ContextCompressorConfig } from "@symphony/shared";
+import type { AgentMessage, ContextCompressorConfig } from "@airlock/shared";
 
 type CompressFn = (messages: AgentMessage[]) => Promise<string>;
 

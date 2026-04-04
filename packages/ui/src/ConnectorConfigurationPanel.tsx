@@ -2,8 +2,8 @@ import type {
   Boundary,
   ConnectorCapabilityMode,
   ConnectorConfiguration,
-} from "@symphony/shared";
-import { isConnectorModePolicyAllowed } from "@symphony/shared";
+} from "@airlock/shared";
+import { isConnectorModePolicyAllowed } from "@airlock/shared";
 import { Button } from "./Button.js";
 import { Card } from "./Card.js";
 

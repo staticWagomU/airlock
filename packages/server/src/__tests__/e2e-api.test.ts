@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ServerEvent } from "@symphony/shared";
+import type { ServerEvent } from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import type { ServerHandle } from "../index.js";
@@ -52,7 +52,7 @@ describe("E2E: REST API", () => {
   let port: number;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-e2e-api-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-e2e-api-"));
     const tasksDir = join(tempDir, "tasks");
     await mkdir(tasksDir);
     const workspacesDir = join(tempDir, "workspaces");
@@ -175,7 +175,7 @@ describe("E2E: WebSocket Events", () => {
   let inboxPath: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-e2e-ws-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-e2e-ws-"));
     const tasksDir = join(tempDir, "tasks");
     await mkdir(tasksDir);
     const workspacesDir = join(tempDir, "workspaces");
@@ -286,7 +286,7 @@ describe("E2E: Full Triage Flow", () => {
   let tasksDir: string;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-e2e-flow-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-e2e-flow-"));
     tasksDir = join(tempDir, "tasks");
     await mkdir(tasksDir);
     const workspacesDir = join(tempDir, "workspaces");

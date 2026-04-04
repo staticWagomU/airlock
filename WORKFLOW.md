@@ -12,7 +12,7 @@ tracker:
 polling:
   interval_ms: 5000
 workspace:
-  root: ~/symphony-workspaces/
+  root: ~/airlock-workspaces/
 hooks:
   after_create: |
     echo "Workspace created for task {{ task.id }}"

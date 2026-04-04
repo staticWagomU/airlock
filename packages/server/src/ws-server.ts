@@ -4,8 +4,8 @@ import type {
   OrchestratorMessage,
   ServerEvent,
   WorkerConfig,
-} from "@symphony/shared";
-import { workerMessageSchema } from "@symphony/shared";
+} from "@airlock/shared";
+import { workerMessageSchema } from "@airlock/shared";
 import { WebSocket, WebSocketServer } from "ws";
 import type { LeaseManager } from "./lease-manager.js";
 import { safeParseJson } from "./safe-parse-json.js";

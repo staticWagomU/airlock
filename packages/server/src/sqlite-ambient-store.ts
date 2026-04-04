@@ -6,7 +6,7 @@ import type {
   LongTermMemoryEntry,
   PromotionCandidate,
   ShortTermMemoryEntry,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import type BetterSqlite3 from "better-sqlite3";
 import Database from "better-sqlite3";
 import type { AmbientStore } from "./ambient-store.js";

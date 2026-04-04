@@ -1,4 +1,4 @@
-import type { RuntimeSnapshot, TaskMarkdown } from "@symphony/shared";
+import type { RuntimeSnapshot, TaskMarkdown } from "@airlock/shared";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard } from "../Dashboard.js";

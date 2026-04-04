@@ -391,7 +391,7 @@ worker:
 
 CLI / 環境変数:
 ```
---hostname <name>              # SYMPHONY_HOSTNAME
+--hostname <name>              # AIRLOCK_HOSTNAME
 ```
 
 ### テスト
@@ -523,13 +523,13 @@ task-assign 受信
 **ファイル**: `packages/server/src/worker-main.ts`（新規）
 
 ```bash
-symphony-worker [options]
+airlock-worker [options]
 
 Options:
-  --server <url>          Orchestrator WebSocket URL (env: SYMPHONY_SERVER_URL)
-  --hostname <name>       This worker's hostname (env: SYMPHONY_HOSTNAME)
-  --agent-runner <type>   claude-code|codex (env: SYMPHONY_AGENT_RUNNER)
-  --max-concurrent <n>    Max concurrent tasks (env: SYMPHONY_MAX_CONCURRENT, default: 2)
+  --server <url>          Orchestrator WebSocket URL (env: AIRLOCK_SERVER_URL)
+  --hostname <name>       This worker's hostname (env: AIRLOCK_HOSTNAME)
+  --agent-runner <type>   claude-code|codex (env: AIRLOCK_AGENT_RUNNER)
+  --max-concurrent <n>    Max concurrent tasks (env: AIRLOCK_MAX_CONCURRENT, default: 2)
 ```
 
 ### 5-4. Electron 統合

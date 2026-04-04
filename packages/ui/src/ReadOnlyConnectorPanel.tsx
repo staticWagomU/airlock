@@ -1,4 +1,4 @@
-import type { Boundary } from "@symphony/shared";
+import type { Boundary } from "@airlock/shared";
 import { Button } from "./Button.js";
 import { Card } from "./Card.js";
 

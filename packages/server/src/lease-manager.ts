@@ -1,4 +1,4 @@
-import type { LeaseInfo } from "@symphony/shared";
+import type { LeaseInfo } from "@airlock/shared";
 
 const DEFAULT_LEASE_TTL_MS = 300_000; // 5 minutes
 

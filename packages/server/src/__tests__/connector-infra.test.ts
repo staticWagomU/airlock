@@ -253,9 +253,9 @@ describe("buildCredentialsFromEnv", () => {
   });
 
   it("work用のみ設定した場合、private-*もwork用クレデンシャルにフォールバックする", () => {
-    process.env.SYMPHONY_GOOGLE_CLIENT_ID = "work-cid";
-    process.env.SYMPHONY_GOOGLE_CLIENT_SECRET = "work-csecret";
-    process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN = "work-rt";
+    process.env.AIRLOCK_GOOGLE_CLIENT_ID = "work-cid";
+    process.env.AIRLOCK_GOOGLE_CLIENT_SECRET = "work-csecret";
+    process.env.AIRLOCK_GOOGLE_REFRESH_TOKEN = "work-rt";
 
     const store = buildCredentialsFromEnv();
 
@@ -271,14 +271,14 @@ describe("buildCredentialsFromEnv", () => {
   });
 
   it("private用環境変数を設定した場合、private-*は別のクレデンシャルになる", () => {
-    process.env.SYMPHONY_GOOGLE_CLIENT_ID = "work-cid";
-    process.env.SYMPHONY_GOOGLE_CLIENT_SECRET = "work-csecret";
-    process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN = "work-rt";
+    process.env.AIRLOCK_GOOGLE_CLIENT_ID = "work-cid";
+    process.env.AIRLOCK_GOOGLE_CLIENT_SECRET = "work-csecret";
+    process.env.AIRLOCK_GOOGLE_REFRESH_TOKEN = "work-rt";
 
-    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_ID = "private-cid";
-    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_SECRET = "private-csecret";
-    process.env.SYMPHONY_GOOGLE_PRIVATE_REFRESH_TOKEN = "private-rt";
-    process.env.SYMPHONY_GOOGLE_PRIVATE_ACCESS_TOKEN = "private-at";
+    process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_ID = "private-cid";
+    process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_SECRET = "private-csecret";
+    process.env.AIRLOCK_GOOGLE_PRIVATE_REFRESH_TOKEN = "private-rt";
+    process.env.AIRLOCK_GOOGLE_PRIVATE_ACCESS_TOKEN = "private-at";
 
     const store = buildCredentialsFromEnv();
 
@@ -306,13 +306,13 @@ describe("buildCredentialsFromEnv", () => {
   });
 
   it("private用のrefreshTokenだけ未設定の場合、private-*はwork用にフォールバックする", () => {
-    process.env.SYMPHONY_GOOGLE_CLIENT_ID = "work-cid";
-    process.env.SYMPHONY_GOOGLE_CLIENT_SECRET = "work-csecret";
-    process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN = "work-rt";
+    process.env.AIRLOCK_GOOGLE_CLIENT_ID = "work-cid";
+    process.env.AIRLOCK_GOOGLE_CLIENT_SECRET = "work-csecret";
+    process.env.AIRLOCK_GOOGLE_REFRESH_TOKEN = "work-rt";
 
     // clientIdとsecretはあるがrefreshTokenがない → 不完全なのでフォールバック
-    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_ID = "private-cid";
-    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_SECRET = "private-csecret";
+    process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_ID = "private-cid";
+    process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_SECRET = "private-csecret";
 
     const store = buildCredentialsFromEnv();
 

@@ -1,4 +1,4 @@
-import type { ProviderUsageSnapshot } from "@symphony/shared";
+import type { ProviderUsageSnapshot } from "@airlock/shared";
 
 /**
  * Usage Fetcher interface.

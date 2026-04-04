@@ -6,7 +6,7 @@ import type {
   TaskMarkdown,
   TaskPacket,
   TaskStatusUpdate,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   extractPacketIdFromSourceLine,
@@ -85,7 +85,7 @@ describe("packet-result-bridge", () => {
   let taskManager: TaskMarkdownManager;
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "symphony-packet-"));
+    tempDir = await mkdtemp(join(tmpdir(), "airlock-packet-"));
     taskManager = new TaskMarkdownManager();
   });
 

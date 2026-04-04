@@ -8,7 +8,7 @@ import {
   type TaskPacket,
   type TaskState,
   taskMarkdownSchema,
-} from "@symphony/shared";
+} from "@airlock/shared";
 import * as yaml from "js-yaml";
 import { selectTaskAgentFromPacket } from "./task-packet-runtime-policy.js";
 import { splitFrontMatter } from "./workflow-loader.js";

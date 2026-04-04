@@ -20,10 +20,10 @@ importers:
 
   packages/electron-app:
     dependencies:
-      '@symphony/shared':
+      '@airlock/shared':
         specifier: workspace:*
         version: link:../shared
-      '@symphony/ui':
+      '@airlock/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
@@ -42,7 +42,7 @@ importers:
       '@hono/node-server':
         specifier: ^1.14.0
         version: 1.19.11(hono@4.12.9)
-      '@symphony/shared':
+      '@airlock/shared':
         specifier: workspace:*
         version: link:../shared
       better-sqlite3:
@@ -98,7 +98,7 @@ importers:
 
   packages/ui:
     dependencies:
-      '@symphony/shared':
+      '@airlock/shared':
         specifier: workspace:*
         version: link:../shared
       react:
@@ -135,10 +135,10 @@ importers:
 
   packages/web-app:
     dependencies:
-      '@symphony/shared':
+      '@airlock/shared':
         specifier: workspace:*
         version: link:../shared
-      '@symphony/ui':
+      '@airlock/ui':
         specifier: workspace:*
         version: link:../ui
       react:

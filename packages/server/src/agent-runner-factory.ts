@@ -6,7 +6,7 @@
  * creation in the future (profile-aware dispatch).
  */
 
-import type { AgentRunner, ExecutionProfile } from "@symphony/shared";
+import type { AgentRunner, ExecutionProfile } from "@airlock/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import type { OpenAIClient } from "./codex-runner.js";
@@ -87,7 +87,7 @@ function createAgentRunnerInternal(
       } else {
         // API Key なし → MockOpenAIClient（開発用）
         console.warn(
-          "[symphony] No OpenAI API key found, using MockOpenAIClient",
+          "[airlock] No OpenAI API key found, using MockOpenAIClient",
         );
         client = new MockOpenAIClient();
       }
