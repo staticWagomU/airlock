@@ -6,6 +6,7 @@ import {
   needsDecisionSchema,
   serverEventSchema,
   taskStatusUpdateSchema,
+  usageSummaryEventSchema,
 } from "../ws-events.js";
 
 const ts = "2026-03-27T00:00:00Z";
@@ -249,6 +250,80 @@ describe("WebSocket Events", () => {
           reason: "test",
           severity: "fatal",
           timestamp: ts,
+        }),
+      ).toThrow();
+    });
+  });
+
+  describe("usageSummaryEventSchema", () => {
+    it("should validate a valid event", () => {
+      const event = {
+        type: "usage-summary",
+        payload: {
+          updatedAt: 1712345678000,
+          providers: [
+            {
+              provider: "openai-codex",
+              displayName: "ChatGPT Codex",
+              windows: [{ label: "3h", usedPercent: 45.5 }],
+              plan: "Plus",
+            },
+          ],
+        },
+      };
+      expect(usageSummaryEventSchema.parse(event)).toEqual(event);
+    });
+
+    it("should accept empty providers array", () => {
+      const event = {
+        type: "usage-summary",
+        payload: { updatedAt: 1712345678000, providers: [] },
+      };
+      expect(usageSummaryEventSchema.parse(event)).toEqual(event);
+    });
+
+    it("should accept provider with error field", () => {
+      const event = {
+        type: "usage-summary",
+        payload: {
+          updatedAt: 1712345678000,
+          providers: [
+            {
+              provider: "anthropic",
+              displayName: "Anthropic",
+              windows: [],
+              error: "Token expired",
+            },
+          ],
+        },
+      };
+      const result = usageSummaryEventSchema.parse(event);
+      expect(result.payload.providers[0].error).toBe("Token expired");
+    });
+
+    it("should be recognized by serverEventSchema discriminated union", () => {
+      const event = {
+        type: "usage-summary",
+        payload: { updatedAt: 1712345678000, providers: [] },
+      };
+      const result = serverEventSchema.parse(event);
+      expect(result.type).toBe("usage-summary");
+    });
+
+    it("should reject payload without updatedAt", () => {
+      expect(() =>
+        usageSummaryEventSchema.parse({
+          type: "usage-summary",
+          payload: { providers: [] },
+        }),
+      ).toThrow();
+    });
+
+    it("should reject payload where providers is not an array", () => {
+      expect(() =>
+        usageSummaryEventSchema.parse({
+          type: "usage-summary",
+          payload: { updatedAt: 1712345678000, providers: "not-array" },
         }),
       ).toThrow();
     });

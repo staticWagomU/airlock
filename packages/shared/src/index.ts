@@ -376,6 +376,8 @@ export {
   serverEventSchema,
   type TaskStatusUpdate,
   taskStatusUpdateSchema,
+  type UsageSummaryEvent,
+  usageSummaryEventSchema,
   type WorkerSummary,
   workerSummarySchema,
 } from "./ws-events.js";

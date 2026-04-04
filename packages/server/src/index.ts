@@ -5,6 +5,7 @@ import { getRequestListener } from "@hono/node-server";
 import type {
   AgentRunner,
   ExecutionArtifacts,
+  LLMProviderConfig,
   ServerEvent,
 } from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
@@ -25,10 +26,15 @@ import {
   buildCredentialsFromEnv,
 } from "./connectors/index.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
+import type { OpenAIClient } from "./codex-runner.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 import { InMemoryExecutorQueue } from "./executor-queue.js";
 import { LeaseManager } from "./lease-manager.js";
+import { buildDefaultCredentialResolver } from "./llm-auth/index.js";
+import type { ProviderUsageFetcher } from "./llm-usage/index.js";
+import { UsageMonitor, OpenAICodexUsageFetcher, AnthropicUsageFetcher } from "./llm-usage/index.js";
 import { OpenAITriageClient } from "./llm-triage-client.js";
+import { RealOpenAIClient } from "./openai-client.js";
 import { Orchestrator } from "./orchestrator.js";
 import { maybeRecordExecutorResultForTaskEvent } from "./packet-result-bridge.js";
 import {
@@ -118,6 +124,19 @@ export {
 } from "./errors.js";
 export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
 export { LeaseManager } from "./lease-manager.js";
+export {
+  buildDefaultCredentialResolver,
+  CredentialResolver,
+  EnvCredentialResolver,
+} from "./llm-auth/index.js";
+export type { LLMCredential, LLMCredentialStore } from "./llm-auth/index.js";
+export {
+  type ProviderUsageFetcher,
+  OpenAICodexUsageFetcher,
+  AnthropicUsageFetcher,
+  UsageMonitor,
+} from "./llm-usage/index.js";
+export { RealOpenAIClient } from "./openai-client.js";
 export type {
   LLMTriageClient,
   LLMTriageContext,
@@ -228,6 +247,16 @@ export interface ServerConfig {
     model?: string;
     baseUrl?: string;
   };
+
+  /** LLM Provider configurations (from shared LLMProviderConfig) */
+  providers?: LLMProviderConfig[];
+
+  /** Usage monitoring configuration */
+  usageMonitor?: {
+    enabled?: boolean;
+    /** Polling interval in milliseconds (default: 300000 = 5 minutes) */
+    pollIntervalMs?: number;
+  };
 }
 
 export interface ServerHandle {
@@ -244,7 +273,27 @@ function createAgentRunner(config: ServerConfig): AgentRunner {
     case "claude-code":
       return new ClaudeCodeRunner(config.claudeCode);
     case "codex": {
-      const client = new MockOpenAIClient();
+      // CredentialResolver で API Key を解決
+      const credentialResolver = buildDefaultCredentialResolver();
+      const cred = credentialResolver.resolve("openai");
+
+      let client: OpenAIClient;
+      if (cred?.apiKey) {
+        client = new RealOpenAIClient({
+          apiKey: cred.apiKey,
+          baseUrl: config.codex?.baseUrl,
+        });
+      } else if (config.codex?.apiKey) {
+        // 既存の config 経由のフォールバック
+        client = new RealOpenAIClient({
+          apiKey: config.codex.apiKey,
+          baseUrl: config.codex?.baseUrl,
+        });
+      } else {
+        // API Key なし → MockOpenAIClient（開発用）
+        console.warn("[symphony] No OpenAI API key found, using MockOpenAIClient");
+        client = new MockOpenAIClient();
+      }
       return new CodexRunner(client, config.codex?.model);
     }
     default:
@@ -279,6 +328,7 @@ export function createServer(config: ServerConfig): ServerHandle {
   let workflowWatcher: WorkflowWatcher;
   let wsServer: WsServer;
   let httpServer: ReturnType<typeof createNodeServer>;
+  let usageMonitor: UsageMonitor | undefined;
 
   return {
     async start() {
@@ -421,6 +471,36 @@ export function createServer(config: ServerConfig): ServerHandle {
       // Wire wsServer back to orchestrator (circular dep resolution)
       orchestrator.setWsServer(wsServer);
 
+      // --- Usage Monitor ---
+      const credentialResolver = buildDefaultCredentialResolver();
+      const usageFetchers: ProviderUsageFetcher[] = [];
+
+      // OpenAI Codex (ChatGPT Subscription) usage
+      const codexCred = credentialResolver.resolve("openai-codex");
+      if (codexCred?.oauthToken) {
+        usageFetchers.push(
+          new OpenAICodexUsageFetcher(codexCred.oauthToken, codexCred.accountId),
+        );
+      }
+
+      // Anthropic usage
+      const anthropicCred = credentialResolver.resolve("anthropic");
+      if (anthropicCred?.oauthToken) {
+        usageFetchers.push(new AnthropicUsageFetcher(anthropicCred.oauthToken));
+      }
+
+      if (usageFetchers.length > 0 && config.usageMonitor?.enabled !== false) {
+        const pollInterval = config.usageMonitor?.pollIntervalMs ?? 300_000;
+        usageMonitor = new UsageMonitor(usageFetchers, pollInterval);
+
+        usageMonitor.onUpdate((summary) => {
+          wsServer.broadcast({
+            type: "usage-summary" as const,
+            payload: summary,
+          });
+        });
+      }
+
       // Pipe orchestrator events to WebSocket
       orchestrator.on("event", (event: ServerEvent) => {
         wsServer.broadcast(event);
@@ -499,9 +579,11 @@ export function createServer(config: ServerConfig): ServerHandle {
       monitor.start();
       workflowWatcher.start();
       orchestrator.start();
+      usageMonitor?.start();
     },
 
     async stop() {
+      usageMonitor?.stop();
       orchestrator?.stop();
       await workflowWatcher?.stop();
       await monitor?.stop();

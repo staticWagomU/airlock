@@ -137,6 +137,43 @@ describe("loadConfigFromEnv", () => {
       expect(config.agentRunner).toBe(runner);
     }
   });
+
+  it("SYMPHONY_OPENAI_API_KEY falls back to codex.apiKey and triage.openaiApiKey", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_OPENAI_API_KEY: "sk-unified",
+    });
+    expect(config.codex?.apiKey).toBe("sk-unified");
+    expect(config.triage?.openaiApiKey).toBe("sk-unified");
+  });
+
+  it("SYMPHONY_OPENAI_API_KEY does not overwrite existing codex/triage keys", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_CODEX_API_KEY: "sk-codex-specific",
+      SYMPHONY_TRIAGE_API_KEY: "sk-triage-specific",
+      SYMPHONY_OPENAI_API_KEY: "sk-unified",
+    });
+    // Specific keys were set first, so unified key should not overwrite
+    expect(config.codex?.apiKey).toBe("sk-codex-specific");
+    expect(config.triage?.openaiApiKey).toBe("sk-triage-specific");
+  });
+
+  it("SYMPHONY_USAGE_POLL_INTERVAL_MS sets usageMonitor config", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_USAGE_POLL_INTERVAL_MS: "60000",
+    });
+    expect(config.usageMonitor).toEqual({
+      enabled: true,
+      pollIntervalMs: 60000,
+    });
+  });
+
+  it("does not set usageMonitor when SYMPHONY_USAGE_POLL_INTERVAL_MS is absent", () => {
+    const config = loadConfigFromEnv(requiredEnv);
+    expect(config.usageMonitor).toBeUndefined();
+  });
 });
 
 describe("loadConfig", () => {

@@ -3,6 +3,8 @@ import type { AgentStatus, TokenUsage } from "./agent-runner.js";
 import { agentStatusSchema, tokenUsageSchema } from "./agent-runner.js";
 import type { InboxEntry } from "./inbox-entry.js";
 import { inboxEntrySchema } from "./inbox-entry.js";
+import type { UsageSummary } from "./llm-usage.js";
+import { usageSummarySchema } from "./llm-usage.js";
 import type { TaskMode, TaskState } from "./task-state.js";
 import { taskModeSchema, taskStateSchema } from "./task-state.js";
 import type { WorkerStatus } from "./worker.js";
@@ -70,12 +72,18 @@ export interface Escalation {
   timestamp: string;
 }
 
+export interface UsageSummaryEvent {
+  type: "usage-summary";
+  payload: UsageSummary;
+}
+
 export type ServerEvent =
   | TaskStatusUpdate
   | AgentLogStream
   | NeedsDecision
   | HeartbeatSummary
-  | Escalation;
+  | Escalation
+  | UsageSummaryEvent;
 
 const taskStatusUpdateSchema = z.object({
   type: z.literal("task-status-update"),
@@ -139,12 +147,18 @@ const escalationSchema = z.object({
   timestamp: z.string().datetime(),
 });
 
+const usageSummaryEventSchema = z.object({
+  type: z.literal("usage-summary"),
+  payload: usageSummarySchema,
+});
+
 export const serverEventSchema = z.discriminatedUnion("type", [
   taskStatusUpdateSchema,
   agentLogStreamSchema,
   needsDecisionSchema,
   heartbeatSummarySchema,
   escalationSchema,
+  usageSummaryEventSchema,
 ]);
 
 export {
@@ -153,4 +167,5 @@ export {
   heartbeatSummarySchema,
   needsDecisionSchema,
   taskStatusUpdateSchema,
+  usageSummaryEventSchema,
 };

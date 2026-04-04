@@ -161,5 +161,30 @@ export function loadConfigFromEnv(
     };
   }
 
+  // Unified OpenAI API key (backward-compatible fallback to codex + triage)
+  if (env.SYMPHONY_OPENAI_API_KEY) {
+    if (!config.codex) config.codex = {};
+    if (!config.codex.apiKey)
+      config.codex.apiKey = env.SYMPHONY_OPENAI_API_KEY;
+
+    if (!config.triage) config.triage = {};
+    if (!config.triage.openaiApiKey)
+      config.triage.openaiApiKey = env.SYMPHONY_OPENAI_API_KEY;
+  }
+
+  // Usage Monitor
+  if (env.SYMPHONY_USAGE_POLL_INTERVAL_MS) {
+    const pollIntervalMs = Number.parseInt(
+      env.SYMPHONY_USAGE_POLL_INTERVAL_MS,
+      10,
+    );
+    if (!Number.isNaN(pollIntervalMs)) {
+      config.usageMonitor = {
+        enabled: true,
+        pollIntervalMs,
+      };
+    }
+  }
+
   return config;
 }
