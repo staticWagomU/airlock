@@ -4,7 +4,7 @@ import {
   fetchWithRetry,
 } from "../connectors/connector-retry.js";
 import { CompositeConnectorSource } from "../connectors/composite-connector-source.js";
-import { EnvConnectorCredentialStore } from "../connectors/connector-auth.js";
+import { EnvConnectorCredentialStore, buildCredentialsFromEnv } from "../connectors/connector-auth.js";
 import { refreshGoogleAccessToken } from "../connectors/google-auth.js";
 import type { ReadOnlyConnectorSource, ReadOnlyConnectorRecord } from "../connectors/types.js";
 import type { ReadOnlyConnectorKind } from "../connectors/read-only-connector.js";
@@ -235,6 +235,90 @@ describe("EnvConnectorCredentialStore", () => {
   it("returns undefined for unregistered accountId", () => {
     const store = new EnvConnectorCredentialStore();
     expect(store.get("nonexistent")).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 4b. buildCredentialsFromEnv — work/private Google アカウント分離
+// ---------------------------------------------------------------------------
+describe("buildCredentialsFromEnv", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("work用のみ設定した場合、private-*もwork用クレデンシャルにフォールバックする", () => {
+    process.env.SYMPHONY_GOOGLE_CLIENT_ID = "work-cid";
+    process.env.SYMPHONY_GOOGLE_CLIENT_SECRET = "work-csecret";
+    process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN = "work-rt";
+
+    const store = buildCredentialsFromEnv();
+
+    const workEmail = store.get("work-email-primary");
+    expect(workEmail).toBeDefined();
+    expect(workEmail!.kind).toBe("google");
+    expect((workEmail!.credentials as GoogleOAuth2Credentials).refreshToken).toBe("work-rt");
+
+    // private もフォールバックでwork用が使われる
+    const privateEmail = store.get("private-email-primary");
+    expect(privateEmail).toBeDefined();
+    expect((privateEmail!.credentials as GoogleOAuth2Credentials).refreshToken).toBe("work-rt");
+  });
+
+  it("private用環境変数を設定した場合、private-*は別のクレデンシャルになる", () => {
+    process.env.SYMPHONY_GOOGLE_CLIENT_ID = "work-cid";
+    process.env.SYMPHONY_GOOGLE_CLIENT_SECRET = "work-csecret";
+    process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN = "work-rt";
+
+    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_ID = "private-cid";
+    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_SECRET = "private-csecret";
+    process.env.SYMPHONY_GOOGLE_PRIVATE_REFRESH_TOKEN = "private-rt";
+    process.env.SYMPHONY_GOOGLE_PRIVATE_ACCESS_TOKEN = "private-at";
+
+    const store = buildCredentialsFromEnv();
+
+    // work は work用
+    const workEmail = store.get("work-email-primary");
+    expect(workEmail).toBeDefined();
+    expect((workEmail!.credentials as GoogleOAuth2Credentials).clientId).toBe("work-cid");
+    expect((workEmail!.credentials as GoogleOAuth2Credentials).refreshToken).toBe("work-rt");
+
+    const workCal = store.get("work-calendar-primary");
+    expect(workCal).toBeDefined();
+    expect((workCal!.credentials as GoogleOAuth2Credentials).clientId).toBe("work-cid");
+
+    // private は private用
+    const privateEmail = store.get("private-email-primary");
+    expect(privateEmail).toBeDefined();
+    expect((privateEmail!.credentials as GoogleOAuth2Credentials).clientId).toBe("private-cid");
+    expect((privateEmail!.credentials as GoogleOAuth2Credentials).clientSecret).toBe("private-csecret");
+    expect((privateEmail!.credentials as GoogleOAuth2Credentials).refreshToken).toBe("private-rt");
+    expect((privateEmail!.credentials as GoogleOAuth2Credentials).accessToken).toBe("private-at");
+
+    const privateCal = store.get("private-calendar-primary");
+    expect(privateCal).toBeDefined();
+    expect((privateCal!.credentials as GoogleOAuth2Credentials).clientId).toBe("private-cid");
+  });
+
+  it("private用のrefreshTokenだけ未設定の場合、private-*はwork用にフォールバックする", () => {
+    process.env.SYMPHONY_GOOGLE_CLIENT_ID = "work-cid";
+    process.env.SYMPHONY_GOOGLE_CLIENT_SECRET = "work-csecret";
+    process.env.SYMPHONY_GOOGLE_REFRESH_TOKEN = "work-rt";
+
+    // clientIdとsecretはあるがrefreshTokenがない → 不完全なのでフォールバック
+    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_ID = "private-cid";
+    process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_SECRET = "private-csecret";
+
+    const store = buildCredentialsFromEnv();
+
+    const privateEmail = store.get("private-email-primary");
+    expect(privateEmail).toBeDefined();
+    expect((privateEmail!.credentials as GoogleOAuth2Credentials).clientId).toBe("work-cid");
   });
 });
 

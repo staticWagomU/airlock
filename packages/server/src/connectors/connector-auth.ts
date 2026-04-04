@@ -44,7 +44,7 @@ export class EnvConnectorCredentialStore implements ConnectorCredentialStore {
 export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
   const store = new EnvConnectorCredentialStore();
 
-  // Google (Gmail + Calendar)
+  // Google (Gmail + Calendar) — work
   const googleClientId = process.env.SYMPHONY_GOOGLE_CLIENT_ID;
   const googleClientSecret = process.env.SYMPHONY_GOOGLE_CLIENT_SECRET;
   const googleAccessToken = process.env.SYMPHONY_GOOGLE_ACCESS_TOKEN;
@@ -65,13 +65,30 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
       kind: "google",
       credentials: googleCreds,
     });
+
+    // Google — private (falls back to work credentials if not configured)
+    const privateClientId = process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_ID;
+    const privateClientSecret = process.env.SYMPHONY_GOOGLE_PRIVATE_CLIENT_SECRET;
+    const privateRefreshToken = process.env.SYMPHONY_GOOGLE_PRIVATE_REFRESH_TOKEN;
+    const privateAccessToken = process.env.SYMPHONY_GOOGLE_PRIVATE_ACCESS_TOKEN;
+
+    const privateCreds: GoogleOAuth2Credentials =
+      privateClientId && privateClientSecret && privateRefreshToken
+        ? {
+            clientId: privateClientId,
+            clientSecret: privateClientSecret,
+            accessToken: privateAccessToken ?? "",
+            refreshToken: privateRefreshToken,
+          }
+        : googleCreds;
+
     store.register("private-email-primary", {
       kind: "google",
-      credentials: googleCreds,
+      credentials: privateCreds,
     });
     store.register("private-calendar-primary", {
       kind: "google",
-      credentials: googleCreds,
+      credentials: privateCreds,
     });
   }
 
