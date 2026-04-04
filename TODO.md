@@ -20,7 +20,9 @@
 - `TaskPacket` は redaction / policy validation / runtime validation を一部行う
 - remote dispatch は worker capability と task の `agent/network/git/filesystem/tools` を照合する
 - read-only connector は mock source / file source から ambient ingest できる
-- `LLMProviderConfig` / `ModelRef` の型はあるが、runtime の provider / profile abstraction には未接続
+- `LLMProviderConfig` / `ModelRef` は `ExecutionProfile` 経由で runtime に接続済み（`createAgentRunnerFromProfile()` で profile の runnerAdapter / defaultModelRef を使用）
+- orchestrator は profile-aware dispatch を実装済み（`resolveAgentRunnerForTask()` でタスクごとの runner 選択、global runner フォールバック維持）
+- `TaskPacket` に executionProfileRef / credentialScopeRef をオプショナルで追加済み
 - connector / LLM credential は env resolver 中心で、profile-aware な `CredentialScope` にはなっていない
 
 ## Remaining Work
@@ -127,23 +129,33 @@ spec §16 に基づき、`boundary` は固定しつつ、その内側の実装�
   関連:
   [packages/shared/src/tool-registry.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/tool-registry.ts)
 
-- [ ] provider abstraction を runtime に接続する
-  既存の `LLMProviderConfig` / `ModelRef` を、runner 選択・model 選択・usage monitor に実際に使う。
-  triage 用 LLM と coding 用 LLM を別 profile で指定可能にする。
+- [x] provider abstraction を runtime に接続する
+  完了:
+  `createAgentRunnerFromProfile()` で ExecutionProfile の runnerAdapter と defaultModelRef を runner 作成時に使用。
+  config-loader に SYMPHONY_EXECUTION_PROFILES 環境変数を追加。
   関連:
   [packages/shared/src/llm-provider.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/llm-provider.ts)
-  [packages/server/src/index.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/index.ts)
+  [packages/server/src/agent-runner-factory.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/agent-runner-factory.ts)
+  [packages/server/src/config-loader.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/config-loader.ts)
 
-- [ ] process-wide `agentRunner` 依存を profile-aware dispatch に置き換える
-  現状の `mock | claude-code | codex` グローバル選択を、task/profile ごとの execution profile 解決に移行する。
+- [x] process-wide `agentRunner` 依存を profile-aware dispatch に置き換える
+  完了:
+  `resolveExecutionProfile()` でタスクごとのプロファイル解決。
+  orchestrator の `resolveAgentRunnerForTask()` でプロファイルベースの runner 選択。
+  global runner へのフォールバック維持。
   関連:
-  [packages/server/src/index.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/index.ts)
-  [packages/server/src/task-packet-runtime-policy.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/task-packet-runtime-policy.ts)
+  [packages/server/src/execution-profile-resolver.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/execution-profile-resolver.ts)
+  [packages/server/src/orchestrator.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/orchestrator.ts)
 
-- [ ] `TaskPacket` に抽象化参照を入れるか判断する
-  `execution_profile_ref` / `credential_scope_ref` を追加するかは未確定事項として扱い、導入するなら redaction と packet 契約を更新する。
+- [x] `TaskPacket` に抽象化参照を入れるか判断する
+  完了:
+  TaskPacket に executionProfileRef / credentialScopeRef をオプショナルで追加。
+  TaskMarkdown と PacketTaskRuntimeHints にも対応フィールド追加。
+  redaction 不要（IDのみ）、既存バリデーション互換。
   関連:
-  [ambient-agent-runtime-spec.md](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/ambient-agent-runtime-spec.md)
+  [packages/shared/src/task-packet.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/task-packet.ts)
+  [packages/shared/src/task-markdown.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/shared/src/task-markdown.ts)
+  [packages/server/src/packet-task-runtime.ts](/Users/wagomu/dev/github.com/staticWagomU/symphony-github/packages/server/src/packet-task-runtime.ts)
 
 ## 2. Packet Enforcement
 
@@ -306,7 +318,7 @@ spec は障害回復を規定していないが、リモート実行の信頼性
 ## Suggested Priority
 
 1. ~~**抽象化レイヤの基礎型**（§1.5）~~ — 完了: 型定義 + テスト 78件
-2. **process-wide 実装の profile-aware 化**（§1.5）— runner / provider / tool / credential 解決の置換 ← 次の優先
+2. ~~**process-wide 実装の profile-aware 化**（§1.5）~~ — 完了: profile-aware dispatch + provider runtime 接続 + TaskPacket 抽象化参照
 3. ~~**境界の可視化とレビュー**（§6）~~ — 完了: BoundaryBadge + レビューパネル拡充
 4. ~~**Enrichment / Evidence 表示**（§7）~~ — 完了: EnrichmentPanel + EvidenceList + TaskDetailPanel
 5. ~~**Long-term メモリ昇格 UI**（§8）~~ — 完了: MemoryPromotionPanel
