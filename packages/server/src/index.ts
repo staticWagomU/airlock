@@ -3,12 +3,11 @@
 import { createServer as createNodeServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import type {
-  AgentRunner,
   ExecutionArtifacts,
   LLMProviderConfig,
   ServerEvent,
 } from "@symphony/shared";
-import { MockAgentRunner } from "./agent-runner-mock.js";
+import { createAgentRunner, type AgentRunnerType } from "./agent-runner-factory.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
 import { AmbientCrewRegistry } from "./ambient-crew.js";
 import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
@@ -25,16 +24,12 @@ import {
   LineWorksConnectorSource,
   buildCredentialsFromEnv,
 } from "./connectors/index.js";
-import { ClaudeCodeRunner } from "./claude-code-runner.js";
-import type { OpenAIClient } from "./codex-runner.js";
-import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 import { InMemoryExecutorQueue } from "./executor-queue.js";
 import { LeaseManager } from "./lease-manager.js";
 import { buildDefaultCredentialResolver } from "./llm-auth/index.js";
 import type { ProviderUsageFetcher } from "./llm-usage/index.js";
 import { UsageMonitor, OpenAICodexUsageFetcher, AnthropicUsageFetcher } from "./llm-usage/index.js";
 import { OpenAITriageClient } from "./llm-triage-client.js";
-import { RealOpenAIClient } from "./openai-client.js";
 import { Orchestrator } from "./orchestrator.js";
 import { maybeRecordExecutorResultForTaskEvent } from "./packet-result-bridge.js";
 import {
@@ -215,8 +210,14 @@ export { WorkflowWatcher } from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
 
-export const AGENT_RUNNER_TYPES = ["mock", "claude-code", "codex"] as const;
-export type AgentRunnerType = (typeof AGENT_RUNNER_TYPES)[number];
+export {
+  AGENT_RUNNER_TYPES,
+  type AgentRunnerType,
+  type AgentRunnerConfig,
+  type AgentRunnerFactoryDeps,
+  createAgentRunner as createAgentRunnerFromConfig,
+  createAgentRunnerWithDeps,
+} from "./agent-runner-factory.js";
 
 export interface ServerConfig {
   inboxPath: string;
@@ -262,43 +263,6 @@ export interface ServerConfig {
 export interface ServerHandle {
   start: () => Promise<void>;
   stop: () => Promise<void>;
-}
-
-/**
- * Build the appropriate AgentRunner based on ServerConfig.
- * Defaults to MockAgentRunner when no runner is specified.
- */
-function createAgentRunner(config: ServerConfig): AgentRunner {
-  switch (config.agentRunner) {
-    case "claude-code":
-      return new ClaudeCodeRunner(config.claudeCode);
-    case "codex": {
-      // CredentialResolver で API Key を解決
-      const credentialResolver = buildDefaultCredentialResolver();
-      const cred = credentialResolver.resolve("openai");
-
-      let client: OpenAIClient;
-      if (cred?.apiKey) {
-        client = new RealOpenAIClient({
-          apiKey: cred.apiKey,
-          baseUrl: config.codex?.baseUrl,
-        });
-      } else if (config.codex?.apiKey) {
-        // 既存の config 経由のフォールバック
-        client = new RealOpenAIClient({
-          apiKey: config.codex.apiKey,
-          baseUrl: config.codex?.baseUrl,
-        });
-      } else {
-        // API Key なし → MockOpenAIClient（開発用）
-        console.warn("[symphony] No OpenAI API key found, using MockOpenAIClient");
-        client = new MockOpenAIClient();
-      }
-      return new CodexRunner(client, config.codex?.model);
-    }
-    default:
-      return new MockAgentRunner();
-  }
 }
 
 /**
