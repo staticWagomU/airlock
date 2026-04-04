@@ -718,9 +718,223 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 
 ---
 
-## 16. 現レポジトリとの対応
+## 16. 抽象化方針
 
-### 16.1 現状の強み
+### 16.1 目的
+
+本仕様でいう抽象化とは、運用境界を曖昧にすることではない。
+
+目的は以下である。
+
+- 境界と権限の正本を固定したまま、実装差し替え点を明示する
+- Connector、認証、LLM provider、tool、実行器を pluggable にする
+- 将来の拡張時に、運用ポリシーと個別実装を分離する
+
+したがって、抽象化してよい層と、抽象化してはならない層を分ける。
+
+### 16.2 抽象化してはならない層
+
+以下はプロダクトの安全境界そのものであり、plugin 化や任意定義化の対象にしない。
+
+- `boundary = work | private | ambiguous`
+- Work / Private / Ambiguous の基本責務
+- approval policy の原則
+- external communications の禁止境界
+- 元タスク文面を保持するという原則
+
+特に `boundary` はユーザー定義の任意 namespace に一般化してはならない。
+
+### 16.3 抽象化してよい層
+
+以下は差し替え可能な実装層として扱う。
+
+1. Crew / Claw Profile Layer
+2. Connector Adapter Layer
+3. Credential Scope Layer
+4. Memory Backend Layer
+5. Execution Profile Layer
+6. LLM Provider / Model Layer
+7. Tool Capability Layer
+8. Local / Remote Executor Adapter Layer
+
+設計原則は、上位の安全境界ほど固定し、下位の実装ほど差し替え可能にすることである。
+
+### 16.4 Crew / Claw Profile Layer
+
+`Claw` は新しい `boundary` ではなく、既存 boundary の内側に属する profile として定義する。
+
+各 profile は少なくとも以下を持つ。
+
+- `profile_id`
+- 所属 `boundary`
+- 表示名
+- policy scope
+- 使用可能な connector binding
+- 使用する execution profile
+- 使用する memory scope
+- 使用する credential scope
+
+これにより、同じ `work` 境界の中に複数の Claw を持つことは許可される。ただし、それらは全て `work` の運用境界と承認ルールに従う。
+
+`Ambiguous` は確認待ちの退避先であり、高機能 profile 群へ一般化しない。
+
+### 16.5 Connector Adapter Layer
+
+コネクタに関しては、以下を分離して扱う。
+
+- `ConnectorKind`: email, slack, calendar, line_works などの論理種別
+- `ConnectorBinding`: どの account / workspace をどの profile が使えるか
+- `ConnectorAdapter`: 実際の API / computer use / file ingest 実装
+
+各 adapter は少なくとも以下を宣言しなければならない。
+
+- 提供する `ConnectorKind`
+- 対応 capability: `read` / `draft` / `write` / `send`
+- 必要な認証種別
+- 境界ごとの禁止操作
+
+policy は adapter の中に埋め込まず、上位の boundary policy と connector capability matrix で制御する。
+
+### 16.6 Credential Scope Layer
+
+認証情報は process global な設定値としてではなく、scope 付き資源として扱う。
+
+`CredentialScope` は少なくとも以下を分離しなければならない。
+
+- boundary
+- profile_id
+- provider or connector kind
+- account identity
+- token / secret の保存先
+
+credential resolver は chain 可能であってよいが、意味論上は常に scope-aware でなければならない。
+
+許容される resolver 例:
+
+- environment resolver
+- local secure store resolver
+- OAuth token store resolver
+- imported credential resolver
+
+ただし、実行器は credential そのものを task packet に埋め込んではならない。executor に渡すのは `credentials scope` であり、具体 credential は実行直前に解決する。
+
+### 16.7 Memory Backend Layer
+
+記憶は少なくとも以下を分ける。
+
+- 短期記憶 / 長期記憶という論理層
+- storage backend という物理層
+
+したがって、`MemoryStore` は pluggable にしてよいが、以下は固定する。
+
+- boundary をまたいだ共有をしない
+- profile scope をまたいだ暗黙共有をしない
+- executor が直接 long-term memory を昇格しない
+
+backend の例:
+
+- SQLite
+- encrypted local store
+- append-only log + index
+
+### 16.8 Execution Profile Layer
+
+実行系の選択は、単なる process-wide `agentRunner` ではなく、profile ごとに差し替え可能な `ExecutionProfile` として表現するのが望ましい。
+
+各 execution profile は少なくとも以下を持つ。
+
+- runner adapter 種別
+- default model ref
+- sandbox / approval policy
+- allowed tools の初期値
+- network / filesystem / git の上限
+- local 優先か remote 優先かの既定値
+
+これにより、同じ `work` の中でも「Codex 中心の Claw」と「Claude Code 中心の Claw」を併存させられる。
+
+### 16.9 LLM Provider / Model Layer
+
+LLM は runner 実装に直接焼き付けるのではなく、以下の三層で分ける。
+
+- `ProviderAdapter`: OpenAI, Anthropic, その他 API 差分を吸収する層
+- `ModelRef`: `provider/model` の論理参照
+- `ExecutionProfile`: どの model をどの用途で使うかを決める層
+
+provider adapter は少なくとも以下を宣言する。
+
+- provider id
+- API style
+- auth mode
+- model catalog
+- usage / rate-limit 情報の取得可否
+
+triage 用 LLM と coding 用 LLM は別 profile にできるべきである。
+
+### 16.10 Tool Capability Layer
+
+tool は固定 enum の羅列ではなく、能力宣言つき registry として扱うのが望ましい。
+
+各 tool は少なくとも以下を持つ。
+
+- tool id
+- 実行カテゴリ
+- safe / unsafe
+- patch を生成できるか
+- test を実行できるか
+- network / filesystem / git に対する要求
+
+task packet の `tools.allow` は、個別実装名ではなく capability を持つ tool id 群への許可リストとして解釈する。
+
+### 16.11 Local / Remote Executor Adapter Layer
+
+Shared Coding Executor の中では、以下を分ける。
+
+- orchestration
+- local executor adapter
+- remote executor adapter
+- runner adapter
+- tool adapter
+
+共有してよいのは queue、dispatch、lease、artifact collection である。
+
+分離すべきなのは以下である。
+
+- boundary
+- profile_id
+- workspace
+- memory refs
+- credential scope
+- allowed tools
+- effective execution profile
+
+### 16.12 Task Packet と抽象化の関係
+
+task packet は抽象化された各層のうち、実行時に必要な最小限の論理情報のみを渡す。
+
+task packet に入れてよいもの:
+
+- boundary
+- requester
+- execution target
+- permissions
+- allowed tools
+- memory refs
+- objective / context
+
+実装詳細として packet 外で解決すべきもの:
+
+- 実 credential
+- connector adapter の内部設定
+- provider SDK client
+- local secure store の物理パス
+
+将来的には `execution_profile_ref` や `credential_scope_ref` のような参照を packet に追加してもよいが、credential 本体を packet に含めてはならない。
+
+---
+
+## 17. 現レポジトリとの対応
+
+### 17.1 現状の強み
 
 現レポジトリは、リモート実行基盤として有用な土台をすでに持っている。
 
@@ -730,7 +944,7 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 - remote worker の概念
 - Electron / web UI の基礎
 
-### 16.2 この仕様に対する不足点
+### 17.2 この仕様に対する不足点
 
 一方で、本仕様に対しては以下が不足している。
 
@@ -742,13 +956,13 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 - ローカル制御面の責務実装
 - read-only なコミュニケーションコネクタ
 
-### 16.3 解釈
+### 17.3 解釈
 
 現在のリポジトリの方向性は間違ってはいない。実行基盤は先行しているが、境界と運用モデルの定義が追いついていない、という評価である。
 
 ---
 
-## 17. 実装優先順位
+## 18. 実装優先順位
 
 ### Phase 1
 
@@ -756,6 +970,7 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 - 承認ポリシーの枠組みを定義する
 - タスクと enrichment の構造化スキーマを定義する
 - 短期記憶 / 長期記憶スキーマを定義する
+- 抽象化してよい層と固定層を仕様として明示する
 
 ### Phase 2
 
@@ -763,28 +978,32 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 - Work Crew / Private Crew のローカルストアを実装する
 - テキスト入力から構造化タスクへの取り込みを実装する
 - evidence と enrichment の書き込みを実装する
+- profile-aware な local control plane の土台を実装する
 
 ### Phase 3
 
 - task packet 契約を実装する
 - 既存のローカル / リモートコーディング実行を新契約に適合させる
 - 実行基盤は共有しつつ、文脈は分離する
+- execution profile と tool registry を導入する
 
 ### Phase 4
 
 - 仕事メール、仕事Slack、仕事カレンダーの read-only コネクタを実装する
 - LINE WORKS の read-only / draft-only computer use 補助を導入する
 - 私用コネクタを拡張する
+- connector binding と credential scope を profile 単位で実装する
 
 ### Phase 5
 
 - 短期記憶から長期記憶への昇格精度を改善する
 - ambiguous review フローを改善する
 - 必要に応じて private 側の権限を拡張する
+- provider adapter と usage monitor を profile-aware にする
 
 ---
 
-## 18. 未確定事項
+## 19. 未確定事項
 
 以下は現時点では意図的に未確定とする。
 
@@ -793,10 +1012,12 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 - work カレンダー write の最終範囲
 - 人間可読 sidecar の最終フォーマット
 - sidecar を Markdown に残すか、完全にDBビューへ寄せるか
+- execution_profile_ref を task packet に入れるか
+- profile と boundary の UI 切り替えモデルをどう表現するか
 
 ---
 
-## 19. 最終方針
+## 20. 最終方針
 
 本システムは、境界を強く意識したアンビエントオペレータとして構築する。
 
@@ -807,6 +1028,7 @@ Work Crew または Private Crew は、コーディングタスクを以下の�
 - 根拠付きで文脈を補足する
 - 仕事と私用の状態を分離する
 - コーディング実行基盤は安全に共有する
+- 境界は固定し、その内側の実装層だけを抽象化する
 - 対外的責任は人間が最終判断する
 
 これを本番運用モデルの基準とする。

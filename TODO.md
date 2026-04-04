@@ -307,11 +307,135 @@ spec は障害回復を規定していないが、リモート実行の信頼性
 
 ## 10. その他 B 項目（分類: B）
 
-- [ ] 境界別タスクフィルター — 「Work のみ」「Private のみ」「Ambiguous のみ」で絞り込み
-- [ ] 実行監査ログ — 各実行でどの TaskPacket が使われたかを記録。§6.4 の監査ログ分離要件に関連
+- [x] 境界別タスクフィルター — 「Work のみ」「Private のみ」「Ambiguous のみ」で絞り込み
+  完了:
+  AmbientTaskList の Work/Private/Ambiguous トグルで実装済み。App.tsx で selectedBoundary による再フェッチと連動。
+  関連:
+  [packages/ui/src/AmbientTaskList.tsx](/packages/ui/src/AmbientTaskList.tsx)
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+
+- [x] 実行監査ログ — 各実行でどの TaskPacket が使われたかを記録。§6.4 の監査ログ分離要件に関連
+  完了:
+  AuditLogEntry 型定義（shared）、InMemoryAuditLogStore（server）、approve/reject/hold/dispatch/complete アクションの記録、
+  GET /api/v1/audit-log エンドポイント（boundary/taskId/limit フィルタ対応）、AuditLogPanel UI コンポーネント。
+  関連:
+  [packages/shared/src/audit-log.ts](/packages/shared/src/audit-log.ts)
+  [packages/server/src/audit-log-store.ts](/packages/server/src/audit-log-store.ts)
+  [packages/server/src/api.ts](/packages/server/src/api.ts)
+  [packages/ui/src/AuditLogPanel.tsx](/packages/ui/src/AuditLogPanel.tsx)
 - [ ] Connector 認証フロー UI — 環境変数でも動くが UX 改善。Gmail / Slack / Calendar / LINE WORKS
 - [ ] profile 切り替え UI — boundary 配下の複数 Claw を切り替える。仕様上は profile-aware control plane の UX 改善
 - [ ] provider / model 切り替え UI — profile ごとの ExecutionProfile を編集する。仕様上は runtime 抽象化の UX 改善
+
+## 11. サーバー・クライアント結線（Integration Gaps）
+
+§7, §8 等で UI コンポーネントやサーバー API は作成済みだが、App.tsx との結線が未完了で孤立しているもの。
+
+### 11.1 UI コンポーネントが未レンダリング（分類: A）
+
+コンポーネントとサーバー API の両方が存在するが、App.tsx に組み込まれていない。
+
+- [x] `TaskDetailPanel` / `EnrichmentPanel` / `EvidenceList` を App.tsx に結線する
+  完了:
+  AmbientTaskList に onSelectTask prop を追加し、タスク選択 → TaskDetailPanel 詳細表示のフローを実装。
+  store.ts に selectedAmbientTaskId 状態を追加。App.tsx の tasks ビューで TaskDetailPanel を条件レンダリング。
+  関連:
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+  [packages/web-app/src/store.ts](/packages/web-app/src/store.ts)
+  [packages/ui/src/AmbientTaskList.tsx](/packages/ui/src/AmbientTaskList.tsx)
+
+- [x] `MemoryPromotionPanel` を App.tsx に結線し、サーバー API と接続する
+  完了:
+  api-client.ts に fetchPromotionCandidates / promoteMemory 関数を追加。
+  store.ts に promotionCandidates 状態を追加。App.tsx の memory ビューで MemoryPromotionPanel をレンダリングし、
+  GET /api/v1/ambient/memory/promotion-candidates で候補取得、POST /api/v1/ambient/memory/promote で昇格実行。
+  サーバー側に promotion-candidates エンドポイントを追加（8テスト）。
+  関連:
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+  [packages/web-app/src/api-client.ts](/packages/web-app/src/api-client.ts)
+  [packages/web-app/src/store.ts](/packages/web-app/src/store.ts)
+  [packages/server/src/api.ts](/packages/server/src/api.ts)
+
+### 11.2 サーバー API が UI から未使用（分類: B）
+
+サーバーにエンドポイントがあるが、UI から呼ばれていない。
+
+- [x] 短期メモリ作成 API を UI に接続する
+  完了:
+  ShortTermMemoryCreateForm コンポーネントを作成。App.tsx の memory ビューでレンダリング。
+  apiClient.createShortTermMemory() で POST /api/v1/ambient/memory/short-term に接続。作成後に一覧を再取得。
+  関連:
+  [packages/ui/src/ShortTermMemoryCreateForm.tsx](/packages/ui/src/ShortTermMemoryCreateForm.tsx)
+  [packages/web-app/src/api-client.ts](/packages/web-app/src/api-client.ts)
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+
+- [x] コネクタ設定一覧取得を初期ロードに組み込む
+  完了:
+  control-plane snapshot 経由で connectorConfigurations が返却されるため、初期ロードおよび boundary 変更時に自動取得済み。
+  buildAmbientControlPlaneSnapshot() が connectorConfigStore.list(boundary) を含む。調査で結線済みと判明。
+  関連:
+  [packages/server/src/api.ts](/packages/server/src/api.ts)
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+
+- [x] タスク再割当 API を UI に接続する
+  完了:
+  apiClient.reassignTask() で POST /api/v1/tasks/:id/reassign に接続。
+  TaskDetailPanel に AI実行/手動実行 ボタンを追加し、onReassign prop で App.tsx から呼び出し。再割当後に snapshot を再取得。
+  関連:
+  [packages/web-app/src/api-client.ts](/packages/web-app/src/api-client.ts)
+  [packages/ui/src/TaskDetailPanel.tsx](/packages/ui/src/TaskDetailPanel.tsx)
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+
+- [x] 手動リフレッシュを UI に接続する
+  完了:
+  dashboard ビューに手動更新ボタンを追加。apiClient.refresh() で POST /api/v1/refresh に接続。
+  更新中の disabled 制御と「更新中...」ラベル表示。
+  関連:
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+  [packages/web-app/src/api-client.ts](/packages/web-app/src/api-client.ts)
+
+### 11.3 WebSocket イベントが未処理（分類: B）
+
+サーバーが配信しているが、クライアントがハンドルしていない。
+
+- [x] `agent-log-stream` イベントを UI に反映する
+  完了:
+  ws-client.ts で agent-log-stream イベントを store.addAgentLog() にディスパッチ。
+  AgentLogPanel コンポーネントを作成（タイムスタンプ・タスクID・メッセージのリアルタイム表示、自動スクロール、11テスト）。
+  App.tsx の dashboard ビューにレンダリング。store.ts に agentLogs 状態と addAgentLog（500件上限リングバッファ）を追加。
+  関連:
+  [packages/ui/src/AgentLogPanel.tsx](/packages/ui/src/AgentLogPanel.tsx)
+  [packages/web-app/src/ws-client.ts](/packages/web-app/src/ws-client.ts)
+  [packages/web-app/src/store.ts](/packages/web-app/src/store.ts)
+
+- [x] `usage-summary` イベントを UI に反映する
+  完了:
+  ws-client.ts で usage-summary イベントを store.setUsageSummary() にディスパッチ。
+  UsageSummaryPanel コンポーネントを作成（プロバイダ別使用量バー、プラン表示、リセット時刻、警告表示、13テスト）。
+  App.tsx の dashboard ビューにレンダリング。store.ts に usageSummary 状態と setUsageSummary を追加。
+  関連:
+  [packages/ui/src/UsageSummaryPanel.tsx](/packages/ui/src/UsageSummaryPanel.tsx)
+  [packages/web-app/src/ws-client.ts](/packages/web-app/src/ws-client.ts)
+  [packages/web-app/src/store.ts](/packages/web-app/src/store.ts)
+
+- [x] `escalation` イベントの扱いを決める
+  完了:
+  サーバーで escalationReason ありの実行完了時に escalation イベントを WebSocket 配信。
+  ws-client.ts で escalation イベントをハンドルし store.addEscalation() にディスパッチ（50件上限リングバッファ）。
+  EscalationBanner コンポーネントで severity 別アラート表示（critical=赤, warning=黄, info=青）、一括解除ボタン。
+  関連:
+  [packages/ui/src/EscalationBanner.tsx](/packages/ui/src/EscalationBanner.tsx)
+  [packages/web-app/src/ws-client.ts](/packages/web-app/src/ws-client.ts)
+  [packages/web-app/src/store.ts](/packages/web-app/src/store.ts)
+  [packages/web-app/src/App.tsx](/packages/web-app/src/App.tsx)
+
+### 11.4 Worker 管理 UI（分類: C — spec スコープ外）
+
+分散実行インフラの運用向け。spec §5 はタスク・境界の UI を求めるが Worker 監視は言及なし。
+
+- [ ] Worker 一覧・状態表示 (`GET /api/v1/workers`)
+- [ ] Worker ドレイン操作 (`POST /api/v1/workers/:id/drain`)
+- [ ] リース一覧表示 (`GET /api/v1/leases`)
 
 ---
 
@@ -320,10 +444,12 @@ spec は障害回復を規定していないが、リモート実行の信頼性
 1. ~~**抽象化レイヤの基礎型**（§1.5）~~ — 完了: 型定義 + テスト 78件
 2. ~~**process-wide 実装の profile-aware 化**（§1.5）~~ — 完了: profile-aware dispatch + provider runtime 接続 + TaskPacket 抽象化参照
 3. ~~**境界の可視化とレビュー**（§6）~~ — 完了: BoundaryBadge + レビューパネル拡充
-4. ~~**Enrichment / Evidence 表示**（§7）~~ — 完了: EnrichmentPanel + EvidenceList + TaskDetailPanel
-5. ~~**Long-term メモリ昇格 UI**（§8）~~ — 完了: MemoryPromotionPanel
+4. ~~**Enrichment / Evidence 表示**（§7）~~ — 完了: コンポーネント作成 + App.tsx 結線 (§11.1)
+5. ~~**Long-term メモリ昇格 UI**（§8）~~ — 完了: コンポーネント作成 + App.tsx 結線 + API 接続 (§11.1)
 6. ~~**Reconciliation Engine**（§9）~~ — 以前のスプリントで完了済み
-7. **その他 B 項目**（§10）— 運用判断で必要になったら
+7. ~~**サーバー・クライアント結線**（§11.1）~~ — 完了: TaskDetailPanel / MemoryPromotionPanel を App.tsx に結線、promotion-candidates API 追加
+8. ~~**WebSocket イベント活用**（§11.3）~~ — 完了: AgentLogPanel / UsageSummaryPanel / EscalationBanner 作成、agent-log-stream / usage-summary / escalation ハンドリング
+9. ~~**その他 B 項目**（§10, §11.2）~~ — 完了: 境界別タスクフィルター、実行監査ログ、短期メモリ作成UI、コネクタ設定初期ロード、タスク再割当UI、手動リフレッシュUI
 
 補足:
 
