@@ -2,10 +2,12 @@ import type {
   AmbientTask,
   Boundary,
   LongTermMemoryEntry,
+  PromotionCandidate,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   TaskMarkdown,
   TriageResult,
+  UsageSummary,
 } from "@symphony/shared";
 import { describe, expect, it } from "vitest";
 import { useSymphonyStore } from "../store.js";
@@ -144,6 +146,55 @@ function createLongTermMemoryEntry(
   };
 }
 
+function createPromotionCandidate(
+  overrides: Partial<PromotionCandidate> = {},
+): PromotionCandidate {
+  return {
+    id: "pc-1",
+    boundary: "work",
+    entries: ["stm-1"],
+    suggestedFact: "Uses pnpm for package management",
+    suggestedKind: "project_fact",
+    confidence: 0.85,
+    status: "pending",
+    createdAt: "2026-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function createAgentLog(
+  overrides: Partial<{
+    taskId: string;
+    sessionId: string;
+    message: string;
+    timestamp: string;
+  }> = {},
+) {
+  return {
+    taskId: "task-1",
+    sessionId: "session-1",
+    message: "Processing...",
+    timestamp: "2026-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function createUsageSummary(
+  overrides: Partial<UsageSummary> = {},
+): UsageSummary {
+  return {
+    updatedAt: Date.now(),
+    providers: [
+      {
+        provider: "openai",
+        displayName: "OpenAI",
+        windows: [{ label: "daily", usedPercent: 25 }],
+      },
+    ],
+    ...overrides,
+  };
+}
+
 function resetStore() {
   useSymphonyStore.setState({
     tasks: [],
@@ -164,6 +215,10 @@ function resetStore() {
     longTermMemoryEntries: [],
     approvalQueue: [],
     ambiguousQueue: [],
+    selectedAmbientTaskId: "",
+    promotionCandidates: [],
+    agentLogs: [],
+    usageSummary: null,
   });
 }
 
@@ -305,5 +360,94 @@ describe("SymphonyStore", () => {
 
     expect(useSymphonyStore.getState().approvalQueue).toEqual(approvalQueue);
     expect(useSymphonyStore.getState().ambiguousQueue).toEqual(ambiguousQueue);
+  });
+
+  it("initial state has empty selectedAmbientTaskId", () => {
+    resetStore();
+    expect(useSymphonyStore.getState().selectedAmbientTaskId).toBe("");
+  });
+
+  it("setSelectedAmbientTaskId updates the value", () => {
+    resetStore();
+    useSymphonyStore.getState().setSelectedAmbientTaskId("ambient-42");
+    expect(useSymphonyStore.getState().selectedAmbientTaskId).toBe("ambient-42");
+  });
+
+  it("initial state has empty promotionCandidates", () => {
+    resetStore();
+    expect(useSymphonyStore.getState().promotionCandidates).toEqual([]);
+  });
+
+  it("setPromotionCandidates replaces the array", () => {
+    resetStore();
+    const candidates: PromotionCandidate[] = [
+      createPromotionCandidate({ id: "pc-1" }),
+      createPromotionCandidate({ id: "pc-2", boundary: "private" }),
+    ];
+    useSymphonyStore.getState().setPromotionCandidates(candidates);
+    expect(useSymphonyStore.getState().promotionCandidates).toEqual(candidates);
+
+    const replaced: PromotionCandidate[] = [
+      createPromotionCandidate({ id: "pc-3" }),
+    ];
+    useSymphonyStore.getState().setPromotionCandidates(replaced);
+    expect(useSymphonyStore.getState().promotionCandidates).toEqual(replaced);
+  });
+
+  it("addAgentLog appends to the array", () => {
+    resetStore();
+    const log1 = createAgentLog({ taskId: "t1", message: "started" });
+    const log2 = createAgentLog({ taskId: "t2", message: "finished" });
+
+    useSymphonyStore.getState().addAgentLog(log1);
+    expect(useSymphonyStore.getState().agentLogs).toEqual([log1]);
+
+    useSymphonyStore.getState().addAgentLog(log2);
+    expect(useSymphonyStore.getState().agentLogs).toEqual([log1, log2]);
+  });
+
+  it("addAgentLog caps at 500 entries, dropping oldest", () => {
+    resetStore();
+    const logs = Array.from({ length: 500 }, (_, i) =>
+      createAgentLog({ taskId: `t-${i}`, message: `msg-${i}` }),
+    );
+    useSymphonyStore.setState({ agentLogs: logs });
+    expect(useSymphonyStore.getState().agentLogs).toHaveLength(500);
+
+    const overflow = createAgentLog({ taskId: "t-overflow", message: "new" });
+    useSymphonyStore.getState().addAgentLog(overflow);
+
+    const result = useSymphonyStore.getState().agentLogs;
+    expect(result).toHaveLength(500);
+    expect(result[0].taskId).toBe("t-1");
+    expect(result[499].taskId).toBe("t-overflow");
+  });
+
+  it("setUsageSummary sets the value", () => {
+    resetStore();
+    const usage: UsageSummary = createUsageSummary();
+    useSymphonyStore.getState().setUsageSummary(usage);
+    expect(useSymphonyStore.getState().usageSummary).toEqual(usage);
+  });
+
+  it("setUsageSummary from null to a value", () => {
+    resetStore();
+    expect(useSymphonyStore.getState().usageSummary).toBeNull();
+
+    const usage: UsageSummary = createUsageSummary({
+      providers: [
+        {
+          provider: "anthropic",
+          displayName: "Anthropic",
+          windows: [{ label: "daily", usedPercent: 50 }],
+        },
+      ],
+    });
+    useSymphonyStore.getState().setUsageSummary(usage);
+    expect(useSymphonyStore.getState().usageSummary).toEqual(usage);
+    expect(useSymphonyStore.getState().usageSummary?.providers).toHaveLength(1);
+    expect(
+      useSymphonyStore.getState().usageSummary?.providers[0].provider,
+    ).toBe("anthropic");
   });
 });

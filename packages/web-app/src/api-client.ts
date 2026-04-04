@@ -1,14 +1,18 @@
 import type {
   AmbientControlPlaneSnapshot,
+  AmbientCreateShortTermMemoryRequest,
   AmbientTask,
   AmbientIngestRequest,
   AmbientDispatchRequest,
   AmbientTaskReviewRequest,
+  AuditLogEntry,
   Boundary,
   ConnectorConfiguration,
   ExecutorResult,
   LongTermMemoryEntry,
+  LongTermMemoryKind,
   MemoryEntry,
+  PromotionCandidate,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
@@ -200,6 +204,12 @@ export const apiClient = {
       method: "POST",
     }).then(() => undefined),
 
+  reassignTask: (taskId: string, mode: "ai" | "human"): Promise<void> =>
+    request(`/tasks/${encodeURIComponent(taskId)}/reassign`, {
+      method: "POST",
+      body: JSON.stringify({ mode }),
+    }).then(() => undefined),
+
   refresh: (): Promise<void> =>
     request("/refresh", { method: "POST" }).then(() => undefined),
 
@@ -229,4 +239,52 @@ export const apiClient = {
     request(`/memory/${encodeURIComponent(key)}`, {
       method: "DELETE",
     }).then(() => undefined),
+
+  fetchPromotionCandidates: (
+    boundary?: Boundary,
+  ): Promise<PromotionCandidate[]> =>
+    request<{ ok: true; candidates: PromotionCandidate[] }>(
+      `/ambient/memory/promotion-candidates${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
+    ).then((r) => r.candidates),
+
+  promoteMemory: (requestBody: {
+    entryIds: string[];
+    fact: string;
+    kind: LongTermMemoryKind;
+  }): Promise<LongTermMemoryEntry> =>
+    request<{ ok: true; entry: LongTermMemoryEntry }>(
+      "/ambient/memory/promote",
+      {
+        method: "POST",
+        body: JSON.stringify(requestBody),
+      },
+    ).then((r) => r.entry),
+
+  createShortTermMemory: (
+    requestBody: AmbientCreateShortTermMemoryRequest,
+  ): Promise<ShortTermMemoryEntry> =>
+    request<{ ok: true; entry: ShortTermMemoryEntry }>(
+      "/ambient/memory/short-term",
+      {
+        method: "POST",
+        body: JSON.stringify(requestBody),
+      },
+    ).then((r) => r.entry),
+
+  fetchAuditLog: (options?: {
+    taskId?: string;
+    boundary?: Boundary;
+    limit?: number;
+  }): Promise<AuditLogEntry[]> => {
+    const params = new URLSearchParams();
+    if (options?.taskId) params.set("taskId", options.taskId);
+    if (options?.boundary) params.set("boundary", options.boundary);
+    if (options?.limit) params.set("limit", String(options.limit));
+    const qs = params.toString();
+    return request<{ ok: true; entries: AuditLogEntry[] }>(
+      `/audit-log${qs ? `?${qs}` : ""}`,
+    ).then((r) => r.entries);
+  },
+
+  // TODO: rejectPromotionCandidate — サーバー側に reject エンドポイントが未実装のため保留
 };

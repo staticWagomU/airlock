@@ -570,6 +570,13 @@ export function createApp(deps: ApiDeps): Hono {
       if (!task) {
         return c.json({ error: "Ambient task not found", status: 404 }, 404);
       }
+      try {
+        deps.orchestrator.recordAudit({
+          taskId: task.id,
+          action: "approve",
+          boundary: task.boundary,
+        });
+      } catch { /* audit is best-effort */ }
       return c.json({ ok: true, task });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
@@ -589,6 +596,13 @@ export function createApp(deps: ApiDeps): Hono {
     if (!task) {
       return c.json({ error: "Ambient task not found", status: 404 }, 404);
     }
+    try {
+      deps.orchestrator.recordAudit({
+        taskId: task.id,
+        action: "reject",
+        boundary: task.boundary,
+      });
+    } catch { /* audit is best-effort */ }
     return c.json({ ok: true, task });
   });
 
@@ -604,6 +618,13 @@ export function createApp(deps: ApiDeps): Hono {
     if (!task) {
       return c.json({ error: "Ambient task not found", status: 404 }, 404);
     }
+    try {
+      deps.orchestrator.recordAudit({
+        taskId: task.id,
+        action: "hold",
+        boundary: task.boundary,
+      });
+    } catch { /* audit is best-effort */ }
     return c.json({ ok: true, task });
   });
 
@@ -637,6 +658,15 @@ export function createApp(deps: ApiDeps): Hono {
       if (!result) {
         return c.json({ error: "Ambient task not found", status: 404 }, 404);
       }
+
+      try {
+        deps.orchestrator.recordAudit({
+          taskId: result.taskId,
+          action: "dispatch",
+          boundary: result.ambientTask.boundary,
+          packetId: result.packet.packetId,
+        });
+      } catch { /* audit is best-effort */ }
 
       return c.json(
         {
@@ -716,6 +746,28 @@ export function createApp(deps: ApiDeps): Hono {
     } catch (_err) {
       return c.json(
         { error: "Failed to list long-term memory entries", status: 500 },
+        500,
+      );
+    }
+  });
+
+  app.get("/api/v1/ambient/memory/promotion-candidates", (c) => {
+    if (!deps.ambientStore) {
+      return c.json({ error: "AmbientStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+
+    try {
+      const all = deps.ambientStore.listPromotionCandidates(boundaryResult.value);
+      const candidates = all.filter((candidate) => candidate.status === "pending");
+      return c.json({ ok: true, candidates });
+    } catch (_err) {
+      return c.json(
+        { error: "Failed to list promotion candidates", status: 500 },
         500,
       );
     }
@@ -988,6 +1040,33 @@ export function createApp(deps: ApiDeps): Hono {
       allLeases.push(...deps.leaseManager.getByWorker(worker.workerId));
     }
     return c.json(allLeases);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Audit log endpoint
+  // ---------------------------------------------------------------------------
+
+  // GET /api/v1/audit-log — List audit log entries
+  app.get("/api/v1/audit-log", (c) => {
+    const store = deps.orchestrator.getAuditLogStore();
+    if (!store) {
+      return c.json({ ok: true, entries: [] });
+    }
+
+    const taskId = c.req.query("taskId") || undefined;
+    const boundaryRaw = c.req.query("boundary");
+    const boundaryResult = boundaryRaw
+      ? boundarySchema.safeParse(boundaryRaw)
+      : null;
+    const boundary =
+      boundaryResult && boundaryResult.success
+        ? boundaryResult.data
+        : undefined;
+    const limitRaw = c.req.query("limit");
+    const limit = limitRaw ? Number(limitRaw) : 50;
+
+    const entries = store.list({ taskId, boundary, limit });
+    return c.json({ ok: true, entries });
   });
 
   return app;

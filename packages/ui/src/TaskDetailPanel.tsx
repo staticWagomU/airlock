@@ -11,6 +11,7 @@ export interface TaskDetailPanelProps {
     state?: { kind: string };
   } | null;
   onClose?: () => void;
+  onReassign?: (taskId: string, mode: "ai" | "human") => void;
 }
 
 const BOUNDARY_STYLES: Record<
@@ -38,7 +39,7 @@ function BoundaryBadge({ boundary }: { boundary: string }) {
   );
 }
 
-export function TaskDetailPanel({ task, onClose }: TaskDetailPanelProps) {
+export function TaskDetailPanel({ task, onClose, onReassign }: TaskDetailPanelProps) {
   if (!task) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -63,6 +64,25 @@ export function TaskDetailPanel({ task, onClose }: TaskDetailPanelProps) {
               </span>
             )}
           </div>
+          {onReassign && (
+            <div className="mt-2 flex items-center gap-1.5">
+              <span className="text-xs text-[#9CA3AF] mr-1">実行モード</span>
+              <button
+                type="button"
+                className="rounded-full px-3 py-1 text-xs font-medium border border-[#93B5E1] text-[#93B5E1] bg-transparent transition-colors hover:bg-[#E0EDFB] cursor-pointer"
+                onClick={() => onReassign(task.id, "ai")}
+              >
+                AI 実行
+              </button>
+              <button
+                type="button"
+                className="rounded-full px-3 py-1 text-xs font-medium border border-[#F2918C] text-[#F2918C] bg-transparent transition-colors hover:bg-[#FFF0EF] cursor-pointer"
+                onClick={() => onReassign(task.id, "human")}
+              >
+                手動実行
+              </button>
+            </div>
+          )}
         </div>
         {onClose && (
           <button

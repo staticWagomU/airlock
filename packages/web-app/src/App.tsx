@@ -7,11 +7,14 @@ import type {
   ExecutionTarget,
   LongTermMemoryEntry,
   ShortTermMemoryEntry,
+  ShortTermMemoryKind,
 } from "@symphony/shared";
 import {
   sanitizeConnectorConfiguration,
 } from "@symphony/shared";
 import {
+  AgentLogPanel,
+  AuditLogPanel,
   AmbientCaptureForm,
   AmbientDispatchPanel,
   AmbientMemoryViewer,
@@ -19,13 +22,18 @@ import {
   AmbientTaskList,
   ConnectorConfigurationPanel,
   Dashboard,
+  EscalationBanner,
   ExecutorQueuePanel,
   Layout,
+  MemoryPromotionPanel,
   MemoryViewer,
   ReadOnlyConnectorPanel,
+  ShortTermMemoryCreateForm,
   SubAgentPanel,
+  TaskDetailPanel,
   TaskList,
   TriageView,
+  UsageSummaryPanel,
 } from "@symphony/ui";
 import { useEffect, useRef, useState } from "react";
 import "./app.css";
@@ -118,6 +126,16 @@ export function App() {
   const ambiguousQueue = useSymphonyStore((s) => s.ambiguousQueue);
   const setApprovalQueue = useSymphonyStore((s) => s.setApprovalQueue);
   const setAmbiguousQueue = useSymphonyStore((s) => s.setAmbiguousQueue);
+  const selectedAmbientTaskId = useSymphonyStore((s) => s.selectedAmbientTaskId);
+  const setSelectedAmbientTaskId = useSymphonyStore((s) => s.setSelectedAmbientTaskId);
+  const promotionCandidates = useSymphonyStore((s) => s.promotionCandidates);
+  const setPromotionCandidates = useSymphonyStore((s) => s.setPromotionCandidates);
+  const agentLogs = useSymphonyStore((s) => s.agentLogs);
+  const auditLogEntries = useSymphonyStore((s) => s.auditLogEntries);
+  const setAuditLogEntries = useSymphonyStore((s) => s.setAuditLogEntries);
+  const escalations = useSymphonyStore((s) => s.escalations);
+  const clearEscalations = useSymphonyStore((s) => s.clearEscalations);
+  const usageSummary = useSymphonyStore((s) => s.usageSummary);
   const setSnapshot = useSymphonyStore((s) => s.setSnapshot);
   const setTasks = useSymphonyStore((s) => s.setTasks);
   const [selectedDispatchTaskId, setSelectedDispatchTaskId] = useState("");
@@ -130,6 +148,7 @@ export function App() {
   const [dispatchRelatedLinks, setDispatchRelatedLinks] = useState("");
   const [dispatchTarget, setDispatchTarget] =
     useState<ExecutionTarget>("remote");
+  const [refreshing, setRefreshing] = useState(false);
   const [readOnlyConnectors, setReadOnlyConnectors] = useState<
     Array<{
       kind: "email" | "slack" | "calendar" | "line_works";
@@ -145,18 +164,6 @@ export function App() {
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
-  }
-
-  function deriveApprovalQueue(tasks: AmbientTask[]): AmbientTask[] {
-    return tasks.filter(
-      (task) =>
-        task.boundary !== "ambiguous" &&
-        task.state.approvalStatus === "needs_review",
-    );
-  }
-
-  function deriveAmbiguousQueue(tasks: AmbientTask[]): AmbientTask[] {
-    return tasks.filter((task) => task.boundary === "ambiguous");
   }
 
   function applyLocalControlPlaneSnapshot(snapshot: AmbientControlPlaneSnapshot) {
@@ -289,11 +296,16 @@ export function App() {
         .fetchLongTermMemoryEntries(selectedBoundary)
         .then(setLongTermMemoryEntries)
         .catch(() => {});
+      apiClient
+        .fetchPromotionCandidates(selectedBoundary)
+        .then(setPromotionCandidates)
+        .catch(() => {});
     }
   }, [
     currentView,
     selectedBoundary,
     setLongTermMemoryEntries,
+    setPromotionCandidates,
     setShortTermMemoryEntries,
   ]);
 
@@ -303,6 +315,10 @@ export function App() {
       .fetchReadOnlyConnectors(selectedBoundary)
       .then(setReadOnlyConnectors)
       .catch(() => {});
+    apiClient
+      .fetchAuditLog({ boundary: selectedBoundary, limit: 50 })
+      .then(setAuditLogEntries)
+      .catch(() => {});
     const symphonyBridge = getSymphonyBridge();
     if (!symphonyBridge?.getLocalControlPlaneState) {
       apiClient
@@ -310,7 +326,7 @@ export function App() {
         .then(applyLocalControlPlaneSnapshot)
         .catch(() => {});
     }
-  }, [currentView, selectedBoundary, setConnectorConfigurations]);
+  }, [currentView, selectedBoundary, setConnectorConfigurations, setAuditLogEntries]);
 
   function handleApprove(taskId: string) {
     removeTriageItem(taskId);
@@ -477,6 +493,21 @@ export function App() {
     });
   }
 
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await apiClient.refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function handleReassignTask(taskId: string, mode: "ai" | "human") {
+    await apiClient.reassignTask(taskId, mode);
+    const snapshot = await apiClient.fetchAmbientControlPlane(selectedBoundary);
+    applyLocalControlPlaneSnapshot(snapshot);
+  }
+
   async function handleDispatchTask() {
     const task = ambientTasks.find((entry) => entry.id === selectedDispatchTaskId);
     if (!task) return;
@@ -503,9 +534,28 @@ export function App() {
 
   return (
     <Layout currentView={currentView} onNavigate={setView}>
+      <EscalationBanner
+        escalations={escalations}
+        onDismiss={clearEscalations}
+      />
       {currentView === "dashboard" && (
         <div className="space-y-6">
-          <Dashboard snapshot={snapshot} tasks={tasks} />
+          <div className="flex items-center justify-between">
+            <Dashboard snapshot={snapshot} tasks={tasks} />
+            <button
+              type="button"
+              className="shrink-0 rounded-full border border-[#93B5E1] bg-transparent px-3 py-1 text-xs font-medium text-[#93B5E1] transition-colors hover:bg-[#E0EDFB] disabled:opacity-50 cursor-pointer"
+              disabled={refreshing}
+              onClick={() => { void handleRefresh(); }}
+            >
+              {refreshing ? "更新中..." : "手動更新"}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <AgentLogPanel logs={agentLogs} maxDisplay={50} />
+            <UsageSummaryPanel usage={usageSummary} />
+          </div>
+          <AuditLogPanel entries={auditLogEntries} maxDisplay={50} />
           <ConnectorConfigurationPanel
             selectedBoundary={selectedBoundary}
             configurations={connectorConfigurations}
@@ -562,7 +612,28 @@ export function App() {
             onBoundaryChange={(boundary) => {
               void handleBoundaryChange(boundary);
             }}
+            onSelectTask={setSelectedAmbientTaskId}
           />
+          {selectedAmbientTaskId && (
+            <TaskDetailPanel
+              task={(() => {
+                const t = ambientTasks.find((t) => t.id === selectedAmbientTaskId);
+                if (!t) return null;
+                return {
+                  id: t.id,
+                  boundary: t.boundary,
+                  original: { text: t.original.text, title: t.original.title },
+                  enrichment: t.enrichment,
+                  evidence: t.evidence,
+                  state: { kind: t.state.kind },
+                };
+              })()}
+              onClose={() => setSelectedAmbientTaskId("")}
+              onReassign={(taskId, mode) => {
+                void handleReassignTask(taskId, mode);
+              }}
+            />
+          )}
           <AmbientDispatchPanel
             tasks={ambientTasks}
             selectedTaskId={selectedDispatchTaskId}
@@ -602,6 +673,38 @@ export function App() {
       {currentView === "sub-agents" && <SubAgentPanel subAgents={subAgents} />}
       {currentView === "memory" && (
         <div className="space-y-6">
+          <ShortTermMemoryCreateForm
+            boundary={selectedBoundary}
+            onSubmit={({ text, kind, tags }) => {
+              void (async () => {
+                await apiClient.createShortTermMemory({
+                  boundary: selectedBoundary,
+                  kind,
+                  content: text,
+                  sourceRefs: tags,
+                });
+                const entries = await apiClient.fetchShortTermMemoryEntries(selectedBoundary);
+                setShortTermMemoryEntries(entries);
+              })();
+            }}
+          />
+          <MemoryPromotionPanel
+            candidates={promotionCandidates}
+            onApprove={async (candidateId) => {
+              const candidate = promotionCandidates.find((c) => c.id === candidateId);
+              if (!candidate) return;
+              await apiClient.promoteMemory({
+                entryIds: candidate.entries,
+                fact: candidate.suggestedFact,
+                kind: candidate.suggestedKind,
+              });
+              const updated = await apiClient.fetchPromotionCandidates(selectedBoundary);
+              setPromotionCandidates(updated);
+            }}
+            onReject={(candidateId) => {
+              setPromotionCandidates(promotionCandidates.filter((c) => c.id !== candidateId));
+            }}
+          />
           <AmbientMemoryViewer
             selectedBoundary={selectedBoundary}
             selectedTier={selectedMemoryTier}

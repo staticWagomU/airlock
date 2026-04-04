@@ -1,6 +1,12 @@
 // @symphony/shared - Type definitions, validation schemas, and protocol definitions
 
 export {
+  type AuditAction,
+  auditActionSchema,
+  type AuditLogEntry,
+  auditLogEntrySchema,
+} from "./audit-log.js";
+export {
   type ActionPolicyLevel,
   type ActionPolicyRule,
   actionPolicyLevelSchema,

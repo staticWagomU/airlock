@@ -6,6 +6,7 @@ export interface AmbientTaskListProps {
   tasks: AmbientTask[];
   selectedBoundary: Boundary;
   onBoundaryChange: (boundary: Boundary) => void;
+  onSelectTask?: (taskId: string) => void;
 }
 
 const BOUNDARY_OPTIONS: {
@@ -30,6 +31,7 @@ export function AmbientTaskList({
   tasks,
   selectedBoundary,
   onBoundaryChange,
+  onSelectTask,
 }: AmbientTaskListProps) {
   return (
     <div className="space-y-4">
@@ -69,7 +71,11 @@ export function AmbientTaskList({
       ) : (
         <div className="space-y-3">
           {tasks.map((task) => (
-            <Card key={task.id} className="p-4">
+            <Card
+              key={task.id}
+              className={`p-4${onSelectTask ? " transition-colors hover:bg-[#F0F6FF]" : ""}`}
+              onClick={onSelectTask ? () => onSelectTask(task.id) : undefined}
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-[#374151]">

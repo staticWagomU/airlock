@@ -1,5 +1,6 @@
 import type {
   AmbientTask,
+  AuditLogEntry,
   Boundary,
   ConnectorConfiguration,
   ExecutorResult,
@@ -7,12 +8,14 @@ import type {
   LongTermMemoryEntry,
   MemoryEntry,
   MemoryTier,
+  PromotionCandidate,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
   TaskPacket,
   TaskMarkdown,
   TriageResult,
+  UsageSummary,
 } from "@symphony/shared";
 import { create } from "zustand";
 
@@ -37,6 +40,12 @@ export interface SymphonyStore {
   longTermMemoryEntries: LongTermMemoryEntry[];
   approvalQueue: AmbientTask[];
   ambiguousQueue: AmbientTask[];
+  selectedAmbientTaskId: string;
+  promotionCandidates: PromotionCandidate[];
+  agentLogs: Array<{ taskId: string; sessionId: string; message: string; timestamp: string }>;
+  auditLogEntries: AuditLogEntry[];
+  escalations: Array<{ taskId: string; reason: string; severity: "info" | "warning" | "critical"; timestamp: string }>;
+  usageSummary: UsageSummary | null;
   setTasks: (tasks: TaskMarkdown[]) => void;
   setAmbientTasks: (tasks: AmbientTask[]) => void;
   setConnectorConfigurations: (configurations: ConnectorConfiguration[]) => void;
@@ -58,6 +67,13 @@ export interface SymphonyStore {
   setLongTermMemoryEntries: (entries: LongTermMemoryEntry[]) => void;
   setApprovalQueue: (tasks: AmbientTask[]) => void;
   setAmbiguousQueue: (tasks: AmbientTask[]) => void;
+  setSelectedAmbientTaskId: (id: string) => void;
+  setPromotionCandidates: (candidates: PromotionCandidate[]) => void;
+  addAgentLog: (log: { taskId: string; sessionId: string; message: string; timestamp: string }) => void;
+  setAuditLogEntries: (entries: AuditLogEntry[]) => void;
+  addEscalation: (e: { taskId: string; reason: string; severity: string; timestamp: string }) => void;
+  clearEscalations: () => void;
+  setUsageSummary: (usage: UsageSummary) => void;
 }
 
 export const useSymphonyStore = create<SymphonyStore>((set) => ({
@@ -79,6 +95,12 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   longTermMemoryEntries: [],
   approvalQueue: [],
   ambiguousQueue: [],
+  selectedAmbientTaskId: "",
+  promotionCandidates: [],
+  agentLogs: [],
+  auditLogEntries: [],
+  escalations: [],
+  usageSummary: null,
 
   setTasks: (tasks) => set({ tasks }),
 
@@ -159,4 +181,34 @@ export const useSymphonyStore = create<SymphonyStore>((set) => ({
   setApprovalQueue: (approvalQueue) => set({ approvalQueue }),
 
   setAmbiguousQueue: (ambiguousQueue) => set({ ambiguousQueue }),
+
+  setSelectedAmbientTaskId: (selectedAmbientTaskId) =>
+    set({ selectedAmbientTaskId }),
+
+  setPromotionCandidates: (promotionCandidates) =>
+    set({ promotionCandidates }),
+
+  addAgentLog: (log) =>
+    set((state) => {
+      const next = [...state.agentLogs, log];
+      return { agentLogs: next.length > 500 ? next.slice(-500) : next };
+    }),
+
+  setAuditLogEntries: (auditLogEntries) => set({ auditLogEntries }),
+
+  addEscalation: (e) =>
+    set((state) => {
+      const entry = {
+        taskId: e.taskId,
+        reason: e.reason,
+        severity: e.severity as "info" | "warning" | "critical",
+        timestamp: e.timestamp,
+      };
+      const next = [...state.escalations, entry];
+      return { escalations: next.length > 50 ? next.slice(-50) : next };
+    }),
+
+  clearEscalations: () => set({ escalations: [] }),
+
+  setUsageSummary: (usageSummary) => set({ usageSummary }),
 }));

@@ -3,6 +3,7 @@ import {
   type AgentRunner,
   type AgentSession,
   type AggregateTotals,
+  type AuditLogEntry,
   createLiveSession,
   type ExecutionProfile,
   type InboxEntry,
@@ -59,6 +60,7 @@ import {
 } from "./task-selector.js";
 import type { TriageEngine } from "./triage-engine.js";
 import type { WorkerRegistry } from "./worker-registry.js";
+import type { AuditLogStore } from "./audit-log-store.js";
 import type { WorkspaceManager } from "./workspace-manager.js";
 import type { WsServer } from "./ws-server.js";
 
@@ -90,6 +92,9 @@ export interface OrchestratorDeps {
   defaultExecutionProfileId?: string;
   /** AgentRunnerConfig for creating per-profile runners (optional, needed only with executionProfiles) */
   agentRunnerConfig?: AgentRunnerConfig;
+
+  // Audit log (optional)
+  auditLogStore?: AuditLogStore;
 }
 
 /**
@@ -362,13 +367,17 @@ export class Orchestrator extends EventEmitter {
       );
       this.awaitingDecision.delete(taskId);
 
+      this.recordAudit({ taskId: task.id, action: "approve" });
       this.emitStatusChange(task.id, "pending_triage", "unclaimed");
     } else if (decision === "reject") {
       this.awaitingDecision.delete(taskId);
 
+      this.recordAudit({ taskId, action: "reject" });
       this.emitStatusChange(taskId, "awaiting_decision", "cancelled");
+    } else {
+      // "hold" keeps the entry in awaitingDecision
+      this.recordAudit({ taskId, action: "hold" });
     }
-    // "hold" keeps the entry in awaitingDecision
   }
 
   /**
@@ -847,6 +856,7 @@ export class Orchestrator extends EventEmitter {
       });
 
       this.emitStatusChange(task.id, "claimed", "running");
+      this.recordAudit({ taskId: task.id, action: "dispatch" });
 
       // Phase 5: streaming_turn (multi-turn loop)
       runAttempt.phase = "streaming_turn";
@@ -884,6 +894,7 @@ export class Orchestrator extends EventEmitter {
 
       // Phase 7: succeeded
       runAttempt.phase = "succeeded";
+      this.recordAudit({ taskId: task.id, action: "complete" });
     } catch (error) {
       runAttempt.phase = mapErrorToPhasePure(error);
       runAttempt.error = error instanceof Error ? error.message : String(error);
@@ -1052,5 +1063,26 @@ export class Orchestrator extends EventEmitter {
    */
   private emitEvent(event: ServerEvent): void {
     this.emit("event", event);
+  }
+
+  /**
+   * Record an entry in the audit log (if configured).
+   */
+  recordAudit(
+    entry: Omit<AuditLogEntry, "id" | "timestamp">,
+  ): void {
+    if (!this.deps.auditLogStore) return;
+    this.deps.auditLogStore.append({
+      ...entry,
+      id: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * Get the audit log store (for API access).
+   */
+  getAuditLogStore(): AuditLogStore | undefined {
+    return this.deps.auditLogStore;
   }
 }

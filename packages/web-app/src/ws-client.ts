@@ -82,10 +82,23 @@ export function createWsClient(url: string, store: SymphonyStore): WsClient {
             store.setHeartbeat(serverEvent);
             break;
           case "agent-log-stream":
-            // Log streaming - no-op for now
+            store.addAgentLog({
+              taskId: serverEvent.taskId,
+              sessionId: serverEvent.sessionId,
+              message: serverEvent.message,
+              timestamp: serverEvent.timestamp,
+            });
             break;
           case "escalation":
-            // Escalation handling - no-op for now
+            store.addEscalation({
+              taskId: serverEvent.taskId,
+              reason: serverEvent.reason,
+              severity: serverEvent.severity,
+              timestamp: serverEvent.timestamp,
+            });
+            break;
+          case "usage-summary":
+            store.setUsageSummary(serverEvent.payload);
             break;
         }
       } catch {

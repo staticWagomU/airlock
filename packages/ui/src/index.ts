@@ -1,6 +1,15 @@
 // @symphony/ui - Shared React components
 
 export {
+  AgentLogPanel,
+  type AgentLogPanelProps,
+} from "./AgentLogPanel.js";
+export {
+  AuditLogPanel,
+  type AuditLogEntry as AuditLogPanelEntry,
+  type AuditLogPanelProps,
+} from "./AuditLogPanel.js";
+export {
   AmbientCaptureForm,
   type AmbientCaptureFormProps,
 } from "./AmbientCaptureForm.js";
@@ -36,6 +45,10 @@ export {
   type EnrichmentPanelProps,
 } from "./EnrichmentPanel.js";
 export {
+  EscalationBanner,
+  type EscalationBannerProps,
+} from "./EscalationBanner.js";
+export {
   EvidenceList,
   type EvidenceListProps,
 } from "./EvidenceList.js";
@@ -44,6 +57,10 @@ export {
   type ReadOnlyConnectorItem,
   type ReadOnlyConnectorPanelProps,
 } from "./ReadOnlyConnectorPanel.js";
+export {
+  ShortTermMemoryCreateForm,
+  type ShortTermMemoryCreateFormProps,
+} from "./ShortTermMemoryCreateForm.js";
 export {
   ExecutorQueuePanel,
   type ExecutorQueuePanelProps,
@@ -69,3 +86,7 @@ export {
 export { TaskList, type TaskListProps } from "./TaskList.js";
 export { TriageCard, type TriageCardProps } from "./TriageCard.js";
 export { TriageView, type TriageViewProps } from "./TriageView.js";
+export {
+  UsageSummaryPanel,
+  type UsageSummaryPanelProps,
+} from "./UsageSummaryPanel.js";

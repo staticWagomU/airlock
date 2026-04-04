@@ -10,6 +10,7 @@ import type {
 } from "@symphony/shared";
 import { createAgentRunner, type AgentRunnerType } from "./agent-runner-factory.js";
 import { AmbientMonitor } from "./ambient-monitor.js";
+import { InMemoryAuditLogStore } from "./audit-log-store.js";
 import { AmbientCrewRegistry } from "./ambient-crew.js";
 import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
 import { AmbientRouter } from "./ambient-router.js";
@@ -57,6 +58,8 @@ import { WorkspaceManager } from "./workspace-manager.js";
 import { WsServer } from "./ws-server.js";
 
 // Re-export all modules
+export type { AuditLogStore } from "./audit-log-store.js";
+export { InMemoryAuditLogStore } from "./audit-log-store.js";
 export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
 export { AmbientRouter } from "./ambient-router.js";
@@ -367,6 +370,8 @@ export function createServer(config: ServerConfig): ServerHandle {
       const workerRegistry = new WorkerRegistry();
       const leaseManager = new LeaseManager();
 
+      const auditLogStore = new InMemoryAuditLogStore();
+
       orchestrator = new Orchestrator({
         monitor,
         triage,
@@ -387,6 +392,7 @@ export function createServer(config: ServerConfig): ServerHandle {
               codex: config.codex,
             }
           : undefined,
+        auditLogStore,
       });
 
       monitor.onNewEntries((entries) => {
@@ -500,6 +506,18 @@ export function createServer(config: ServerConfig): ServerHandle {
           if (artifacts) {
             pendingArtifacts.delete(event.taskId);
           }
+
+          // Emit escalation event when artifacts contain an escalationReason
+          if (artifacts?.escalationReason) {
+            wsServer.broadcast({
+              type: "escalation" as const,
+              taskId: event.taskId,
+              reason: artifacts.escalationReason,
+              severity: "warning" as const,
+              timestamp: new Date().toISOString(),
+            });
+          }
+
           maybeRecordExecutorResultForTaskEvent({
             event,
             executorQueue,
