@@ -194,6 +194,28 @@ export {
   parseInboxLine,
 } from "./inbox-entry.js";
 export {
+  type LLMApiType,
+  llmApiTypeSchema,
+  type LLMAuthMode,
+  llmAuthModeSchema,
+  type LLMModelDefinition,
+  llmModelDefinitionSchema,
+  type LLMProviderConfig,
+  llmProviderConfigSchema,
+  type ModelRef,
+  modelRefSchema,
+} from "./llm-provider.js";
+export {
+  type ProviderUsageSnapshot,
+  providerUsageSnapshotSchema,
+  type UsageProviderId,
+  usageProviderIdSchema,
+  type UsageSummary,
+  usageSummarySchema,
+  type UsageWindow,
+  usageWindowSchema,
+} from "./llm-usage.js";
+export {
   type MCPServerConfig,
   mcpServerConfigSchema,
 } from "./mcp-config.js";
