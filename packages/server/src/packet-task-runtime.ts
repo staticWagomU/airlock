@@ -20,6 +20,8 @@ const REQUIRE_PATCH_RE = /^- require_patch:\s*(true|false)$/m;
 const REQUIRE_SUMMARY_RE = /^- require_summary:\s*(true|false)$/m;
 const REQUIRE_TEST_RESULTS_RE = /^- require_test_results:\s*(true|false)$/m;
 const TOOL_BULLET_RE = /^- (claude_code|codex|shell|tests)$/gm;
+const EXECUTION_PROFILE_REF_RE = /^- execution_profile_ref:\s*(\S+)$/m;
+const CREDENTIAL_SCOPE_REF_RE = /^- credential_scope_ref:\s*(\S+)$/m;
 
 export interface PacketTaskRuntimeHints {
   body: string;
@@ -29,6 +31,8 @@ export interface PacketTaskRuntimeHints {
   externalComms?: ExternalCommsPermission;
   allowedTools?: ExecutorTool[];
   outputs?: TaskPacketOutputs;
+  executionProfileRef?: string;
+  credentialScopeRef?: string;
 }
 
 function parseBooleanMatch(match?: string): boolean | undefined {
@@ -63,6 +67,9 @@ export function parsePacketTaskRuntimeHints(
     (match) => match[1] as ExecutorTool,
   );
 
+  const executionProfileRef = body.match(EXECUTION_PROFILE_REF_RE)?.[1];
+  const credentialScopeRef = body.match(CREDENTIAL_SCOPE_REF_RE)?.[1];
+
   const hasOutputs =
     requirePatch !== undefined ||
     requireSummary !== undefined ||
@@ -82,6 +89,8 @@ export function parsePacketTaskRuntimeHints(
           requireTestResults: requireTestResults ?? false,
         }
       : undefined,
+    executionProfileRef,
+    credentialScopeRef,
   };
 }
 

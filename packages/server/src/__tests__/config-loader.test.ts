@@ -159,6 +159,45 @@ describe("loadConfigFromEnv", () => {
     expect(config.triage?.openaiApiKey).toBe("sk-triage-specific");
   });
 
+  it("loads executionProfiles from SYMPHONY_EXECUTION_PROFILES JSON env var", () => {
+    const profiles = [
+      { profileId: "ep-work", label: "Work", agentRunner: "claude-code" },
+      { profileId: "ep-private", label: "Private", agentRunner: "codex" },
+    ];
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_EXECUTION_PROFILES: JSON.stringify(profiles),
+    });
+    expect(config.executionProfiles).toEqual(profiles);
+  });
+
+  it("loads defaultExecutionProfileId from SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID env var", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID: "ep-work",
+    });
+    expect(config.defaultExecutionProfileId).toBe("ep-work");
+  });
+
+  it("does not set executionProfiles when SYMPHONY_EXECUTION_PROFILES is absent", () => {
+    const config = loadConfigFromEnv(requiredEnv);
+    expect(config.executionProfiles).toBeUndefined();
+  });
+
+  it("does not set defaultExecutionProfileId when SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID is absent", () => {
+    const config = loadConfigFromEnv(requiredEnv);
+    expect(config.defaultExecutionProfileId).toBeUndefined();
+  });
+
+  it("throws when SYMPHONY_EXECUTION_PROFILES contains invalid JSON", () => {
+    expect(() =>
+      loadConfigFromEnv({
+        ...requiredEnv,
+        SYMPHONY_EXECUTION_PROFILES: "not-valid-json{",
+      }),
+    ).toThrow("SYMPHONY_EXECUTION_PROFILES must be valid JSON");
+  });
+
   it("SYMPHONY_USAGE_POLL_INTERVAL_MS sets usageMonitor config", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,

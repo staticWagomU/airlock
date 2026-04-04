@@ -48,6 +48,66 @@ describe("packet-task-runtime", () => {
     });
   });
 
+  it("parses executionProfileRef from markdown body", () => {
+    const hints = parsePacketTaskRuntimeHints(
+      [
+        "## Permissions",
+        "",
+        "- filesystem: workspace_write",
+        "- execution_profile_ref: profile-work-default",
+      ].join("\n"),
+    );
+    expect(hints.executionProfileRef).toBe("profile-work-default");
+  });
+
+  it("parses credentialScopeRef from markdown body", () => {
+    const hints = parsePacketTaskRuntimeHints(
+      [
+        "## Permissions",
+        "",
+        "- filesystem: read_only",
+        "- credential_scope_ref: scope-github-work",
+      ].join("\n"),
+    );
+    expect(hints.credentialScopeRef).toBe("scope-github-work");
+  });
+
+  it("returns undefined when executionProfileRef and credentialScopeRef are not present", () => {
+    const hints = parsePacketTaskRuntimeHints(
+      [
+        "## Permissions",
+        "",
+        "- filesystem: read_only",
+        "- network: none",
+      ].join("\n"),
+    );
+    expect(hints.executionProfileRef).toBeUndefined();
+    expect(hints.credentialScopeRef).toBeUndefined();
+  });
+
+  it("parses both executionProfileRef and credentialScopeRef from same body", () => {
+    const hints = parsePacketTaskRuntimeHints(
+      [
+        "## Permissions",
+        "",
+        "- filesystem: workspace_write",
+        "- network: limited",
+        "- git: branch_write",
+        "- external_comms: forbidden",
+        "- execution_profile_ref: ep-private",
+        "- credential_scope_ref: cs-personal",
+        "",
+        "## Allowed Tools",
+        "",
+        "- claude_code",
+      ].join("\n"),
+    );
+    expect(hints.executionProfileRef).toBe("ep-private");
+    expect(hints.credentialScopeRef).toBe("cs-personal");
+    expect(hints.filesystem).toBe("workspace_write");
+    expect(hints.allowedTools).toEqual(["claude_code"]);
+  });
+
   it("builds a concise packet policy summary", () => {
     const summary = buildPacketPolicySummary({
       body: "",

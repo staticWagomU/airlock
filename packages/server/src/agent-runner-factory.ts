@@ -6,7 +6,7 @@
  * creation in the future (profile-aware dispatch).
  */
 
-import type { AgentRunner } from "@symphony/shared";
+import type { AgentRunner, ExecutionProfile } from "@symphony/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
 import type { OpenAIClient } from "./codex-runner.js";
@@ -96,4 +96,49 @@ function createAgentRunnerInternal(
     default:
       return new MockAgentRunner();
   }
+}
+
+/**
+ * Parse a ModelRef ("provider/model") to extract the model portion.
+ * Returns undefined if the ref is not in "provider/model" format.
+ */
+function parseModelFromRef(modelRef: string): string | undefined {
+  const idx = modelRef.indexOf("/");
+  if (idx > 0 && idx < modelRef.length - 1) {
+    return modelRef.slice(idx + 1);
+  }
+  return undefined;
+}
+
+/**
+ * Create an AgentRunner from an ExecutionProfile.
+ * Uses profile's runnerAdapter and defaultModelRef for runner configuration.
+ * Falls back to config values when profile fields are not set.
+ *
+ * This enables per-task runner creation based on execution profiles,
+ * while maintaining backward compatibility with global config.
+ */
+export function createAgentRunnerFromProfile(
+  profile: ExecutionProfile,
+  config: AgentRunnerConfig,
+  credentialResolver?: CredentialResolver,
+): AgentRunner {
+  const resolver = credentialResolver ?? buildDefaultCredentialResolver();
+
+  // Extract model from profile's ModelRef if available
+  const profileModel = profile.defaultModelRef
+    ? parseModelFromRef(profile.defaultModelRef)
+    : undefined;
+
+  // Build a synthetic config that overrides runner type and model from the profile
+  const profileConfig: AgentRunnerConfig = {
+    agentRunner: profile.runnerAdapter,
+    claudeCode: config.claudeCode,
+    codex: {
+      ...config.codex,
+      ...(profileModel ? { model: profileModel } : {}),
+    },
+  };
+
+  return createAgentRunnerInternal(profileConfig, resolver);
 }

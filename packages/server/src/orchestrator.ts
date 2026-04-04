@@ -4,6 +4,7 @@ import {
   type AgentSession,
   type AggregateTotals,
   createLiveSession,
+  type ExecutionProfile,
   type InboxEntry,
   isTerminalState,
   type LeaseInfo,
@@ -24,6 +25,10 @@ import {
   type TriageResult,
   type WorkflowConfig,
 } from "@symphony/shared";
+import {
+  type AgentRunnerConfig,
+  createAgentRunnerFromProfile,
+} from "./agent-runner-factory.js";
 import type { AmbientMonitor } from "./ambient-monitor.js";
 import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 import { validateConfig as validateConfigPure } from "./config-validator.js";
@@ -34,6 +39,7 @@ import {
   mapErrorToPhase as mapErrorToPhasePure,
   TurnTimeoutError,
 } from "./errors.js";
+import { resolveExecutionProfile } from "./execution-profile-resolver.js";
 import type { LeaseManager } from "./lease-manager.js";
 import type { MCPManager } from "./mcp-manager.js";
 import {
@@ -78,6 +84,12 @@ export interface OrchestratorDeps {
   leaseManager?: LeaseManager;
   wsServer?: WsServer;
   localHostname?: string; // defaults to "" (all tasks run locally)
+
+  // Profile-aware dispatch (all optional for backward compatibility)
+  executionProfiles?: ExecutionProfile[];
+  defaultExecutionProfileId?: string;
+  /** AgentRunnerConfig for creating per-profile runners (optional, needed only with executionProfiles) */
+  agentRunnerConfig?: AgentRunnerConfig;
 }
 
 /**
@@ -591,16 +603,66 @@ export class Orchestrator extends EventEmitter {
   /**
    * Resolve the dispatch target for a task.
    * When no WorkerRegistry is injected, all tasks dispatch locally (backward compatible).
+   *
+   * If a task has an execution profile with preferredTarget set,
+   * and the task's host field is not explicitly set, the profile's
+   * preferred target is used as a hint.
    */
   private resolveTarget(task: TaskMarkdown): DispatchTarget | null {
     if (!this.deps.workerRegistry) {
       return { type: "local" }; // no registry = always local
     }
+
+    // If task.host is not explicitly set, check for profile preferredTarget
+    if (task.host === "" && this.deps.executionProfiles?.length) {
+      const profile = resolveExecutionProfile(
+        task,
+        this.deps.executionProfiles,
+        this.deps.defaultExecutionProfileId,
+      );
+      if (profile?.preferredTarget === "remote") {
+        // Create a synthetic task with host="remote" to trigger remote dispatch
+        const taskWithRemoteHost = { ...task, host: "remote" };
+        return resolveDispatchTarget(
+          taskWithRemoteHost,
+          this.localHostname,
+          this.deps.workerRegistry,
+        );
+      }
+      if (profile?.preferredTarget === "local") {
+        return { type: "local" };
+      }
+      // "auto" or undefined: fall through to default behavior
+    }
+
     return resolveDispatchTarget(
       task,
       this.localHostname,
       this.deps.workerRegistry,
     );
+  }
+
+  /**
+   * Resolve the AgentRunner for a specific task.
+   * When an execution profile is configured for the task, creates a
+   * profile-specific runner. Otherwise falls back to the global runner.
+   */
+  private resolveAgentRunnerForTask(task: TaskMarkdown): AgentRunner {
+    if (!this.deps.executionProfiles?.length || !this.deps.agentRunnerConfig) {
+      return this.deps.agentRunner;
+    }
+
+    const profile = resolveExecutionProfile(
+      task,
+      this.deps.executionProfiles,
+      this.deps.defaultExecutionProfileId,
+    );
+
+    if (!profile) {
+      return this.deps.agentRunner;
+    }
+
+    return createAgentRunnerFromProfile(profile, this.deps.agentRunnerConfig);
   }
 
   /**
@@ -681,6 +743,9 @@ export class Orchestrator extends EventEmitter {
       phase: "preparing_workspace",
     };
 
+    // Resolve the runner for this task (profile-aware or global fallback)
+    const taskRunner = this.resolveAgentRunnerForTask(task);
+
     let session: AgentSession | null = null;
     let liveSession: LiveSession | null = null;
 
@@ -757,7 +822,7 @@ export class Orchestrator extends EventEmitter {
 
       // Phase 3: launching_agent_process
       runAttempt.phase = "launching_agent_process";
-      session = await this.deps.agentRunner.initialize(workspacePath, task, {
+      session = await taskRunner.initialize(workspacePath, task, {
         readTimeoutMs: this.deps.config.codex?.read_timeout_ms,
         approvalPolicy: this.deps.config.codex?.approval_policy as
           | "never"
@@ -793,10 +858,10 @@ export class Orchestrator extends EventEmitter {
 
         liveSession.turnCount = turn + 1;
 
-        await this.consumeAgentEvents(task.id, session, turnPrompt);
+        await this.consumeAgentEvents(task.id, session, turnPrompt, taskRunner);
 
         // Check if task is still active after turn
-        const status = await this.deps.agentRunner.getStatus(session);
+        const status = await taskRunner.getStatus(session);
         if (status !== "running") break;
 
         // Check if task state changed externally
@@ -838,7 +903,7 @@ export class Orchestrator extends EventEmitter {
 
       // Update codexTotals
       if (session) {
-        const usage = await this.deps.agentRunner.getTokenUsage(session);
+        const usage = await taskRunner.getTokenUsage(session);
         this.codexTotals.inputTokens += usage.input;
         this.codexTotals.outputTokens += usage.output;
         this.codexTotals.totalTokens += usage.total;
@@ -885,16 +950,20 @@ export class Orchestrator extends EventEmitter {
    * Consume agent events from an async iterator.
    * SPEC §10.6: wraps agent execution with turn_timeout_ms.
    * SPEC §4.1.6: updates LiveSession on each event.
+   *
+   * @param runner - The AgentRunner to use (may be profile-specific or global)
    */
   private async consumeAgentEvents(
     taskId: string,
     session: AgentSession,
     prompt: string,
+    runner?: AgentRunner,
   ): Promise<void> {
     const turnTimeoutMs = this.deps.config.codex?.turn_timeout_ms ?? 3600000;
+    const effectiveRunner = runner ?? this.deps.agentRunner;
 
     const runAgent = async () => {
-      const iterator = this.deps.agentRunner.run(session, prompt);
+      const iterator = effectiveRunner.run(session, prompt);
       for await (const event of iterator) {
         // 7.22: Update LiveSession on each event
         this.updateLiveSession(taskId, event);

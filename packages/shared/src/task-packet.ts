@@ -89,6 +89,8 @@ export const taskPacketSchema = z.object({
   tools: taskPacketToolsSchema,
   outputs: taskPacketOutputsSchema,
   provenance: taskPacketProvenanceSchema,
+  executionProfileRef: z.string().optional(),  // ExecutionProfile.profileId reference
+  credentialScopeRef: z.string().optional(),   // CredentialScope.scopeId reference
 });
 export type TaskPacket = z.infer<typeof taskPacketSchema>;
 
@@ -164,6 +166,9 @@ export function validateTaskPacketPolicy(
 ): TaskPacketPolicyIssue[] {
   const issues: TaskPacketPolicyIssue[] = [];
   const allowedTools = new Set(packet.tools.allow);
+
+  // TODO: Add profile-based validation when the orchestrator resolves
+  // executionProfileRef / credentialScopeRef at dispatch time.
 
   if (packet.outputs.requirePatch && packet.permissions.filesystem === "read_only") {
     issues.push({

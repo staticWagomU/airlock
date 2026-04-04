@@ -18,6 +18,8 @@ export interface TaskMarkdown {
   required_filesystem?: "read_only" | "workspace_write";
   required_network?: "none" | "limited" | "normal";
   required_git?: "read_only" | "branch_write";
+  execution_profile_ref?: string;
+  credential_scope_ref?: string;
   state: TaskState;
   mode: TaskMode;
   repo: string;
@@ -45,6 +47,8 @@ export const taskMarkdownSchema = z.object({
   required_filesystem: z.enum(["read_only", "workspace_write"]).optional(),
   required_network: z.enum(["none", "limited", "normal"]).optional(),
   required_git: z.enum(["read_only", "branch_write"]).optional(),
+  execution_profile_ref: z.string().min(1).optional(),
+  credential_scope_ref: z.string().min(1).optional(),
   state: taskStateSchema,
   mode: taskModeSchema,
   repo: z.string(),

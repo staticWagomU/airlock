@@ -172,6 +172,22 @@ export function loadConfigFromEnv(
       config.triage.openaiApiKey = env.SYMPHONY_OPENAI_API_KEY;
   }
 
+  // Execution Profiles (JSON array from env)
+  const executionProfilesJson = env.SYMPHONY_EXECUTION_PROFILES;
+  if (executionProfilesJson) {
+    try {
+      config.executionProfiles = JSON.parse(executionProfilesJson);
+    } catch {
+      throw new Error("SYMPHONY_EXECUTION_PROFILES must be valid JSON");
+    }
+  }
+
+  // Default Execution Profile ID
+  const defaultExecutionProfileId = env.SYMPHONY_DEFAULT_EXECUTION_PROFILE_ID;
+  if (defaultExecutionProfileId) {
+    config.defaultExecutionProfileId = defaultExecutionProfileId;
+  }
+
   // Usage Monitor
   if (env.SYMPHONY_USAGE_POLL_INTERVAL_MS) {
     const pollIntervalMs = Number.parseInt(

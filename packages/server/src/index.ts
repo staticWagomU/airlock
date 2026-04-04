@@ -4,6 +4,7 @@ import { createServer as createNodeServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import type {
   ExecutionArtifacts,
+  ExecutionProfile,
   LLMProviderConfig,
   ServerEvent,
 } from "@symphony/shared";
@@ -217,7 +218,18 @@ export {
   type AgentRunnerFactoryDeps,
   createAgentRunner as createAgentRunnerFromConfig,
   createAgentRunnerWithDeps,
+  createAgentRunnerFromProfile,
 } from "./agent-runner-factory.js";
+
+export {
+  resolveExecutionProfile,
+  narrowPermissionsWithProfile,
+  intersectAllowedTools,
+} from "./execution-profile-resolver.js";
+
+export {
+  validateTaskPacketAgainstProfile,
+} from "./task-packet-runtime-policy.js";
 
 export interface ServerConfig {
   inboxPath: string;
@@ -251,6 +263,11 @@ export interface ServerConfig {
 
   /** LLM Provider configurations (from shared LLMProviderConfig) */
   providers?: LLMProviderConfig[];
+
+  /** Execution profiles for profile-aware dispatch */
+  executionProfiles?: ExecutionProfile[];
+  /** Default execution profile ID when no profile is specified on a task */
+  defaultExecutionProfileId?: string;
 
   /** Usage monitoring configuration */
   usageMonitor?: {
@@ -361,6 +378,15 @@ export function createServer(config: ServerConfig): ServerHandle {
         workerRegistry,
         leaseManager,
         localHostname: process.env.SYMPHONY_HOSTNAME ?? "",
+        executionProfiles: config.executionProfiles,
+        defaultExecutionProfileId: config.defaultExecutionProfileId,
+        agentRunnerConfig: config.executionProfiles?.length
+          ? {
+              agentRunner: config.agentRunner,
+              claudeCode: config.claudeCode,
+              codex: config.codex,
+            }
+          : undefined,
       });
 
       monitor.onNewEntries((entries) => {
