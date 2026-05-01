@@ -139,9 +139,13 @@ Sources:
 
 ### 2.1 SSH 接続設定 model を追加する
 
-- [ ] host / user / port / identity / workspaceRoot / maxConcurrentRuns を持つ設定型を追加する
-- [ ] Work / Private で利用可能 host を policy として分離する
-- [ ] ambiguous boundary は executor dispatch 不可にする
+- [x] host / user / port / identity / workspaceRoot / maxConcurrentRuns を持つ設定型を追加する
+- [x] Work / Private で利用可能 host を policy として分離する
+- [x] ambiguous boundary は executor dispatch 不可にする
+
+メモ:
+
+- `sshPcExecutorHostConfigSchema` / `sshPcExecutorConfigSchema` と `evaluateSshPcDispatchPolicy` を追加。
 
 受け入れ条件:
 
@@ -150,10 +154,16 @@ Sources:
 
 ### 2.2 SSH コマンド実行基盤を追加する
 
-- [ ] shell 文字列連結ではなく argv ベースまたは厳密 quote で実行する
-- [ ] timeout / cancellation を扱う
-- [ ] stdout / stderr / exit code を構造化して返す
-- [ ] remote host fingerprint / known_hosts の扱いを決める
+- [x] shell 文字列連結ではなく argv ベースまたは厳密 quote で実行する
+- [x] timeout / cancellation を扱う
+- [x] stdout / stderr / exit code を構造化して返す
+- [x] remote host fingerprint / known_hosts の扱いを決める
+
+メモ:
+
+- `SshCommandRunner` を追加。local spawn は argv、remote command は POSIX single quote で厳密 quote。
+- known_hosts は既定 `StrictHostKeyChecking=yes`、必要時のみ `accept-new` と `UserKnownHostsFile` を明示する。
+- SSH 失敗時の `Run.lastFailureReason` 反映は `SshPcExecutor.start` / lifecycle 配線で実施する。
 
 受け入れ条件:
 
@@ -162,10 +172,14 @@ Sources:
 
 ### 2.3 remote workspace manager を追加する
 
-- [ ] run id から安全な workspace path を決める
-- [ ] repo clone / fetch / checkout を実装する
-- [ ] branch 名 allowlist を実装する
-- [ ] workspace cleanup / reuse policy を実装する
+- [x] run id から安全な workspace path を決める
+- [x] repo clone / fetch / checkout を実装する
+- [x] branch 名 allowlist を実装する
+- [x] workspace cleanup / reuse policy を実装する
+
+メモ:
+
+- `SshRemoteWorkspaceManager` を追加。workspace path は `workspaceRoot/runs/<runId>` のみから算出し、repo / branch 由来文字列を混ぜない。
 
 受け入れ条件:
 
@@ -200,9 +214,13 @@ Sources:
 
 ### 3.1 ExecutorRegistry を追加する
 
-- [ ] `ExecutorKind` から executor 実装を解決する registry を追加する
-- [ ] boundary / capability / availability を dispatch 前に確認する
-- [ ] executor 未登録時の error を定義する
+- [x] `ExecutorKind` から executor 実装を解決する registry を追加する
+- [x] boundary / capability / availability を dispatch 前に確認する
+- [x] executor 未登録時の error を定義する
+
+メモ:
+
+- `ExecutorRegistry.resolve` は executor 本体または blocked reason を返す。`ambiguous`、未登録、boundary 不許可、availability 不可を dispatch 前に拒否する。
 
 受け入れ条件:
 
