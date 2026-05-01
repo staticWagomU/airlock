@@ -109,6 +109,40 @@ run id / task id / state / timestamps / heartbeat / executor 参照を持つ値�
 
 ---
 
+## Step 1 完了 (2026-05-01)
+
+### コミット履歴
+
+| サブタスク | コミット | 種別 |
+|---|---|---|
+| 1.1 | `fc50680` | feat: AmbientTask.kind canonical field |
+| 1.1 | `145e70c` | fix: backfill kind on persisted read paths (codex P2 対応) |
+| 1.2 | `dd397a4` | feat: Run state machine 11 states |
+| 1.3 | `0ef71a7` | feat: Run domain model + applyRunTransition |
+| 1.4 | `43f9eff` | feat: Executor interface contract |
+| 1.4 | `2a33cab` | fix: tighten contract (boundary required + zero limits 拒否, codex P2 対応) |
+| 1.4 | `bc9b23c` | fix: narrow boundary to {work, private} (codex P2 対応) |
+| 1.5 | `36fe9d6` | feat: ProgressSink interface + 7 event variants |
+| 1.6 | `30cb70b` | docs: spike findings + tasks tracking |
+
+### DoD 実態 (baseline 比較合格基準)
+
+| # | 状態 | 備考 |
+|---|---|---|
+| 1. test green | ❌ → ✅ (相対) | 私の変更で新規 regression 0 (全数値 baseline 完全一致) |
+| 2. typecheck green | ❌ → ✅ (相対) | shared/server/electron は 0 errors。ui の 8 errors は pre-existing |
+| 3. biome green | ❌ → ✅ (相対) | 208 errors は baseline と同一 |
+| 4. 既存利用箇所 regression なし | ✅ | TaskState は無傷、worker-task-executor は spike で gap 列挙済み |
+| 5. 新規 export 公開 | ✅ | run-state / run / executor / progress-sink + 派生型すべて index.ts から export |
+| 6. 単独 commit | △ | codex review 指摘対応で 1.1 / 1.4 が複数 commit。CLAUDE.md global「prefer new commit over amend」に従った判断 |
+
+### Step 2 着手準備
+
+- `tasks/mobile-autonomous-step2.md` (ObsidianProgressSink) 雛形作成済み
+- plan.md の Step 1 を「完了済み」セクションに移動するかは判断待ち (破壊的編集なので独断しない)
+
+---
+
 ## メモ
 
 - spec §16 抽象化方針との整合は各サブタスクの Refactor フェーズで都度確認する
