@@ -113,6 +113,10 @@ export {
   type ExecutorResolveRequest,
   type ExecutorResolveResult,
 } from "./executor-registry.js";
+export {
+  buildExecutorStartRequestFromTaskPacket,
+  type BuildExecutorStartRequestOptions,
+} from "./executor-start-request-mapper.js";
 export type { ExecutorQueue } from "./executor-queue.js";
 export { InMemoryExecutorQueue } from "./executor-queue.js";
 export {
