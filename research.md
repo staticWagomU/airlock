@@ -1,399 +1,187 @@
-# Research: Symphony - Personal Ambient Coding Orchestrator
+# Research: Mobile Autonomous Work for Airlock
 
-## Task Overview
+Status: Draft v1
+Date: 2026-05-01
+Source: [design-mobile-autonomous-work.md](./design-mobile-autonomous-work.md)
+Spec base: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
 
-Symphony SPEC.md にインスパイアされたオーケストレーターを TypeScript で実装する。
-SPEC の設計思想（オーケストレーション・ステートマシン、ワークスペース隔離、エージェントランナー、Observability）を踏襲しつつ、トラッカーを Obsidian Vault 内の inbox.txt に置き換え、OpenClaw 的なアンビエントエージェントの思想を取り入れたイベントドリブン型の自律システムとする。
+この文書は `design-mobile-autonomous-work.md` を実装に落とすための事前調査メモである。設計文書の要約ではなく、現行コードベースとの差分・前提・未決事項を整理し、後続の `plan.md` / `todo.md` を組み立てるための土台にする。
 
-Desktop（Ubuntu, 家に常設）をサーバー、MacBook をクライアントとし、Tailscale で接続する分散構成をとる。
+旧 Symphony 系研究メモ（Desktop+Tailscale 構成）は git 履歴 `b63d12f` に残る。Airlock リネーム以後の方針に合わせて全面差し替えた。
 
-位置づけ: Symphony-compatible architecture with custom tracker/agent extensions（SPEC 準拠実装ではなく、SPEC inspired fork）
-
-## 設計方針の決定事項
-
-| 項目 | 決定 | 理由 |
-|---|---|---|
-| トラッカー | Obsidian Vault 内の inbox.txt（Inbox モデル） | ローカルファイル監視で即時検知。API 依存なし |
-| タスク管理 | inbox.txt → トリアージ → task markdown（正本） | 同期競合を回避。単一書き込み者パターン |
-| ワークスペース | ghq + git worktree、専用ディレクトリ | ghq で正本管理、worktree でタスク隔離 |
-| ワークスペースルート | `~/symphony-workspaces/` | ghq の管理領域と分離 |
-| ワークスペース GC | terminal state（done, cancelled）到達後に GC | 完了即削除ではなく、レビュー・リトライ・復旧のため保持 |
-| アンビエント層 | OpenClaw の思想を借りた自前実装 | 依存を減らし Symphony と密結合にする |
-| サーバー | Desktop（Ubuntu, 常設） | 24/7 稼働、リソースが豊富 |
-| クライアント（PC） | MacBook（Electron GUI） | グローバルショートカット、常駐、ダッシュボード |
-| クライアント（モバイル） | スマホ（ブラウザ、Web 版） | 外出先からトリアージ判断・状態確認 |
-| 通信 | Tailscale + WebSocket / REST API | NAT越え、MagicDNS、暗号化、自動再接続 |
-| 認証 | Tailscale ネットワーク所属 = 認証済み | 個人用途では十分。追加の認証実装不要 |
-| エージェント | Claude Code / Codex（AgentRunner 契約で抽象化） | vendor 固有分岐を避ける |
-| タスク実行先 | Desktop（デフォルト）or MacBook（指定時） | リースモデルによる分散ワーカー |
-
-## アーキテクチャ
-
-### 全体構成
-
-```
-Desktop（Ubuntu, 常設サーバー）
-┌──────────────────────────────┐
-│ Symphony Server（Node.js）    │
-│ ├ Orchestrator（司令塔）      │
-│ ├ Ambient Monitor            │
-│ │  ├ inbox.txt ファイル監視   │
-│ │  ├ ハートビート（定期確認）  │
-│ │  └ 外部イベント検知         │
-│ ├ Triage Engine（AI分析）    │
-│ ├ Worker（Desktop用タスク実行）│
-│ ├ Workspace Manager          │
-│ │  ├ ghq 管理                │
-│ │  └ worktree 作成/GC        │
-│ ├ Web UI 配信（React）       │◄── スマホ（ブラウザ）
-│ └ Obsidian Vault（正本）     │      Tailscale 経由
-└──────────┬───────────────────┘
-           │ Tailscale
-           │
-     ┌─────┴─────────────────────┐
-     │                           │
-MacBook（Electron）         スマホ（ブラウザ）
-┌────────────────────┐    ┌────────────────────┐
-│ Electron App       │    │ Web UI             │
-│ ├ Dashboard UI     │    │ ├ Dashboard        │
-│ ├ トリアージ判断 UI │    │ ├ トリアージ判断    │
-│ ├ グローバルショート │    │ └ 状態確認          │
-│ │  カット           │    └────────────────────┘
-│ ├ ネイティブ通知    │
-│ └ Worker（MacBook用）│
-└────────────────────┘
-```
-
-### フロントエンド共有構成
-
-```
-packages/
-├── ui/                  ← 共有 React コンポーネント
-│   ├── Dashboard.tsx
-│   ├── TriageView.tsx
-│   └── TaskList.tsx
-├── electron-app/        ← Electron 固有（Tray, グローバルショートカット, ネイティブ通知）
-│   └── main.ts
-└── web-app/             ← Web 版（スマホ対応、レスポンシブ）
-    └── index.html
-```
-
-Electron も Web 版も同じ React コンポーネントを使い、Electron 固有の機能だけを分離する。
-
-### レイヤー構造
-
-```
-Ambient Layer（イベントドリブン監視）
-  ├ inbox.txt ファイル変更検知
-  ├ ハートビート（定期タスク確認・通知）
-  └ 外部イベント（GitHub通知等）→ inbox 追加提案
-  ↓
-Triage Layer（トリアージ）
-  ├ AI分析: このタスクはAI向きか？
-  ├ 提案を人間に通知（Electron / スマホ Web）
-  └ 人間が確定 → task markdown 作成
-  ↓
-Orchestration Layer（SPEC inspired）
-  ├ ポーリング → 調整 → ディスパッチ → リトライ
-  └ 並行実行数制御
-  ↓
-Execution Layer
-  ├ ghq list/get でリポジトリ確保
-  ├ git worktree add でワークスペース作成
-  ├ AgentRunner（Claude Code / Codex）でエージェント実行
-  └ terminal state 到達後に GC（worktree remove + ブランチ削除）
-  ↓
-Communication Layer
-  ├ WebSocket: リアルタイム更新（ステータス、ログ）
-  └ REST API: 操作系（承認、設定変更）
-```
-
-## データフロー
-
-### 1. タスク追加 → トリアージ → 実行
-
-```
-1. 人間が inbox.txt にタスク追加（Obsidian で編集）
-   「fix auth bug @repo:my-app」
-
-2. Ambient Monitor がファイル変更を検知
-
-3. Triage Engine が AI 分析
-   → 提案生成:「AI向き / 人間向き」+ 確信度 + 理由
-
-4. クライアントに通知（Electron or スマホ Web）
-   ┌─────────────────────────────────┐
-   │ 新しいタスク                      │
-   │ 「fix auth bug @repo:my-app」    │
-   │                                  │
-   │ AI提案: AI向き（確信度: 高）       │
-   │ 理由: 明確なバグ修正、テストで検証可 │
-   │                                  │
-   │  [AI実行]  [自分でやる]  [保留]    │
-   └─────────────────────────────────┘
-
-5. 人間が判断を確定
-   ├ 「AI実行」→ task markdown 作成 → Orchestrator にディスパッチ
-   ├ 「自分でやる」→ task markdown 作成（mode: human）
-   └ 「保留」→ inbox に残留
-
-6. AI実行の場合:
-   Worker 選択（Desktop or MacBook）
-   → ghq list/get → worktree add → エージェント実行
-   → 結果報告 → task markdown 更新 → 通知
-```
-
-### 2. 状態遷移
-
-```
-inbox.txt に追加
-  ↓
-pending_triage（AI が分析中）
-  ↓
-awaiting_decision（人間の判断待ち、インメモリ or orchestrator-state.json）
-  ↓
-  ├─ AI実行確定 → task markdown 作成 → unclaimed → claimed → running → review → done
-  ├─ 人間タスク → task markdown 作成（mode: human）
-  └─ 保留     → inbox に残留
-```
-
-task markdown が作られるのは人間が判断を確定した後のみ。
-
-### 3. 分散ワーカーフロー（リースモデル）
-
-```
-Desktop (Orchestrator)          MacBook (Worker)
-      │                              │
-      │◄── worker-register ──────────│  接続登録
-      │                              │
-      │── task-assign ──────────────►│  lease_token + lease_ttl 付き
-      │                              │
-      │◄── heartbeat ───────────────│  30秒ごと（lease 更新）
-      │◄── heartbeat ───────────────│
-      │                              │
-      │◄── task-complete ───────────│  結果報告（lease_token 必須）
-      │                              │
-      │  （切断検知）                  │  ×
-      │  lease TTL 超過 → タスク回収   │
-      │  → retry or 別 worker に再割当 │
-```
-
-| 概念 | 説明 |
-|---|---|
-| lease token | タスク割当時に発行するユニークトークン。二重実行防止 |
-| lease TTL | 例: 5分。この間に heartbeat がなければ Orchestrator がタスクを回収 |
-| heartbeat | Worker が 30秒ごとに送信。lease を延長する |
-| 単一書き込み者 | 状態遷移は必ず Orchestrator が行う。Worker は結果を報告するだけ |
-| 再接続 | 古い lease token での報告は拒否。Orchestrator が改めて判断 |
-
-## Inbox モデル（タスク管理）
-
-### 設計思想
-
-inbox.txt は投入口（Inbox）。task markdown が正本。同期問題を構造で回避する。
-
-```
-obsidian-vault/
-├── inbox.txt              ← 人間が書く（追加のみ）
-└── symphony/
-    ├── tasks/
-    │   ├── task-a1b2c3.md ← 正本（Orchestrator が管理）
-    │   └── task-d4e5f6.md
-    └── orchestrator-state.json
-```
-
-### 書き込み権限の分離
-
-```
-inbox.txt:       人間だけが書く（追加のみ）
-task markdowns:  Orchestrator だけが書く
-orchestrator-state.json: Orchestrator だけが書く
-```
-
-MacBook からのタスク追加:
-- Obsidian で inbox.txt に直接書く → Syncthing で Desktop に同期（追記のみなので競合しにくい）
-- または Electron GUI 経由で API → Orchestrator が inbox.txt に書く
-
-### inbox.txt フォーマット
-
-```
-fix auth bug @repo:my-app @on:desktop
-build iOS app @repo:ios-project @on:macbook @human
-add tests @repo:my-app @ai
-review UI changes @repo:frontend
-```
-
-| タグ | 意味 |
-|---|---|
-| `@repo:<name>` | 対象リポジトリ |
-| `@on:desktop` / `@on:macbook` | 実行先マシン（省略時: desktop） |
-| `@ai` / `@human` | AI/人間タスクの明示指定（省略時: AI がトリアージ） |
-
-### task markdown フォーマット
-
-```yaml
----
-id: a1b2c3
-source_line: "fix auth bug @repo:my-app @on:desktop"
-state: running          # unclaimed → claimed → running → review → done
-mode: ai                # ai or human
-repo: my-app
-host: desktop
-agent: claude-code
-priority: 1
-created_at: 2026-03-27T10:00:00Z
-updated_at: 2026-03-27T10:30:00Z
-workspace: ~/symphony-workspaces/my-app/task-a1b2c3
-branch: symphony/task-a1b2c3
-blocked_by: []
-retry_count: 0
-lease_token: null
 ---
 
-## Context
+## 1. 調査の目的
 
-auth バグの修正。ログイン時にトークンが更新されない問題。
+設計文書は「スマホから粗い指示を出し、外部 executor で継続実行する」未来像を示す。本調査では次を明らかにする。
 
-## Progress
+- 設計が要求する責務のうち、Airlock 既存コードで満たせる部分はどこか
+- 新規に組む必要がある部分はどこか
+- 安全境界（Work / Private / Ambiguous）と新しい executor / Obsidian 連携が衝突する箇所はどこか
+- MVP 実装順（設計 §11）の各項目の前提・依存・難所は何か
 
-- [x] リポジトリ確認
-- [x] worktree 作成
-- [ ] エージェント実行中...
+## 2. 設計から抽出した要件
 
-## Agent Log
+設計の §2 と §3 を、責務単位に再整理した。
 
-- 2026-03-27 10:30 - Claude Code 開始、原因調査中
-```
+### 2.1 Control Plane が持つべき責務
 
-### Obsidian での閲覧
+- Task intake（GitHub Issue / Obsidian Inbox / Web UI）
+- Policy / Boundary 適用（Work/Private/Ambiguous の固定境界）
+- Queue / Run state 管理（11 状態：queued〜done〜cancelled）
+- Progress sink（Obsidian Run note 更新）
+- Executor router（kind 別 dispatch）
+- Heartbeat / stall detection / resume prompt 生成
+- Harness レーン分離（自動 merge 禁止、`needs_review` 必須）
 
-task markdown は Obsidian で直接閲覧可能。Dataview プラグインで一覧表示もできる。
+### 2.2 Executor 共通インターフェース
 
-```dataview
-TABLE state, repo, agent, updated_at
-FROM "symphony/tasks"
-SORT updated_at DESC
-```
+設計 §6 の `Executor` 契約：
 
-## 人間の介入ポイント
-
-### 入口：トリアージ
-
-| シーン | 対応 |
-|---|---|
-| 新しいタスクが inbox に追加された | AI が分析し、提案を通知。人間が確定する |
-| AI判断の確信度が中程度 | Electron / スマホに通知、人間が承認/却下 |
-| タスクの意図が曖昧 | 人間が詳細を追記してから再トリアージ |
-| 複数リポジトリにまたがる | 人間がワークスペースを選択 |
-
-### 実行中：エスカレーション
-
-| シーン | 対応 |
-|---|---|
-| エージェントがブロック | 権限不足・シークレット未設定等の通知 |
-| 破壊的操作が必要 | 人間の承認を待つ |
-| トークン消費が閾値超過 | コスト暴走防止の通知 |
-
-### 出口：レビュー
-
-| シーン | 対応 |
-|---|---|
-| PR 完成 | コードレビュー |
-| タスク完了判定 | todo を done にしていいか確認 |
-
-## エージェント統合（AgentRunner 契約）
-
-Claude Code と Codex を共通の AgentRunner インターフェースで抽象化する。
-
-```
-AgentRunner (interface)
-├── initialize(workspace, task) → session
-├── run(session, prompt) → stream of events
-├── cancel(session) → void
-├── getStatus(session) → running | completed | failed
-└── getTokenUsage(session) → { input, output, total }
-
-ClaudeCodeRunner implements AgentRunner
-CodexRunner implements AgentRunner
-```
-
-これにより Orchestrator は vendor を意識せず、AgentRunner 契約に対してのみプログラムする。
-
-## 通信設計
-
-### Tailscale
-
-- MagicDNS でホスト名アクセス（例: `ubuntu-home`）
-- `tailscale serve` でローカルポートを Tailscale ネットワークに公開（Web UI + API）
-- HTTPS 証明書自動付与
-- Tailscale ネットワーク所属 = 認証済み（追加認証不要）
-
-### プロトコル
-
-```
-クライアント（Electron / スマホ Web）      Desktop (Node.js Server)
-    |                                              |
-    |-- GET /tasks -------------------------------->|  タスク一覧取得
-    |-- POST /tasks/:id/approve ------------------>|  トリアージ承認（AI実行）
-    |-- POST /tasks/:id/reject ------------------->|  トリアージ却下（人間タスク）
-    |-- POST /tasks/:id/hold --------------------->|  保留
-    |                                              |
-    |<-- WebSocket: task-status-update ------------|  ステータス変更
-    |<-- WebSocket: agent-log-stream --------------|  ログストリーム
-    |<-- WebSocket: needs-decision ----------------|  トリアージ判断要求
-    |<-- WebSocket: heartbeat-summary -------------|  定期サマリ
-    |<-- WebSocket: escalation --------------------|  エスカレーション通知
-```
-
-## Desktop サーバーの運用
-
-- `systemd` サービスとして登録し、PC 起動時に自動起動
-- Obsidian Vault は Desktop 上が正本
-- MacBook の Obsidian とは Syncthing で同期（inbox.txt は追記のみなので競合しにくい）
-- `tailscale serve` で Web UI + API を Tailscale ネットワーク内に公開
-
-## 技術選定
-
-| 要素 | 選択 | 理由 |
+| メソッド | 役割 | 既存コードに対応物があるか |
 |---|---|---|
-| サーバーランタイム | Node.js | Electron と技術スタック統一、child_process でエージェント管理 |
-| 言語 | TypeScript (strict mode) | 型安全性、ドメインモデルを型で表現 |
-| クライアント（PC） | Electron | 常駐、グローバルショートカット、ネイティブ通知 |
-| クライアント（モバイル） | Web ブラウザ（レスポンシブ React） | Tailscale 経由でアクセス |
-| UI | React + Tailwind CSS | コンポーネントベース、Electron / Web 共有 |
-| パッケージ構成 | monorepo（packages/ui, electron-app, web-app） | フロントエンドコード共有 |
-| ファイル監視 | chokidar | inbox.txt のリアルタイム変更検知 |
-| テンプレート | liquidjs | WORKFLOW.md プロンプトテンプレート |
-| YAML パース | js-yaml | WORKFLOW.md front matter |
-| 状態管理 (client) | zustand | 軽量、React 外からも更新可能 |
-| バリデーション | zod | Config スキーマの型付きバリデーション |
-| 通信 | ws (WebSocket) + Hono | リアルタイム + REST API |
-| VPN | Tailscale | NAT越え、MagicDNS、暗号化 |
-| Vault 同期 | Syncthing | 無料、P2P、リアルタイム双方向同期 |
+| `start(req)` | run 開始 | `worker-task-executor.ts` 周辺に近い概念あり |
+| `status(runId)` | 現在状態 | `lease-manager.ts` / `task-state.ts` 経由で部分的に表現 |
+| `logs(runId, cursor)` | ログ chunk 取得 | 直接の cursor 付き API は未確認 |
+| `resume(runId, prompt)` | 復帰 prompt 投入 | 仕組みなし |
+| `stop(runId, reason)` | 停止 | 部分的にあるが reason 付き API は要確認 |
 
-## SPEC.md との関係
+`ExecutorKind` は 5 種：`local-process` / `local-tmux` / `ssh-pc` / `exe-dev` / `sprites`。
 
-本プロジェクトは SPEC.md の「準拠実装」ではなく「inspired fork」である。
-SPEC の設計思想を踏襲しつつ、以下の拡張・変更を加える。
+### 2.3 入力面
 
-| SPEC.md の概念 | この実装での対応 |
-|---|---|
-| Tracker Adapter | inbox.txt ファイル監視 + task markdown（Inbox モデル） |
-| `fetch_candidate_issues` | task markdown パース（state が unclaimed のもの） |
-| `update_issue_state` | task markdown の frontmatter を更新 |
-| `create_comment` | task markdown の Progress / Agent Log セクションに追記 |
-| Workspace 作成 | ghq + git worktree add |
-| Workspace GC | terminal state 到達後に GC（即時削除しない） |
-| Agent Runner | AgentRunner 契約で Claude Code / Codex を抽象化 |
-| ポーリング | ファイル監視（イベントドリブン）+ ポーリング（取りこぼし防止） |
-| Dashboard (LiveView) | React（Electron + Web 版で共有） |
-| 単一マシン実行 | リースモデルによる分散ワーカー（Desktop + MacBook） |
-| トリアージなし | AI 分析 + 人間判断によるトリアージ層を追加 |
-| WORKFLOW.md | 踏襲（live reload + preflight validation を含める） |
+- GitHub Issue：`agent:ready` を起点とする label 駆動。Issue 本文は untrusted。
+- Obsidian Inbox：`Agent/Inbox/*.md` を front matter 付きで読む。元本文は破壊しない。
+- Web UI：スマホ向けに「投入 / 一覧 / 停止 / 再開 / executor 変更 / リンク / blocker」だけに絞る。
 
-## 参考資料
+### 2.4 Obsidian Run Note
 
-- `SPEC.md`: Symphony 仕様書（全14セクション）
-- `WORKFLOW.example.md`: WORKFLOW.md のサンプル（Linear 版）
-- OpenClaw (https://openclaw.ai/): アンビエントエージェントの思想参考
-- Elixir リファレンス実装: オーケストレーター状態管理、リトライ戦略の参考
+正本ではなく projection。run id ごとに 1 note。`status` / `executor` / `branch` などを front matter に持ち、`# Plan` / `# Progress` / `# Validation` / `# Artifacts` / `# Blockers` を section として更新する。
+
+### 2.5 復旧戦略
+
+- stall 判定基準は 4 つ（heartbeat / log cursor / Codex event / workspace lock 残骸）。
+- resume prompt は task packet + 最新 run note + git status + diff summary + log tail + 検証結果 + 停止理由 から再構築する。
+- 同じ失敗 3 回で `blocked`、課金/認証/秘密/破壊系は自動継続禁止。
+
+## 3. 現行コードベースの状態
+
+### 3.1 既にあるもの（流用候補）
+
+`packages/shared/src` 観察結果：
+
+- `ambient-task.ts` / `task-packet.ts` / `task-state.ts` — task の domain model はある
+- `ambient-routing.ts` / `ambient-control-plane.ts` — control plane 概念の骨格はある
+- `boundary.ts` — Work / Private / Ambiguous 境界定義あり
+- `worker-protocol.ts` / `executor-result.ts` — worker / executor 結果型はある
+- `audit-log.ts` — 監査ログ基盤あり（設計 §9 の harness レーンで再利用可能）
+- `inbox-entry.ts` / `task-markdown.ts` — Inbox 取り込みと markdown 変換の素地あり
+
+`packages/server/src` 観察結果：
+
+- `ambient-monitor.ts` / `ambient-router.ts` / `orchestrator.ts` — intake → routing → 実行の流れがある
+- `worker-task-executor.ts` / `worker-client.ts` / `worker-registry.ts` / `lease-manager.ts` — 分散ワーカー基盤あり
+- `task-lock.ts` / `workspace-manager.ts` — workspace 隔離の仕組みあり
+- `sqlite-ambient-store.ts` / `partitioned-ambient-store.ts` — boundary 別 SQLite 物理分離済み
+- `connectors/` 配下に Gmail / Slack / Calendar / LINE WORKS / GitHub の source 実装あり
+
+### 3.2 不足しているもの
+
+設計 §11 の MVP に対する gap：
+
+| 設計要素 | 現状 | gap |
+|---|---|---|
+| `Run` domain model | Step 1 で実装済み | lifecycle 配線と永続 store 連携は未完了 |
+| `Executor` interface | Step 1 で正式 contract 実装済み | 実 executor と registry / router 配線は未完了 |
+| `ProgressSink` | Step 1 で抽象、Step 1.3 で `ProgressFanout` 実装済み | GitHub sink と replay policy は未実装 |
+| `ObsidianProgressSink` | Step 2 で MVP 実装済み | 実 vault smoke と event history からの rebuild は未完了 |
+| `RunStore` | Step 1.1 で interface / SQLite 実装済み | orchestrator lifecycle への配線は未完了 |
+| `ProgressEventStore` | Step 1.2 で interface / append-only SQLite 実装済み | replay / projection rebuild は未完了 |
+| `SshPcExecutor` | なし | SSH 接続・workspace 準備・Codex 起動・log tail を新規実装 |
+| `ExeDevExecutor` | なし | API/CLI/SSH のいずれを操作面にするか未決（§12） |
+| `SpritesExecutor` | なし | capability 宣言と課金監視が前提 |
+| `LocalTmuxExecutor` | なし | optional。pane 解析依存を避けて adapter 化 |
+| GitHub Issue intake (label 駆動) | connector はあるが label trigger は未確認 | `agent:ready` 監視と untrusted handling が必要 |
+| Stall detection / resume prompt | なし | 4 種類の stall 条件と resume prompt 合成器が必要 |
+| Harness レーン分離 | `AmbientTask.kind = "harness"` は実装済み | intake 正規化と policy enforcement が未実装 |
+| スマホ向け Web UI | `web-app/` にコードはあるが mobile autonomous 用画面は要確認 | スマホ最適化の 6 機能（§5.3）を実装 |
+
+## 4. 衝突と難所
+
+### 4.1 境界 × 外部 executor
+
+`CLAUDE.md` の原則「コーディング実行基盤は共有してよいが、記憶・権限・認証は共有しない」と、設計 §6.2（exe.dev）/ §6.4（Sprites.dev）はテンションがある。
+
+- exe.dev / Sprites に渡す task packet から、boundary 越境する secret / connector token を必ず除外する必要がある
+- Work boundary タスクを exe.dev / Sprites に送る場合の secret injection 境界（設計 §12 の未決事項）が定義されるまで、これらの executor は Private 限定で MVP を進めるべき
+
+### 4.2 Obsidian の更新者問題
+
+- 現状 `inbox.txt` は単一書き込み者パターン
+- Run note は Airlock が継続的に書き換える。人間の手編集と Airlock の追記が衝突する可能性
+- 元 task 本文の保持原則（設計 §7.3）と front matter / progress 更新の境界をどう描くか要設計
+
+### 4.3 untrusted Issue 本文
+
+- GitHub Issue 本文は信頼しない（設計 §5.1）
+- 既存 `prompt-builder.ts` がどの程度 sanitize しているか要確認
+- SSH executor で workspace path や branch 名に Issue 由来文字列を直接展開しないこと（設計 §6.1）が安全境界として効く
+
+### 4.4 自分の PC を control plane にする前提
+
+設計 §10.1 は「常時稼働 PC を Local Control Plane にする」が推奨構成。これは：
+
+- スマホからのアクセス経路が必要（Tailscale 等）
+- スリープ制御・電源管理が運用前提
+- Obsidian vault のローカル sync が前提
+
+開発機が MacBook 中心なら、Mac mini / 小型 Linux サーバーへの常駐は別途準備が必要。
+
+## 5. 既存実装と設計の整合チェック
+
+`ambient-agent-runtime-spec.md` を正本とした上で、本設計が追加するのは「実行先と入力面の拡張」と「自律復旧」である。spec の中核（境界、enrichment 別管理、送信自動化禁止）と矛盾しないかを各実装時に再検証する。
+
+特に注意すべき項目：
+
+- spec §16「抽象化方針」と本設計 §6「Executor 抽象」が同じ抽象点を指しているか
+- spec §11.4「長期メモリ昇格は人間承認」と本設計 §8.4「blocked への自動降格」が同じ承認 UI を共有できるか
+- spec §6.4「監査ログの分離」と本設計 §9「Harness レーン」の `needs_review` が監査ログ上で識別可能か
+
+## 6. 未決事項（設計 §12 + 本調査で発見した点）
+
+設計由来：
+
+- exe.dev の操作面（API / CLI / SSH のいずれか）
+- Obsidian vault の同期方式（local file sync vs Git repo）
+- GitHub Issue への progress 反映方式（comment vs PR/Obsidian link のみ）
+- スマホ Web UI の公開方式（LAN/VPN 限定 vs 認証付き tunnel）
+- Work / Private で executor pool を共有する場合の secret injection 境界
+
+本調査で追加：
+
+- 起動時 replay / projection rebuild の idempotency をどの層で保証するか
+- `ProgressFanout` の default failure policy を本番構成で fail-fast のままにするか、sink ごとに best-effort を選ぶか
+- Harness タスクの判別を `kind` field にするか、`agent:harness` label に依存するか
+- `LocalTmuxExecutor` を本当に MVP に含めるか（既存 scripts 移行の必要性次第）
+- 既存 `worker-task-executor.ts` を `LocalProcessExecutor` として再ラップする方針か、置き換える方針か
+
+## 7. 想定リスク
+
+- Executor 抽象を後付けにすると `worker-*.ts` 系との二重表現になる。早期に共通契約を引く必要がある。
+- Obsidian Run note の書き換え頻度が高すぎると vault sync の競合を誘発する。debounce / batch 戦略が必要。
+- SSH executor が Issue 由来文字列を shell に渡すと command injection になる。allowlist 化された path / branch 命名規則が必須。
+- exe.dev / Sprites を Work 境界に解放すると secret 越境のリスクが残る。MVP では明示的に禁止する。
+- 自律 resume を強くしすぎると「壊れた状態を維持し続ける」ループに入る。3-strike rule（設計 §8.4）の運用試験が必要。
+
+## 8. 次ステップ
+
+1. `tasks/tasks/mobile-autonomous/todo.md` を正本 TODO として、P1 の未完了項目から着手する。
+2. 次の実装候補は起動時 replay / projection rebuild、または `ExecutorRegistry` と orchestrator lifecycle 配線。
+3. SSH / GitHub Issue / Obsidian Inbox / mobile Web UI は、RunStore と ProgressEventStore が lifecycle に接続された後に順次進める。
+
+## 9. 参考
+
+- 設計: [design-mobile-autonomous-work.md](./design-mobile-autonomous-work.md)
+- 仕様正本: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
+- 抽象化方針表: [refactor-policy-table.md](./refactor-policy-table.md)
+- 残課題: [TODO.md](./TODO.md)

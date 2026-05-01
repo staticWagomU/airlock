@@ -37,15 +37,16 @@
 - 各 executor は「task packet を実行して結果を返す」だけに寄せる
 - Obsidian は正本ではなく projection（人間が読む作業台帳）
 
-### 現状からの差分（RESEARCH §3.2 抜粋）
+### 現状からの差分（RESEARCH §3.2 抜粋、2026-05-01 更新）
 
-- `Run` model（11 状態）未定義
-- `Executor` interface（start/status/logs/resume/stop）未定義
-- `ProgressSink` 抽象なし、`ObsidianProgressSink` 実装なし
+- `Run` model（11 状態）/ `Executor` interface / `ProgressSink` 抽象は Step 1 で実装済み
+- `ObsidianProgressSink` MVP は Step 2 で実装済み
+- `RunStore` / `ProgressEventStore` / `ProgressFanout` は Step 1.1〜1.3 相当として実装済み
+- 起動時 replay / projection rebuild は未実装
 - SSH / exe.dev / Sprites / tmux executor すべて未実装
 - GitHub Issue の `agent:ready` label 駆動 intake なし
 - Stall detection / resume prompt 合成なし
-- Harness レーン（`kind: harness`）概念なし
+- Harness レーンは `AmbientTask.kind = "harness"` の domain model のみ実装済み。policy enforcement は未実装
 
 ### 実装ステップ（design §11 ベース、依存順）
 
@@ -61,12 +62,22 @@
 - [難所] 既存 `task-state.ts` / `worker-protocol.ts` / `executor-result.ts` との二重表現回避。spec §16 抽象化方針との整合
 - [受け入れ条件] 型定義に対する vitest が通る。既存 `worker-task-executor.ts` を新 `Executor` interface に適合させる移行 PoC が型レベルで成立する
 
-#### Step 2: ObsidianProgressSink
+#### Step 2: ObsidianProgressSink ✅ 完了 (2026-05-01)
+
+詳細は [tasks/mobile-autonomous-step2.md](./tasks/mobile-autonomous-step2.md) を参照。
+MVP として Run note 生成・更新、front matter / section 更新、same-run queue、debounce batch、atomic write、path safety、status 巻き戻り防止を実装済み。
 
 - 追加: `Agent/Runs/run_*.md` の生成・更新 IO、front matter / section の差分書き換え
 - [依存] Step 1
 - [難所] vault 競合回避の debounce / batch、人間の手編集との衝突回避（元 task 本文を破壊しない）
 - [受け入れ条件] Run note を起こし、`# Plan` / `# Progress` / `# Validation` / `# Artifacts` / `# Blockers` を冪等に更新できる
+
+#### Step 2.5: Run Store / Progress Pipeline ✅ 部分完了 (2026-05-01)
+
+- 追加: `RunStore` / `ProgressEventStore` interface、SQLite 実装、`ProgressFanout`、`ProgressEventStoreSink`
+- [依存] Step 1, Step 2
+- [未完了] 起動時 replay / projection rebuild と lifecycle 配線
+- [受け入れ条件] run を境界 namespace ごとに create/update/get/list でき、progress event を append-only に保存し、Obsidian projection と内部履歴へ fanout できる
 
 #### Step 3: SshPcExecutor
 

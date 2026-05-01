@@ -32,7 +32,7 @@ Sources:
 未完了の中核:
 
 - 実 Executor 実装
-- run state の永続化と lifecycle 配線
+- run state の lifecycle 配線
 - task intake の GitHub Issue / Obsidian Inbox / mobile Web UI
 - stall detection / resume / replay
 - harness レーンの policy enforcement
@@ -44,9 +44,14 @@ Sources:
 ### 0.1 テスト実行環境を安定化する
 
 - [ ] `pnpm` を通常 PATH から実行できるようにする、またはリポジトリ標準の Node 実行方法を文書化する
-- [ ] `better-sqlite3` native binding 不在を解消する
+- [x] `better-sqlite3` native binding 不在を解消する
 - [ ] `pnpm -w test` または代替コマンドの baseline を取り直す
 - [ ] 既存の `ambient-memory-service` 系 failure を確認し、Mobile Autonomous Work と無関係なら known failure として分離する
+
+メモ:
+
+- 2026-05-01: `pnpm` は通常 PATH になし。bundled Node の `PATH=/Users/wagomu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH` と `node_modules/.bin/vitest` / `node_modules/.bin/tsc` で代替検証。
+- 2026-05-01: `better-sqlite3` は package 直下で `prebuild-install` を実行し `build/Release/better_sqlite3.node` を復旧。SQLite 追加テストは native binding 不在で落ちない状態を確認。
 
 受け入れ条件:
 
@@ -55,9 +60,14 @@ Sources:
 
 ### 0.2 Mobile Autonomous Work の正本 TODO を更新対象にする
 
-- [ ] `plan.md` の Step 2 を完了済みに更新する
-- [ ] `research.md` の gap 表を現状に合わせる
-- [ ] 今後の個別 step task は `tasks/tasks/mobile-autonomous/step-*.md` に置く方針に統一する
+- [x] `plan.md` の Step 2 を完了済みに更新する
+- [x] `research.md` の gap 表を現状に合わせる
+- [x] 今後の個別 step task は `tasks/tasks/mobile-autonomous/step-*.md` に置く方針に統一する
+
+メモ:
+
+- 既存の `tasks/mobile-autonomous-step1.md` / `tasks/mobile-autonomous-step2.md` は履歴資料として残す。
+- 以後の新規 step task は `tasks/tasks/mobile-autonomous/step-*.md` に置く。
 
 受け入れ条件:
 
@@ -68,11 +78,11 @@ Sources:
 
 ### 1.1 Run の永続 store を追加する
 
-- [ ] `RunStore` interface を定義する
-- [ ] SQLite 実装を追加する
-- [ ] boundary ごとの storage namespace を分離する
-- [ ] `Run` と `AmbientTask` の 1:N 関係を query できるようにする
-- [ ] `lastHeartbeatAt` / `executorRunHandle` / `lastFailureReason` を更新できるようにする
+- [x] `RunStore` interface を定義する
+- [x] SQLite 実装を追加する
+- [x] boundary ごとの storage namespace を分離する
+- [x] `Run` と `AmbientTask` の 1:N 関係を query できるようにする
+- [x] `lastHeartbeatAt` / `executorRunHandle` / `lastFailureReason` を更新できるようにする
 
 受け入れ条件:
 
@@ -81,10 +91,15 @@ Sources:
 
 ### 1.2 Progress event 履歴 store を追加する
 
-- [ ] `ProgressEventStore` interface を定義する
-- [ ] event append-only の SQLite 実装を追加する
-- [ ] `runId` / `taskId` / `emittedAt` で query できるようにする
-- [ ] `ProgressSink.emit` と event 履歴 append の順序を決める
+- [x] `ProgressEventStore` interface を定義する
+- [x] event append-only の SQLite 実装を追加する
+- [x] `runId` / `taskId` / `emittedAt` で query できるようにする
+- [x] `ProgressSink.emit` と event 履歴 append の順序を決める
+
+メモ:
+
+- event 履歴 append は `ProgressEventStoreSink` として `ProgressSink` に適合させる。
+- Obsidian projection と併用する場合は `ProgressFanout` の sink 順で順序を明示する。
 
 受け入れ条件:
 
@@ -93,9 +108,9 @@ Sources:
 
 ### 1.3 ProgressFanout を追加する
 
-- [ ] 複数 `ProgressSink` に fanout する adapter を追加する
-- [ ] 片方の sink failure が全体を止めるか、best-effort にするか policy を決める
-- [ ] Obsidian sink と ProgressEventStore sink を同時利用できるようにする
+- [x] 複数 `ProgressSink` に fanout する adapter を追加する
+- [x] 片方の sink failure が全体を止めるか、best-effort にするか policy を決める
+- [x] Obsidian sink と ProgressEventStore sink を同時利用できるようにする
 
 受け入れ条件:
 
