@@ -446,11 +446,16 @@ Sources:
 
 ### 6.4 自動継続禁止カテゴリを実装する
 
-- [ ] 課金
-- [ ] 認証
-- [ ] secret exposure
-- [ ] destructive / irreversible operation
-- [ ] Work external communication
+- [x] 課金
+- [x] 認証
+- [x] secret exposure
+- [x] destructive / irreversible operation
+- [x] Work external communication
+
+メモ:
+
+- `evaluateAutoContinuationPolicy` を追加。resume/continuation 候補の text と boundary から禁止カテゴリを判定する。
+- 課金・secret exposure・破壊的/不可逆操作は `blocked`、認証と Work external communication send は `needs_review` に落とす。
 
 受け入れ条件:
 
