@@ -1269,6 +1269,7 @@ describe("API", () => {
 
   describe("GET /api/v1/ambient/runs", () => {
     const sampleRun: Run = {
+      executorKind: "ssh-pc",
       runId: "run-1",
       startedAt: "2026-05-01T00:00:00.000Z",
       state: "running",
@@ -1335,6 +1336,72 @@ describe("API", () => {
       const res = await app.request("/api/v1/ambient/runs/run-missing");
 
       expect(res.status).toBe(404);
+    });
+
+    it("stops ambient run through executor registry", async () => {
+      const stop = vi.fn().mockResolvedValue(undefined);
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(sampleRun),
+        update: vi.fn().mockResolvedValue(undefined),
+      };
+      const executorRegistry = {
+        resolve: vi.fn().mockReturnValue({
+          executor: { stop },
+          ok: true,
+        }),
+      };
+      const app = createApp({ ...deps, executorRegistry, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs/run-1/stop?boundary=work",
+        {
+          body: JSON.stringify({ reason: "user stop" }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+
+      expect(res.status).toBe(200);
+      expect(stop).toHaveBeenCalledWith("run-1", "user stop");
+      expect(runStore.update.mock.calls[0][1]).toMatchObject({
+        lastFailureReason: "user stop",
+        state: "cancelled",
+      });
+    });
+
+    it("resumes ambient run through executor registry", async () => {
+      const resume = vi.fn().mockResolvedValue(undefined);
+      const stalledRun: Run = { ...sampleRun, state: "stalled" };
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(stalledRun),
+        update: vi.fn().mockResolvedValue(undefined),
+      };
+      const executorRegistry = {
+        resolve: vi.fn().mockReturnValue({
+          executor: { resume },
+          ok: true,
+        }),
+      };
+      const app = createApp({ ...deps, executorRegistry, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs/run-1/resume?boundary=work",
+        {
+          body: JSON.stringify({ prompt: "Continue safely" }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+
+      expect(res.status).toBe(200);
+      expect(resume).toHaveBeenCalledWith("run-1", "Continue safely");
+      expect(runStore.update.mock.calls[0][1]).toMatchObject({
+        state: "recovering",
+      });
     });
   });
 

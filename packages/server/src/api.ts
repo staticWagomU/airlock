@@ -5,6 +5,7 @@ import {
   ambientIngestRequestSchema,
   ambientPromoteMemoryRequestSchema,
   ambientTaskReviewRequestSchema,
+  applyRunTransition,
   boundarySchema,
   connectorConfigurationSchema,
   executorResultSchema,
@@ -42,6 +43,7 @@ import {
   type ReadOnlyConnectorSource,
 } from "./connectors/index.js";
 import type { ExecutorQueue } from "./executor-queue.js";
+import type { ExecutorRegistry } from "./executor-registry.js";
 import type { LeaseManager } from "./lease-manager.js";
 import type { Orchestrator } from "./orchestrator.js";
 import type { ConnectorConfigStore } from "./sqlite-connector-config-store.js";
@@ -60,6 +62,7 @@ export interface ApiDeps {
   ambientStore?: AmbientStore;
   runStore?: RunStore;
   executorQueue?: ExecutorQueue;
+  executorRegistry?: ExecutorRegistry;
   connectorRegistry?: ConnectorRegistry;
   connectorConfigStore?: ConnectorConfigStore;
   readOnlyConnectorSource?: ReadOnlyConnectorSource;
@@ -90,6 +93,12 @@ export function createApp(deps: ApiDeps): Hono {
     accountId: z.string().min(1).optional(),
     workspaceId: z.string().min(1).optional(),
     limit: z.number().int().positive().max(100).optional(),
+  });
+  const ambientRunStopRequestSchema = z.object({
+    reason: z.string().min(1).optional(),
+  });
+  const ambientRunResumeRequestSchema = z.object({
+    prompt: z.string().min(1),
   });
 
   const buildAmbientControlPlaneSnapshot = (
@@ -570,6 +579,118 @@ export function createApp(deps: ApiDeps): Hono {
       return c.json({ run });
     } catch {
       return c.json({ error: "Failed to get ambient run", status: 500 }, 500);
+    }
+  });
+
+  app.post("/api/v1/ambient/runs/:id/stop", async (c) => {
+    if (!deps.runStore || !deps.executorRegistry) {
+      return c.json(
+        { error: "Run stop dependencies not configured", status: 404 },
+        404,
+      );
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+    const boundary = boundaryResult.value ?? "work";
+
+    try {
+      const bodyText = await c.req.text();
+      const body =
+        bodyText.trim().length > 0 ? (JSON.parse(bodyText) as unknown) : {};
+      const parsed = ambientRunStopRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          { error: "Invalid ambient run stop request", status: 400 },
+          400,
+        );
+      }
+
+      const run = await deps.runStore.get(boundary, c.req.param("id"));
+      if (!run) {
+        return c.json({ error: "Ambient run not found", status: 404 }, 404);
+      }
+      if (!run.executorKind) {
+        return c.json(
+          { error: "Ambient run has no executor kind", status: 400 },
+          400,
+        );
+      }
+
+      const resolved = deps.executorRegistry.resolve({
+        boundary,
+        kind: run.executorKind,
+      });
+      if (!resolved.ok) {
+        return c.json({ error: resolved.reason, status: 400 }, 400);
+      }
+
+      const reason = parsed.data.reason ?? "Stopped from mobile API";
+      await resolved.executor.stop(run.runId, reason);
+      const stopped = applyRunTransition(
+        { ...run, lastFailureReason: reason },
+        "cancelled",
+      );
+      await deps.runStore.update(boundary, stopped);
+      return c.json({ ok: true, run: stopped });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      return c.json({ error: message, status: 400 }, 400);
+    }
+  });
+
+  app.post("/api/v1/ambient/runs/:id/resume", async (c) => {
+    if (!deps.runStore || !deps.executorRegistry) {
+      return c.json(
+        { error: "Run resume dependencies not configured", status: 404 },
+        404,
+      );
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+    const boundary = boundaryResult.value ?? "work";
+
+    try {
+      const body = await c.req.json();
+      const parsed = ambientRunResumeRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          { error: "Invalid ambient run resume request", status: 400 },
+          400,
+        );
+      }
+
+      const run = await deps.runStore.get(boundary, c.req.param("id"));
+      if (!run) {
+        return c.json({ error: "Ambient run not found", status: 404 }, 404);
+      }
+      if (!run.executorKind) {
+        return c.json(
+          { error: "Ambient run has no executor kind", status: 400 },
+          400,
+        );
+      }
+
+      const resolved = deps.executorRegistry.resolve({
+        boundary,
+        kind: run.executorKind,
+      });
+      if (!resolved.ok) {
+        return c.json({ error: resolved.reason, status: 400 }, 400);
+      }
+
+      await resolved.executor.resume(run.runId, parsed.data.prompt);
+      const resumed = applyRunTransition(run, "recovering");
+      await deps.runStore.update(boundary, resumed);
+      return c.json({ ok: true, run: resumed });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      return c.json({ error: message, status: 400 }, 400);
     }
   });
 
