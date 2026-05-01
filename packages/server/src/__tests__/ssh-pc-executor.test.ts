@@ -145,6 +145,24 @@ describe("SshPcExecutor", () => {
     runStore.close();
   });
 
+  it("maps a missing remote process to failed status", async () => {
+    const runStore = new SqliteRunStore(":memory:");
+    const executor = createStartedExecutor({
+      commandRunner: failAfterSuccessfulStart("no such process"),
+      runStore,
+    });
+
+    await executor.start(startRequest);
+    const status = await executor.status("run_123");
+
+    expect(status).toMatchObject({
+      lastFailureReason: "no such process",
+      state: "failed",
+    });
+    expect(runStore.get("private", "run_123")?.state).toBe("failed");
+    runStore.close();
+  });
+
   it("returns cursor-based log entries", async () => {
     const runStore = new SqliteRunStore(":memory:");
     const executor = createStartedExecutor({
@@ -241,6 +259,35 @@ function recordingCommandRunner(
 function fixedClock(): () => string {
   let tick = 0;
   return () => `2026-05-01T12:00:0${tick++}.000Z`;
+}
+
+function failAfterSuccessfulStart(stderr: string): {
+  run(request: SshCommandRequest): Promise<SshCommandResult>;
+} {
+  let count = 0;
+  return {
+    async run() {
+      count += 1;
+      if (count <= 3) {
+        return {
+          cancelled: false,
+          exitCode: 0,
+          signal: null,
+          stderr: "",
+          stdout: "",
+          timedOut: false,
+        };
+      }
+      return {
+        cancelled: false,
+        exitCode: 1,
+        signal: null,
+        stderr,
+        stdout: "",
+        timedOut: false,
+      };
+    },
+  };
 }
 
 function createStartedExecutor(options: {

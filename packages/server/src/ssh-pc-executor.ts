@@ -157,6 +157,13 @@ export class SshPcExecutor implements Executor {
 
     const reason = result.stderr || "remote process is not running";
     await this.runStore.updateFailureReason(record.boundary, runId, reason);
+    const current = await this.runStore.get(record.boundary, runId);
+    if (current && current.state !== "failed") {
+      await this.runStore.update(
+        record.boundary,
+        applyRunTransition(current, "failed", { now }),
+      );
+    }
     return { lastFailureReason: reason, state: "failed" };
   }
 
