@@ -313,9 +313,15 @@ Sources:
 ### 4.3 Issue 本文 sanitizer を強化する
 
 - [ ] `prompt-builder.ts` の現状 sanitize を確認する
-- [ ] Issue body を prompt content と metadata に分ける
-- [ ] branch / path / command に Issue body を直接使わない test を追加する
+- [x] Issue body を prompt content と metadata に分ける
+- [x] branch / path / command に Issue body を直接使わない test を追加する
 - [ ] prompt injection 対策として system policy と user body の境界を明確にする
+
+メモ:
+
+- `buildGitHubIssueIntake` を追加。Issue body は `AmbientTask.original.text`、GitHub source/ref/link は metadata/evidence、dispatch 用 `repoPath` / `branch` は `dispatchDefaults` として分離する。
+- branch は Issue number だけから `agent/issue-<number>` を生成し、Issue body の `@repo:` や shell 風文字列は使わない。
+- 残りは実 dispatch prompt に入る段階で、system policy と user Issue body の境界を固定すること。
 
 受け入れ条件:
 
