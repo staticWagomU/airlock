@@ -54,7 +54,7 @@ function createShortTermEntry(
     sourceRefs: [],
     createdAt: "2026-04-03T00:00:00Z",
     updatedAt: "2026-04-03T00:00:00Z",
-    expiresAt: "2026-04-10T00:00:00Z",
+    expiresAt: "2999-04-10T00:00:00Z",
     ...overrides,
   };
 }

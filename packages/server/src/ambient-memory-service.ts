@@ -264,7 +264,7 @@ export function saveTaskWithInitialMemory(
   shortTermEntry: ShortTermMemoryEntry;
   longTermEntry?: LongTermMemoryEntry;
 } {
-  const shortTermEntry = createInitialShortTermMemoryForTask(task, task.audit.updatedAt);
+  const shortTermEntry = createInitialShortTermMemoryForTask(task);
   store.saveShortTermMemory(shortTermEntry);
   let updatedTask = attachShortTermMemoryToTask(task, shortTermEntry);
   const longTermEntry = autoPromoteShortTermMemory({
