@@ -160,7 +160,14 @@ export {
   type BuildExecutorStartRequestOptions,
   buildExecutorStartRequestFromTaskPacket,
 } from "./executor-start-request-mapper.js";
-export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
+export {
+  markLineAsProcessed,
+  type ObsidianInboxNote,
+  type ObsidianInboxNoteHints,
+  type ObsidianInboxNoteParseResult,
+  parseInbox,
+  parseObsidianInboxNote,
+} from "./inbox-parser.js";
 export { LeaseManager } from "./lease-manager.js";
 export type { LLMCredential, LLMCredentialStore } from "./llm-auth/index.js";
 export {

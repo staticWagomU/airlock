@@ -1,4 +1,32 @@
-import { type InboxEntry, parseInboxLine } from "@airlock/shared";
+import {
+  type Boundary,
+  boundarySchema,
+  type ExecutorKind,
+  executorKindSchema,
+  type InboxEntry,
+  parseInboxLine,
+} from "@airlock/shared";
+import * as yaml from "js-yaml";
+import { splitFrontMatter } from "./workflow-loader.js";
+
+export type ObsidianInboxNoteHints = {
+  source?: string;
+  boundaryHint?: Boundary;
+  executorKind?: ExecutorKind;
+  repo?: string;
+  branch?: string;
+  title?: string;
+};
+
+export type ObsidianInboxNote = {
+  entry: InboxEntry;
+  hints: ObsidianInboxNoteHints;
+  sourcePath?: string;
+};
+
+export type ObsidianInboxNoteParseResult =
+  | { ok: true; note: ObsidianInboxNote }
+  | { ok: false; note: ObsidianInboxNote; error: string };
 
 /**
  * Parse inbox.txt content into InboxEntry array.
@@ -26,6 +54,41 @@ export function parseInbox(content: string): InboxEntry[] {
   return entries;
 }
 
+export function parseObsidianInboxNote(
+  content: string,
+  options: { sourcePath?: string } = {},
+): ObsidianInboxNoteParseResult {
+  try {
+    const { frontMatter, body } = splitFrontMatter(content);
+    const rawFrontMatter = frontMatter
+      ? ((yaml.load(frontMatter) ?? {}) as Record<string, unknown>)
+      : {};
+    const hints = parseObsidianInboxHints(rawFrontMatter);
+    const entry = buildObsidianInboxEntry(body, hints);
+
+    return {
+      note: { entry, hints, sourcePath: options.sourcePath },
+      ok: true,
+    };
+  } catch (error) {
+    const fallbackBody = extractBodyAfterFrontMatter(content).trim();
+    const fallbackText = fallbackBody || content.trim() || "Invalid inbox note";
+    const hints: ObsidianInboxNoteHints = { boundaryHint: "ambiguous" };
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      note: {
+        entry: {
+          description: fallbackText,
+          raw: fallbackText,
+        },
+        hints,
+        sourcePath: options.sourcePath,
+      },
+      ok: false,
+    };
+  }
+}
+
 /**
  * Mark a specific line as processed by prefixing it with a checkmark.
  */
@@ -43,4 +106,56 @@ export function markLineAsProcessed(
 
   lines[lineIndex] = `\u2713 ${lines[lineIndex]}`;
   return lines.join("\n");
+}
+
+function parseObsidianInboxHints(
+  frontMatter: Record<string, unknown>,
+): ObsidianInboxNoteHints {
+  return {
+    boundaryHint: parseBoundaryHint(
+      frontMatter.boundary_hint ?? frontMatter.boundary,
+    ),
+    branch: optionalString(frontMatter.branch),
+    executorKind: parseExecutorKind(
+      frontMatter.executor_kind ?? frontMatter.executor,
+    ),
+    repo: optionalString(frontMatter.repo),
+    source: optionalString(frontMatter.source),
+    title: optionalString(frontMatter.title),
+  };
+}
+
+function buildObsidianInboxEntry(
+  body: string,
+  hints: ObsidianInboxNoteHints,
+): InboxEntry {
+  const raw = body.trim() || hints.title || "Untitled inbox note";
+  return {
+    description: raw,
+    repo: hints.repo,
+    raw,
+  };
+}
+
+function parseBoundaryHint(value: unknown): Boundary | undefined {
+  if (typeof value !== "string") return undefined;
+  const parsed = boundarySchema.safeParse(value);
+  return parsed.success ? parsed.data : "ambiguous";
+}
+
+function parseExecutorKind(value: unknown): ExecutorKind | undefined {
+  if (typeof value !== "string") return undefined;
+  const parsed = executorKindSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+}
+
+function extractBodyAfterFrontMatter(content: string): string {
+  const match = content.match(/^---\n[\s\S]*?\n---\n?([\s\S]*)$/);
+  return match ? match[1] : content;
 }

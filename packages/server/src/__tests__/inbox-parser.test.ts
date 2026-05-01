@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { markLineAsProcessed, parseInbox } from "../inbox-parser.js";
+import {
+  markLineAsProcessed,
+  parseInbox,
+  parseObsidianInboxNote,
+} from "../inbox-parser.js";
 
 describe("parseInbox", () => {
   it("should parse valid lines into InboxEntry objects", () => {
@@ -134,5 +138,59 @@ describe("markLineAsProcessed edge cases", () => {
   it("should throw RangeError for negative index", () => {
     const content = "line0\nline1\nline2";
     expect(() => markLineAsProcessed(content, -100)).toThrow(RangeError);
+  });
+});
+
+describe("parseObsidianInboxNote", () => {
+  it("parses markdown body as original task text and frontmatter as hints", () => {
+    const result = parseObsidianInboxNote(
+      [
+        "---",
+        "source: obsidian-mobile",
+        "boundary: work",
+        "executor_kind: ssh-pc",
+        "repo: git@github.com:staticWagomU/airlock.git",
+        "branch: agent/inbox-1",
+        "title: Fix mobile bug",
+        "---",
+        "Fix the mobile login bug.",
+      ].join("\n"),
+      { sourcePath: "Agent/Inbox/fix-mobile.md" },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.note.sourcePath).toBe("Agent/Inbox/fix-mobile.md");
+    expect(result.note.entry.raw).toBe("Fix the mobile login bug.");
+    expect(result.note.entry.description).toBe("Fix the mobile login bug.");
+    expect(result.note.entry.repo).toBe(
+      "git@github.com:staticWagomU/airlock.git",
+    );
+    expect(result.note.hints).toMatchObject({
+      boundaryHint: "work",
+      branch: "agent/inbox-1",
+      executorKind: "ssh-pc",
+      repo: "git@github.com:staticWagomU/airlock.git",
+      source: "obsidian-mobile",
+      title: "Fix mobile bug",
+    });
+  });
+
+  it("sends invalid frontmatter to ambiguous parse result without losing body", () => {
+    const result = parseObsidianInboxNote(
+      ["---", "boundary: [", "---", "Do not lose this body."].join("\n"),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.note.hints.boundaryHint).toBe("ambiguous");
+    expect(result.note.entry.raw).toBe("Do not lose this body.");
+  });
+
+  it("treats unknown boundary as ambiguous", () => {
+    const result = parseObsidianInboxNote(
+      ["---", "boundary: client", "---", "Review this"].join("\n"),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.note.hints.boundaryHint).toBe("ambiguous");
   });
 });
