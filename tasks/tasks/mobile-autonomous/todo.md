@@ -553,10 +553,18 @@ Sources:
 
 ### 8.2 harness policy を実装する
 
-- [ ] 自動 merge 禁止
-- [ ] terminal 前に `needs_review` 強制
-- [ ] destructive change / self-modifying change の追加確認
-- [ ] 進行中 Airlock run を壊す変更は次回起動から反映する
+- [x] 自動 merge 禁止
+- [x] terminal 前に `needs_review` 強制
+- [x] destructive change / self-modifying change の追加確認
+- [x] 進行中 Airlock run を壊す変更は次回起動から反映する
+
+メモ:
+
+- `evaluateHarnessPolicy` / `applyHarnessDispatchPolicy` を追加。harness task は auto-merge 不許可、terminal success 前 review 必須、dispatch 後も `approvalStatus: "needs_review"` に残す。
+- destructive / irreversible / self-modifying Airlock change は `requiresAdditionalConfirmation` を立てる。
+- startup / restart / systemd / executor / orchestrator など runtime-affecting change は `applyRuntimeChangesAfterRestart` を立てる。
+- 現在の `TaskPacket` に auto-merge field が存在しないことを dispatch test で固定した。
+- 検証: `tsc -p packages/server/tsconfig.json --noEmit`、`vitest run packages/server/src/__tests__/harness-policy.test.ts packages/server/src/__tests__/ambient-dispatch-service.test.ts`。
 
 受け入れ条件:
 
