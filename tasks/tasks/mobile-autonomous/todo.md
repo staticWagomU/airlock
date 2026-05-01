@@ -612,11 +612,20 @@ Sources:
 
 ### 9.2 ExeDevExecutor を実装する
 
-- [ ] `Executor` interface を実装する
-- [ ] Private boundary 限定にする
-- [ ] Work boundary は policy で拒否する
-- [ ] 課金 / usage / concurrency を監視する
-- [ ] resume が Step 6 と同じ仕組みで効くようにする
+- [x] `Executor` interface を実装する
+- [x] Private boundary 限定にする
+- [x] Work boundary は policy で拒否する
+- [x] 課金 / usage / concurrency を監視する
+- [x] resume が Step 6 と同じ仕組みで効くようにする
+
+メモ:
+
+- `ExeDevExecutor` を追加。`ssh <vm>.exe.xyz` 前提の SSH process model で `start/status/logs/resume/stop` を実装し、handle は `exe-dev://<vm>/<runId>` にする。
+- `SshPcExecutor` は `kind` 注入に対応し、remote pid/log/prompt/resume/stop の実装を exe.dev と共有する。
+- `ExeDevExecutor` は `boundary !== "private"` を remote command 前に拒否する。Work boundary は送信されない。
+- exe.dev の machine-readable usage API は確認できないため、`maxConcurrentRuns` の config-backed active run guard と `getUsageSnapshot()` で保守的に監視する。
+- VM 作成/削除は自動化しない。MVP は pre-provisioned VM を対象にして課金・ライフサイクルの事故を避ける。
+- 検証: `tsc -p packages/server/tsconfig.json --noEmit`、`vitest run packages/server/src/__tests__/exe-dev-executor.test.ts packages/server/src/__tests__/ssh-pc-executor.test.ts packages/server/src/__tests__/executor-registry.test.ts`。
 
 受け入れ条件:
 
