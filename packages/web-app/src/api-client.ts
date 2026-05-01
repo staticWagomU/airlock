@@ -1,9 +1,9 @@
 import type {
   AmbientControlPlaneSnapshot,
   AmbientCreateShortTermMemoryRequest,
-  AmbientTask,
-  AmbientIngestRequest,
   AmbientDispatchRequest,
+  AmbientIngestRequest,
+  AmbientTask,
   AmbientTaskReviewRequest,
   AuditLogEntry,
   Boundary,
@@ -13,12 +13,19 @@ import type {
   LongTermMemoryKind,
   MemoryEntry,
   PromotionCandidate,
+  Run,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
-  TaskPacket,
   TaskMarkdown,
+  TaskPacket,
 } from "@airlock/shared";
+
+export interface AmbientLink {
+  kind: "source" | "related" | "run" | "workspace" | "pr" | "obsidian";
+  label: string;
+  url: string;
+}
 
 /** サーバーの base URL を取得する。Electron では window.__AIRLOCK_CONFIG__ 経由で注入される。 */
 function getBaseUrl(): string {
@@ -60,7 +67,9 @@ export const apiClient = {
       `/ambient/control-plane${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
     ),
 
-  fetchReadOnlyConnectors: (boundary?: Boundary): Promise<
+  fetchReadOnlyConnectors: (
+    boundary?: Boundary,
+  ): Promise<
     Array<{
       kind: "email" | "slack" | "calendar" | "line_works";
       accessProfile: "read-only" | "draft-only";
@@ -104,10 +113,13 @@ export const apiClient = {
   upsertConnectorConfiguration: (
     configuration: ConnectorConfiguration,
   ): Promise<ConnectorConfiguration> =>
-    request<{ configuration: ConnectorConfiguration }>("/connectors/configurations", {
-      method: "POST",
-      body: JSON.stringify(configuration),
-    }).then((r) => r.configuration),
+    request<{ configuration: ConnectorConfiguration }>(
+      "/connectors/configurations",
+      {
+        method: "POST",
+        body: JSON.stringify(configuration),
+      },
+    ).then((r) => r.configuration),
 
   fetchState: (): Promise<RuntimeSnapshot> => request("/state"),
 
@@ -118,6 +130,85 @@ export const apiClient = {
     request<{ tasks: AmbientTask[] }>(
       `/ambient/tasks${boundary ? `?boundary=${encodeURIComponent(boundary)}` : ""}`,
     ).then((r) => r.tasks),
+
+  fetchAmbientRuns: (boundary?: Boundary, taskId?: string): Promise<Run[]> => {
+    const params = new URLSearchParams();
+    if (boundary) params.set("boundary", boundary);
+    if (taskId) params.set("taskId", taskId);
+    const query = params.toString();
+    return request<{ runs: Run[] }>(
+      `/ambient/runs${query ? `?${query}` : ""}`,
+    ).then((r) => r.runs);
+  },
+
+  stopAmbientRun: (
+    runId: string,
+    requestBody?: { boundary?: Boundary; reason?: string },
+  ): Promise<Run> =>
+    request<{ ok: true; run: Run }>(
+      `/ambient/runs/${encodeURIComponent(runId)}/stop${
+        requestBody?.boundary
+          ? `?boundary=${encodeURIComponent(requestBody.boundary)}`
+          : ""
+      }`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: requestBody?.reason }),
+      },
+    ).then((r) => r.run),
+
+  resumeAmbientRun: (
+    runId: string,
+    requestBody: { boundary?: Boundary; prompt: string },
+  ): Promise<Run> =>
+    request<{ ok: true; run: Run }>(
+      `/ambient/runs/${encodeURIComponent(runId)}/resume${
+        requestBody.boundary
+          ? `?boundary=${encodeURIComponent(requestBody.boundary)}`
+          : ""
+      }`,
+      {
+        method: "POST",
+        body: JSON.stringify({ prompt: requestBody.prompt }),
+      },
+    ).then((r) => r.run),
+
+  changeAmbientRunExecutor: (
+    runId: string,
+    requestBody: { boundary?: Boundary; executorKind: string },
+  ): Promise<Run> =>
+    request<{ ok: true; run: Run }>(
+      `/ambient/runs/${encodeURIComponent(runId)}/executor${
+        requestBody.boundary
+          ? `?boundary=${encodeURIComponent(requestBody.boundary)}`
+          : ""
+      }`,
+      {
+        method: "POST",
+        body: JSON.stringify({ executorKind: requestBody.executorKind }),
+      },
+    ).then((r) => r.run),
+
+  acknowledgeRunBlocker: (
+    runId: string,
+    requestBody?: { boundary?: Boundary; reason?: string },
+  ): Promise<Run> =>
+    request<{ ok: true; run: Run }>(
+      `/ambient/runs/${encodeURIComponent(runId)}/blockers/ack${
+        requestBody?.boundary
+          ? `?boundary=${encodeURIComponent(requestBody.boundary)}`
+          : ""
+      }`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: requestBody?.reason }),
+      },
+    ).then((r) => r.run),
+
+  fetchAmbientTaskLinks: (id: string): Promise<AmbientLink[]> =>
+    request<{ links: AmbientLink[] }>(
+      `/ambient/tasks/${encodeURIComponent(id)}/links`,
+    ).then((r) => r.links),
 
   ingestAmbientTasks: (
     requestBody: AmbientIngestRequest,
@@ -159,13 +250,15 @@ export const apiClient = {
     id: string,
     requestBody: AmbientDispatchRequest,
   ): Promise<{ task: AmbientTask; packet: TaskPacket; taskId: string }> =>
-    request<{ ok: true; task: AmbientTask; packet: TaskPacket; taskId: string }>(
-      `/ambient/tasks/${encodeURIComponent(id)}/dispatch`,
-      {
-        method: "POST",
-        body: JSON.stringify(requestBody),
-      },
-    ).then((r) => ({
+    request<{
+      ok: true;
+      task: AmbientTask;
+      packet: TaskPacket;
+      taskId: string;
+    }>(`/ambient/tasks/${encodeURIComponent(id)}/dispatch`, {
+      method: "POST",
+      body: JSON.stringify(requestBody),
+    }).then((r) => ({
       task: r.task,
       packet: r.packet,
       taskId: r.taskId,

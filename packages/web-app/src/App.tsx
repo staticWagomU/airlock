@@ -1,25 +1,21 @@
 import type {
   AmbientControlPlaneSnapshot,
-  AmbientTask,
   Boundary,
   ConnectorCapabilityMode,
   ConnectorConfiguration,
   ExecutionTarget,
-  LongTermMemoryEntry,
-  ShortTermMemoryEntry,
-  ShortTermMemoryKind,
+  ExecutorKind,
+  Run,
 } from "@airlock/shared";
-import {
-  sanitizeConnectorConfiguration,
-} from "@airlock/shared";
+import { sanitizeConnectorConfiguration } from "@airlock/shared";
 import {
   AgentLogPanel,
-  AuditLogPanel,
   AmbientCaptureForm,
   AmbientDispatchPanel,
   AmbientMemoryViewer,
   AmbientReviewPanel,
   AmbientTaskList,
+  AuditLogPanel,
   ConnectorConfigurationPanel,
   Dashboard,
   EscalationBanner,
@@ -35,9 +31,9 @@ import {
   TriageView,
   UsageSummaryPanel,
 } from "@airlock/ui";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./app.css";
-import { apiClient } from "./api-client.js";
+import { type AmbientLink, apiClient } from "./api-client.js";
 import { useAirlockStore } from "./store.js";
 import { createWsClient } from "./ws-client.js";
 
@@ -94,6 +90,7 @@ export function App() {
   );
   const executorPackets = useAirlockStore((s) => s.executorPackets);
   const executorResults = useAirlockStore((s) => s.executorResults);
+  const ambientRuns = useAirlockStore((s) => s.ambientRuns);
   const triageQueue = useAirlockStore((s) => s.triageQueue);
   const removeTriageItem = useAirlockStore((s) => s.removeTriageItem);
   const subAgents = useAirlockStore((s) => s.subAgents);
@@ -107,15 +104,14 @@ export function App() {
   const shortTermMemoryEntries = useAirlockStore(
     (s) => s.shortTermMemoryEntries,
   );
-  const longTermMemoryEntries = useAirlockStore(
-    (s) => s.longTermMemoryEntries,
-  );
+  const longTermMemoryEntries = useAirlockStore((s) => s.longTermMemoryEntries);
   const setAmbientTasks = useAirlockStore((s) => s.setAmbientTasks);
   const setConnectorConfigurations = useAirlockStore(
     (s) => s.setConnectorConfigurations,
   );
   const setExecutorPackets = useAirlockStore((s) => s.setExecutorPackets);
   const setExecutorResults = useAirlockStore((s) => s.setExecutorResults);
+  const setAmbientRuns = useAirlockStore((s) => s.setAmbientRuns);
   const setShortTermMemoryEntries = useAirlockStore(
     (s) => s.setShortTermMemoryEntries,
   );
@@ -127,9 +123,15 @@ export function App() {
   const setApprovalQueue = useAirlockStore((s) => s.setApprovalQueue);
   const setAmbiguousQueue = useAirlockStore((s) => s.setAmbiguousQueue);
   const selectedAmbientTaskId = useAirlockStore((s) => s.selectedAmbientTaskId);
-  const setSelectedAmbientTaskId = useAirlockStore((s) => s.setSelectedAmbientTaskId);
+  const setSelectedAmbientTaskId = useAirlockStore(
+    (s) => s.setSelectedAmbientTaskId,
+  );
+  const selectedRunId = useAirlockStore((s) => s.selectedRunId);
+  const setSelectedRunId = useAirlockStore((s) => s.setSelectedRunId);
   const promotionCandidates = useAirlockStore((s) => s.promotionCandidates);
-  const setPromotionCandidates = useAirlockStore((s) => s.setPromotionCandidates);
+  const setPromotionCandidates = useAirlockStore(
+    (s) => s.setPromotionCandidates,
+  );
   const agentLogs = useAirlockStore((s) => s.agentLogs);
   const auditLogEntries = useAirlockStore((s) => s.auditLogEntries);
   const setAuditLogEntries = useAirlockStore((s) => s.setAuditLogEntries);
@@ -158,6 +160,11 @@ export function App() {
   const [ingestingConnectorKind, setIngestingConnectorKind] = useState<
     "email" | "slack" | "calendar" | "line_works" | null
   >(null);
+  const [mobileCaptureText, setMobileCaptureText] = useState("");
+  const [mobileResumePrompt, setMobileResumePrompt] = useState("");
+  const [mobileExecutorKind, setMobileExecutorKind] =
+    useState<ExecutorKind>("ssh-pc");
+  const [mobileLinks, setMobileLinks] = useState<AmbientLink[]>([]);
 
   function splitMultiline(value: string): string[] {
     return value
@@ -166,15 +173,26 @@ export function App() {
       .filter((line) => line.length > 0);
   }
 
-  function applyLocalControlPlaneSnapshot(snapshot: AmbientControlPlaneSnapshot) {
-    setSelectedBoundary(snapshot.selectedBoundary);
-    setAmbientTasks(snapshot.ambientTasks);
-    setConnectorConfigurations(snapshot.connectorConfigurations);
-    setShortTermMemoryEntries(snapshot.shortTermMemoryEntries);
-    setLongTermMemoryEntries(snapshot.longTermMemoryEntries);
-    setApprovalQueue(snapshot.approvalQueue);
-    setAmbiguousQueue(snapshot.ambiguousQueue);
-  }
+  const applyLocalControlPlaneSnapshot = useCallback(
+    (snapshot: AmbientControlPlaneSnapshot) => {
+      setSelectedBoundary(snapshot.selectedBoundary);
+      setAmbientTasks(snapshot.ambientTasks);
+      setConnectorConfigurations(snapshot.connectorConfigurations);
+      setShortTermMemoryEntries(snapshot.shortTermMemoryEntries);
+      setLongTermMemoryEntries(snapshot.longTermMemoryEntries);
+      setApprovalQueue(snapshot.approvalQueue);
+      setAmbiguousQueue(snapshot.ambiguousQueue);
+    },
+    [
+      setAmbientTasks,
+      setApprovalQueue,
+      setAmbiguousQueue,
+      setConnectorConfigurations,
+      setLongTermMemoryEntries,
+      setSelectedBoundary,
+      setShortTermMemoryEntries,
+    ],
+  );
 
   // Initial data fetch + WebSocket connection
   const wsRef = useRef<ReturnType<typeof createWsClient> | null>(null);
@@ -233,15 +251,7 @@ export function App() {
     airlockBridge.onLocalControlPlaneState?.((snapshot) => {
       applyLocalControlPlaneSnapshot(snapshot);
     });
-  }, [
-    setAmbientTasks,
-    setApprovalQueue,
-    setAmbiguousQueue,
-    setConnectorConfigurations,
-    setLongTermMemoryEntries,
-    setSelectedBoundary,
-    setShortTermMemoryEntries,
-  ]);
+  }, [applyLocalControlPlaneSnapshot]);
 
   useEffect(() => {
     const airlockBridge = getAirlockBridge();
@@ -255,13 +265,7 @@ export function App() {
         .then(applyLocalControlPlaneSnapshot)
         .catch(() => {});
     }
-  }, [
-    currentView,
-    selectedBoundary,
-    setAmbientTasks,
-    setApprovalQueue,
-    setAmbiguousQueue,
-  ]);
+  }, [applyLocalControlPlaneSnapshot, currentView, selectedBoundary]);
 
   useEffect(() => {
     if (currentView === "tasks") {
@@ -274,12 +278,45 @@ export function App() {
         .then(setExecutorResults)
         .catch(() => {});
     }
+  }, [currentView, selectedBoundary, setExecutorPackets, setExecutorResults]);
+
+  useEffect(() => {
+    if (currentView !== "mobile") return;
+    apiClient
+      .fetchAmbientControlPlane(selectedBoundary)
+      .then(applyLocalControlPlaneSnapshot)
+      .catch(() => {});
+    apiClient
+      .fetchAmbientRuns(selectedBoundary)
+      .then(setAmbientRuns)
+      .catch(() => {});
   }, [
+    applyLocalControlPlaneSnapshot,
     currentView,
     selectedBoundary,
-    setExecutorPackets,
-    setExecutorResults,
+    setAmbientRuns,
   ]);
+
+  useEffect(() => {
+    if (ambientRuns.length === 0) {
+      setSelectedRunId("");
+      return;
+    }
+    if (!ambientRuns.some((run) => run.runId === selectedRunId)) {
+      setSelectedRunId(ambientRuns[0]?.runId ?? "");
+    }
+  }, [ambientRuns, selectedRunId, setSelectedRunId]);
+
+  useEffect(() => {
+    if (!selectedAmbientTaskId || currentView !== "mobile") {
+      setMobileLinks([]);
+      return;
+    }
+    apiClient
+      .fetchAmbientTaskLinks(selectedAmbientTaskId)
+      .then(setMobileLinks)
+      .catch(() => setMobileLinks([]));
+  }, [currentView, selectedAmbientTaskId]);
 
   useEffect(() => {
     const airlockBridge = getAirlockBridge();
@@ -326,7 +363,12 @@ export function App() {
         .then(applyLocalControlPlaneSnapshot)
         .catch(() => {});
     }
-  }, [currentView, selectedBoundary, setConnectorConfigurations, setAuditLogEntries]);
+  }, [
+    applyLocalControlPlaneSnapshot,
+    currentView,
+    selectedBoundary,
+    setAuditLogEntries,
+  ]);
 
   function handleApprove(taskId: string) {
     removeTriageItem(taskId);
@@ -419,7 +461,8 @@ export function App() {
     const airlockBridge = getAirlockBridge();
     if (!airlockBridge?.ingestTextCapture) {
       await apiClient.ingestAmbientTasks({ input, boundary });
-      const snapshot = await apiClient.fetchAmbientControlPlane(selectedBoundary);
+      const snapshot =
+        await apiClient.fetchAmbientControlPlane(selectedBoundary);
       applyLocalControlPlaneSnapshot(snapshot);
       return;
     }
@@ -509,7 +552,9 @@ export function App() {
   }
 
   async function handleDispatchTask() {
-    const task = ambientTasks.find((entry) => entry.id === selectedDispatchTaskId);
+    const task = ambientTasks.find(
+      (entry) => entry.id === selectedDispatchTaskId,
+    );
     if (!task) return;
 
     await apiClient.dispatchAmbientTask(task.id, {
@@ -532,6 +577,60 @@ export function App() {
     applyLocalControlPlaneSnapshot(refreshedTasks);
   }
 
+  async function refreshMobileData() {
+    const [controlPlane, runs] = await Promise.all([
+      apiClient.fetchAmbientControlPlane(selectedBoundary),
+      apiClient.fetchAmbientRuns(selectedBoundary),
+    ]);
+    applyLocalControlPlaneSnapshot(controlPlane);
+    setAmbientRuns(runs);
+  }
+
+  async function handleMobileCapture() {
+    const input = mobileCaptureText.trim();
+    if (!input) return;
+    await handleQuickCapture(input, selectedBoundary);
+    setMobileCaptureText("");
+    await refreshMobileData();
+  }
+
+  async function handleMobileStopRun(run: Run) {
+    await apiClient.stopAmbientRun(run.runId, {
+      boundary: selectedBoundary,
+      reason: "Stopped from mobile view",
+    });
+    await refreshMobileData();
+  }
+
+  async function handleMobileResumeRun(run: Run) {
+    const prompt = mobileResumePrompt.trim();
+    if (!prompt) return;
+    await apiClient.resumeAmbientRun(run.runId, {
+      boundary: selectedBoundary,
+      prompt,
+    });
+    setMobileResumePrompt("");
+    await refreshMobileData();
+  }
+
+  async function handleMobileChangeExecutor(run: Run) {
+    await apiClient.changeAmbientRunExecutor(run.runId, {
+      boundary: selectedBoundary,
+      executorKind: mobileExecutorKind,
+    });
+    await refreshMobileData();
+  }
+
+  async function handleMobileAcknowledgeBlocker(run: Run) {
+    await apiClient.acknowledgeRunBlocker(run.runId, {
+      boundary: selectedBoundary,
+      reason: "Blocker reviewed from mobile view",
+    });
+    await refreshMobileData();
+  }
+
+  const selectedRun = ambientRuns.find((run) => run.runId === selectedRunId);
+
   return (
     <Layout currentView={currentView} onNavigate={setView}>
       <EscalationBanner
@@ -546,7 +645,9 @@ export function App() {
               type="button"
               className="shrink-0 rounded-full border border-[#93B5E1] bg-transparent px-3 py-1 text-xs font-medium text-[#93B5E1] transition-colors hover:bg-[#E0EDFB] disabled:opacity-50 cursor-pointer"
               disabled={refreshing}
-              onClick={() => { void handleRefresh(); }}
+              onClick={() => {
+                void handleRefresh();
+              }}
             >
               {refreshing ? "更新中..." : "手動更新"}
             </button>
@@ -617,7 +718,9 @@ export function App() {
           {selectedAmbientTaskId && (
             <TaskDetailPanel
               task={(() => {
-                const t = ambientTasks.find((t) => t.id === selectedAmbientTaskId);
+                const t = ambientTasks.find(
+                  (t) => t.id === selectedAmbientTaskId,
+                );
                 if (!t) return null;
                 return {
                   id: t.id,
@@ -670,6 +773,197 @@ export function App() {
           ) : null}
         </div>
       )}
+      {currentView === "mobile" && (
+        <div className="space-y-4 pb-20">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[#374151]">
+                Mobile Control
+              </h2>
+              <select
+                className="rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-sm"
+                value={selectedBoundary}
+                onChange={(event) => {
+                  void handleBoundaryChange(event.target.value as Boundary);
+                }}
+              >
+                <option value="work">Work</option>
+                <option value="private">Private</option>
+                <option value="ambiguous">Ambiguous</option>
+              </select>
+            </div>
+            <textarea
+              className="min-h-24 w-full rounded-md border border-[#E5E7EB] px-3 py-2 text-sm"
+              placeholder="New task"
+              value={mobileCaptureText}
+              onChange={(event) => setMobileCaptureText(event.target.value)}
+            />
+            <button
+              type="button"
+              className="w-full rounded-md bg-[#93B5E1] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+              disabled={!mobileCaptureText.trim()}
+              onClick={() => {
+                void handleMobileCapture();
+              }}
+            >
+              Add Task
+            </button>
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-[#374151]">Tasks</h3>
+            <div className="space-y-2">
+              {ambientTasks.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  className={`w-full rounded-md border px-3 py-2 text-left text-sm ${
+                    selectedAmbientTaskId === task.id
+                      ? "border-[#93B5E1] bg-[#F0F6FF]"
+                      : "border-[#E5E7EB] bg-white"
+                  }`}
+                  onClick={() => setSelectedAmbientTaskId(task.id)}
+                >
+                  <div className="font-medium text-[#374151]">
+                    {task.original.title ?? task.original.text}
+                  </div>
+                  <div className="mt-1 text-xs text-[#6B7280]">
+                    {task.kind} · {task.state.kind} ·{" "}
+                    {task.state.approvalStatus}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-[#374151]">Runs</h3>
+            <div className="space-y-2">
+              {ambientRuns.map((run) => (
+                <button
+                  key={run.runId}
+                  type="button"
+                  className={`w-full rounded-md border px-3 py-2 text-left text-sm ${
+                    selectedRunId === run.runId
+                      ? "border-[#93B5E1] bg-[#F0F6FF]"
+                      : "border-[#E5E7EB] bg-white"
+                  }`}
+                  onClick={() => {
+                    setSelectedRunId(run.runId);
+                    setMobileExecutorKind(run.executorKind ?? "ssh-pc");
+                  }}
+                >
+                  <div className="font-medium text-[#374151]">{run.runId}</div>
+                  <div className="mt-1 text-xs text-[#6B7280]">
+                    {run.state} · {run.executorKind ?? "executor unset"}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {selectedRun && (
+            <section className="space-y-3 rounded-md border border-[#E5E7EB] bg-white p-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#374151]">
+                  Run Detail
+                </h3>
+                <p className="mt-1 break-all text-xs text-[#6B7280]">
+                  {selectedRun.taskId}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>State: {selectedRun.state}</div>
+                <div>Updated: {selectedRun.updatedAt}</div>
+                <div className="col-span-2">
+                  Blocker: {selectedRun.lastFailureReason ?? "none"}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  className="rounded-md border border-[#F4A4A4] px-3 py-2 text-sm text-[#B45353]"
+                  onClick={() => {
+                    void handleMobileStopRun(selectedRun);
+                  }}
+                >
+                  Stop
+                </button>
+                <button
+                  type="button"
+                  className="rounded-md border border-[#A8D5BA] px-3 py-2 text-sm text-[#2F7D4B]"
+                  disabled={!mobileResumePrompt.trim()}
+                  onClick={() => {
+                    void handleMobileResumeRun(selectedRun);
+                  }}
+                >
+                  Resume
+                </button>
+              </div>
+              <textarea
+                className="min-h-20 w-full rounded-md border border-[#E5E7EB] px-3 py-2 text-sm"
+                placeholder="Resume prompt"
+                value={mobileResumePrompt}
+                onChange={(event) => setMobileResumePrompt(event.target.value)}
+              />
+              <div className="flex gap-2">
+                <select
+                  className="min-w-0 flex-1 rounded-md border border-[#E5E7EB] bg-white px-2 py-2 text-sm"
+                  value={mobileExecutorKind}
+                  onChange={(event) =>
+                    setMobileExecutorKind(event.target.value as ExecutorKind)
+                  }
+                >
+                  <option value="ssh-pc">ssh-pc</option>
+                  <option value="local-process">local-process</option>
+                  <option value="local-tmux">local-tmux</option>
+                  <option value="exe-dev">exe-dev</option>
+                  <option value="sprites">sprites</option>
+                </select>
+                <button
+                  type="button"
+                  className="rounded-md border border-[#93B5E1] px-3 py-2 text-sm text-[#4B7DB8]"
+                  onClick={() => {
+                    void handleMobileChangeExecutor(selectedRun);
+                  }}
+                >
+                  Change
+                </button>
+              </div>
+              {selectedRun.state === "blocked" && (
+                <button
+                  type="button"
+                  className="w-full rounded-md border border-[#FFD6A5] px-3 py-2 text-sm text-[#9A5C00]"
+                  onClick={() => {
+                    void handleMobileAcknowledgeBlocker(selectedRun);
+                  }}
+                >
+                  Acknowledge Blocker
+                </button>
+              )}
+            </section>
+          )}
+
+          {mobileLinks.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#374151]">Links</h3>
+              <div className="space-y-2">
+                {mobileLinks.map((link) => (
+                  <a
+                    key={`${link.kind}:${link.url}`}
+                    className="block rounded-md border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#4B7DB8]"
+                    href={link.url}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {link.label} · {link.kind}
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
       {currentView === "sub-agents" && <SubAgentPanel subAgents={subAgents} />}
       {currentView === "memory" && (
         <div className="space-y-6">
@@ -683,7 +977,8 @@ export function App() {
                   content: text,
                   sourceRefs: tags,
                 });
-                const entries = await apiClient.fetchShortTermMemoryEntries(selectedBoundary);
+                const entries =
+                  await apiClient.fetchShortTermMemoryEntries(selectedBoundary);
                 setShortTermMemoryEntries(entries);
               })();
             }}
@@ -691,18 +986,23 @@ export function App() {
           <MemoryPromotionPanel
             candidates={promotionCandidates}
             onApprove={async (candidateId) => {
-              const candidate = promotionCandidates.find((c) => c.id === candidateId);
+              const candidate = promotionCandidates.find(
+                (c) => c.id === candidateId,
+              );
               if (!candidate) return;
               await apiClient.promoteMemory({
                 entryIds: candidate.entries,
                 fact: candidate.suggestedFact,
                 kind: candidate.suggestedKind,
               });
-              const updated = await apiClient.fetchPromotionCandidates(selectedBoundary);
+              const updated =
+                await apiClient.fetchPromotionCandidates(selectedBoundary);
               setPromotionCandidates(updated);
             }}
             onReject={(candidateId) => {
-              setPromotionCandidates(promotionCandidates.filter((c) => c.id !== candidateId));
+              setPromotionCandidates(
+                promotionCandidates.filter((c) => c.id !== candidateId),
+              );
             }}
           />
           <AmbientMemoryViewer

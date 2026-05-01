@@ -9,17 +9,24 @@ import type {
   MemoryEntry,
   MemoryTier,
   PromotionCandidate,
+  Run,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
-  TaskPacket,
   TaskMarkdown,
+  TaskPacket,
   TriageResult,
   UsageSummary,
 } from "@airlock/shared";
 import { create } from "zustand";
 
-export type ViewId = "dashboard" | "triage" | "tasks" | "sub-agents" | "memory";
+export type ViewId =
+  | "dashboard"
+  | "triage"
+  | "tasks"
+  | "mobile"
+  | "sub-agents"
+  | "memory";
 
 export interface AirlockStore {
   tasks: TaskMarkdown[];
@@ -27,6 +34,7 @@ export interface AirlockStore {
   connectorConfigurations: ConnectorConfiguration[];
   executorPackets: TaskPacket[];
   executorResults: ExecutorResult[];
+  ambientRuns: Run[];
   snapshot: RuntimeSnapshot | null;
   triageQueue: TriageResult[];
   heartbeat: HeartbeatSummary | null;
@@ -41,16 +49,30 @@ export interface AirlockStore {
   approvalQueue: AmbientTask[];
   ambiguousQueue: AmbientTask[];
   selectedAmbientTaskId: string;
+  selectedRunId: string;
   promotionCandidates: PromotionCandidate[];
-  agentLogs: Array<{ taskId: string; sessionId: string; message: string; timestamp: string }>;
+  agentLogs: Array<{
+    taskId: string;
+    sessionId: string;
+    message: string;
+    timestamp: string;
+  }>;
   auditLogEntries: AuditLogEntry[];
-  escalations: Array<{ taskId: string; reason: string; severity: "info" | "warning" | "critical"; timestamp: string }>;
+  escalations: Array<{
+    taskId: string;
+    reason: string;
+    severity: "info" | "warning" | "critical";
+    timestamp: string;
+  }>;
   usageSummary: UsageSummary | null;
   setTasks: (tasks: TaskMarkdown[]) => void;
   setAmbientTasks: (tasks: AmbientTask[]) => void;
-  setConnectorConfigurations: (configurations: ConnectorConfiguration[]) => void;
+  setConnectorConfigurations: (
+    configurations: ConnectorConfiguration[],
+  ) => void;
   setExecutorPackets: (packets: TaskPacket[]) => void;
   setExecutorResults: (results: ExecutorResult[]) => void;
+  setAmbientRuns: (runs: Run[]) => void;
   upsertConnectorConfiguration: (configuration: ConnectorConfiguration) => void;
   upsertAmbientTask: (task: AmbientTask) => void;
   setSnapshot: (snapshot: RuntimeSnapshot) => void;
@@ -68,10 +90,21 @@ export interface AirlockStore {
   setApprovalQueue: (tasks: AmbientTask[]) => void;
   setAmbiguousQueue: (tasks: AmbientTask[]) => void;
   setSelectedAmbientTaskId: (id: string) => void;
+  setSelectedRunId: (id: string) => void;
   setPromotionCandidates: (candidates: PromotionCandidate[]) => void;
-  addAgentLog: (log: { taskId: string; sessionId: string; message: string; timestamp: string }) => void;
+  addAgentLog: (log: {
+    taskId: string;
+    sessionId: string;
+    message: string;
+    timestamp: string;
+  }) => void;
   setAuditLogEntries: (entries: AuditLogEntry[]) => void;
-  addEscalation: (e: { taskId: string; reason: string; severity: string; timestamp: string }) => void;
+  addEscalation: (e: {
+    taskId: string;
+    reason: string;
+    severity: string;
+    timestamp: string;
+  }) => void;
   clearEscalations: () => void;
   setUsageSummary: (usage: UsageSummary) => void;
 }
@@ -82,6 +115,7 @@ export const useAirlockStore = create<AirlockStore>((set) => ({
   connectorConfigurations: [],
   executorPackets: [],
   executorResults: [],
+  ambientRuns: [],
   snapshot: null,
   triageQueue: [],
   heartbeat: null,
@@ -96,6 +130,7 @@ export const useAirlockStore = create<AirlockStore>((set) => ({
   approvalQueue: [],
   ambiguousQueue: [],
   selectedAmbientTaskId: "",
+  selectedRunId: "",
   promotionCandidates: [],
   agentLogs: [],
   auditLogEntries: [],
@@ -112,6 +147,7 @@ export const useAirlockStore = create<AirlockStore>((set) => ({
   setExecutorPackets: (executorPackets) => set({ executorPackets }),
 
   setExecutorResults: (executorResults) => set({ executorResults }),
+  setAmbientRuns: (ambientRuns) => set({ ambientRuns }),
 
   upsertConnectorConfiguration: (configuration) =>
     set((state) => {
@@ -134,7 +170,9 @@ export const useAirlockStore = create<AirlockStore>((set) => ({
 
   upsertAmbientTask: (task) =>
     set((state) => {
-      const existingIndex = state.ambientTasks.findIndex((t) => t.id === task.id);
+      const existingIndex = state.ambientTasks.findIndex(
+        (t) => t.id === task.id,
+      );
       if (existingIndex === -1) {
         return { ambientTasks: [...state.ambientTasks, task] };
       }
@@ -184,9 +222,9 @@ export const useAirlockStore = create<AirlockStore>((set) => ({
 
   setSelectedAmbientTaskId: (selectedAmbientTaskId) =>
     set({ selectedAmbientTaskId }),
+  setSelectedRunId: (selectedRunId) => set({ selectedRunId }),
 
-  setPromotionCandidates: (promotionCandidates) =>
-    set({ promotionCandidates }),
+  setPromotionCandidates: (promotionCandidates) => set({ promotionCandidates }),
 
   addAgentLog: (log) =>
     set((state) => {
