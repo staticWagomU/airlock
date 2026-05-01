@@ -2,11 +2,17 @@ import { createHash, randomUUID } from "node:crypto";
 import type {
   AmbientIntakeEvent,
   AmbientTask,
+  AmbientTaskKind,
   AmbientTaskSourceKind,
   Boundary,
   InboxEntry,
 } from "@airlock/shared";
-import { routeAmbientInput, type AmbientRoutingDecision } from "@airlock/shared";
+import {
+  type AmbientRoutingDecision,
+  inferAmbientTaskKindFromText,
+  routeAmbientInput,
+  stripAmbientTaskKindTags,
+} from "@airlock/shared";
 
 function stripBoundaryTags(text: string): string {
   return text
@@ -44,6 +50,7 @@ export interface AmbientTaskIngestOptions {
   accountId?: string;
   workspaceId?: string;
   sourceIdPrefix?: string;
+  taskKind?: AmbientTaskKind;
   capturedAt?: string;
 }
 
@@ -64,6 +71,7 @@ export function createAmbientIntakeEventFromInboxEntry(
     accountId: options.accountId,
     workspaceId: options.workspaceId,
     boundaryHint: options.boundaryHint,
+    taskKind: options.taskKind,
     capturedAt: options.capturedAt ?? new Date().toISOString(),
   };
 }
@@ -79,9 +87,13 @@ export function ingestAmbientTaskFromIntakeEvent(
     boundaryHint: event.boundaryHint,
   });
   const now = event.capturedAt;
-  const normalizedText = stripBoundaryTags(event.description || event.rawText);
+  const normalizedText = stripAmbientTaskKindTags(
+    stripBoundaryTags(event.description || event.rawText),
+  );
   const sourceIdPrefix = event.sourceRef ?? "intake";
-  const taskId = stableTaskId(event.rawText || `${normalizedText}:${randomUUID()}`);
+  const taskId = stableTaskId(
+    event.rawText || `${normalizedText}:${randomUUID()}`,
+  );
   const title = summarizeText(normalizedText);
   const needsReview = routing.boundary === "ambiguous";
   const sourceKind: AmbientTaskSourceKind = event.sourceKind;
@@ -90,7 +102,10 @@ export function ingestAmbientTaskFromIntakeEvent(
     routing,
     task: {
       id: taskId,
-      kind: "coding",
+      kind: inferAmbientTaskKindFromText(
+        event.description || event.rawText,
+        event.taskKind,
+      ),
       boundary: routing.boundary,
       source: {
         kind: sourceKind,
@@ -162,6 +177,7 @@ export function ingestAmbientTasksFromText(
         accountId: options.accountId,
         workspaceId: options.workspaceId,
         boundaryHint: options.boundaryHint,
+        taskKind: options.taskKind,
         capturedAt: options.capturedAt ?? new Date().toISOString(),
       }),
     );

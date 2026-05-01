@@ -1,11 +1,13 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  type AmbientTaskKind,
   type Boundary,
   boundarySchema,
   type ExecutorKind,
   executorKindSchema,
   type InboxEntry,
+  parseAmbientTaskKindHint,
   parseInboxLine,
 } from "@airlock/shared";
 import * as yaml from "js-yaml";
@@ -14,6 +16,7 @@ import { splitFrontMatter } from "./workflow-loader.js";
 export type ObsidianInboxNoteHints = {
   source?: string;
   boundaryHint?: Boundary;
+  taskKind?: AmbientTaskKind;
   executorKind?: ExecutorKind;
   repo?: string;
   branch?: string;
@@ -180,6 +183,12 @@ function parseObsidianInboxHints(
     ),
     repo: optionalString(frontMatter.repo),
     source: optionalString(frontMatter.source),
+    taskKind: parseAmbientTaskKindHint(
+      frontMatter.task_kind ??
+        frontMatter.kind ??
+        frontMatter.airlock_kind ??
+        frontMatter.harness,
+    ),
     title: optionalString(frontMatter.title),
   };
 }

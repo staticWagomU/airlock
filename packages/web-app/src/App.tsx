@@ -1,5 +1,6 @@
 import type {
   AmbientControlPlaneSnapshot,
+  AmbientTaskKind,
   Boundary,
   ConnectorCapabilityMode,
   ConnectorConfiguration,
@@ -161,6 +162,8 @@ export function App() {
     "email" | "slack" | "calendar" | "line_works" | null
   >(null);
   const [mobileCaptureText, setMobileCaptureText] = useState("");
+  const [mobileTaskKind, setMobileTaskKind] =
+    useState<AmbientTaskKind>("coding");
   const [mobileResumePrompt, setMobileResumePrompt] = useState("");
   const [mobileExecutorKind, setMobileExecutorKind] =
     useState<ExecutorKind>("ssh-pc");
@@ -457,10 +460,14 @@ export function App() {
     setDispatchRelatedLinks(selectedTask.enrichment.relatedLinks.join("\n"));
   }, [ambientTasks, selectedDispatchTaskId]);
 
-  async function handleQuickCapture(input: string, boundary: Boundary) {
+  async function handleQuickCapture(
+    input: string,
+    boundary: Boundary,
+    kind: AmbientTaskKind = "coding",
+  ) {
     const airlockBridge = getAirlockBridge();
-    if (!airlockBridge?.ingestTextCapture) {
-      await apiClient.ingestAmbientTasks({ input, boundary });
+    if (!airlockBridge?.ingestTextCapture || kind !== "coding") {
+      await apiClient.ingestAmbientTasks({ input, boundary, kind });
       const snapshot =
         await apiClient.fetchAmbientControlPlane(selectedBoundary);
       applyLocalControlPlaneSnapshot(snapshot);
@@ -589,7 +596,7 @@ export function App() {
   async function handleMobileCapture() {
     const input = mobileCaptureText.trim();
     if (!input) return;
-    await handleQuickCapture(input, selectedBoundary);
+    await handleQuickCapture(input, selectedBoundary, mobileTaskKind);
     setMobileCaptureText("");
     await refreshMobileData();
   }
@@ -811,6 +818,16 @@ export function App() {
               value={mobileCaptureText}
               onChange={(event) => setMobileCaptureText(event.target.value)}
             />
+            <select
+              className="w-full rounded-md border border-[#E5E7EB] bg-white px-3 py-2 text-sm"
+              value={mobileTaskKind}
+              onChange={(event) =>
+                setMobileTaskKind(event.target.value as AmbientTaskKind)
+              }
+            >
+              <option value="coding">Coding</option>
+              <option value="harness">Harness</option>
+            </select>
             <button
               type="button"
               className="w-full rounded-md bg-[#93B5E1] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"

@@ -153,6 +153,7 @@ describe("parseObsidianInboxNote", () => {
         "---",
         "source: obsidian-mobile",
         "boundary: work",
+        "task_kind: harness",
         "executor_kind: ssh-pc",
         "repo: git@github.com:staticWagomU/airlock.git",
         "branch: agent/inbox-1",
@@ -176,6 +177,7 @@ describe("parseObsidianInboxNote", () => {
       executorKind: "ssh-pc",
       repo: "git@github.com:staticWagomU/airlock.git",
       source: "obsidian-mobile",
+      taskKind: "harness",
       title: "Fix mobile bug",
     });
   });

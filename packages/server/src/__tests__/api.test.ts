@@ -1007,6 +1007,33 @@ describe("API", () => {
       expect(body.tasks[0].source.kind).toBe("line_works");
     });
 
+    it("should accept explicit harness kind for ambient ingest", async () => {
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn(),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn(),
+        saveLongTermMemory: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/tasks/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: "Improve Airlock harness checks",
+          boundary: "private",
+          kind: "harness",
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.tasks[0].kind).toBe("harness");
+    });
+
     it("should reject invalid ambient ingest payloads", async () => {
       const ambientStore = {
         listTasks: vi.fn(),

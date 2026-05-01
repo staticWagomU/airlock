@@ -1,16 +1,19 @@
 import { z } from "zod";
-import type { Boundary } from "./boundary.js";
-import { boundarySchema } from "./boundary.js";
 import {
   longTermMemoryKindSchema,
   shortTermMemoryKindSchema,
 } from "./ambient-memory.js";
-import { ambientTaskSourceKindSchema } from "./ambient-task.js";
+import {
+  ambientTaskKindSchema,
+  ambientTaskSourceKindSchema,
+} from "./ambient-task.js";
+import type { Boundary } from "./boundary.js";
+import { boundarySchema } from "./boundary.js";
+import type { TaskMarkdown } from "./task-markdown.js";
+import { taskMarkdownSchema } from "./task-markdown.js";
 import { executionTargetSchema } from "./task-packet.js";
 import type { TaskMode } from "./task-state.js";
 import { taskModeSchema } from "./task-state.js";
-import type { TaskMarkdown } from "./task-markdown.js";
-import { taskMarkdownSchema } from "./task-markdown.js";
 
 export interface TaskListResponse {
   tasks: TaskMarkdown[];
@@ -71,6 +74,7 @@ export const retryRequestSchema = z.object({
 export interface AmbientIngestRequest {
   input: string;
   boundary?: Boundary;
+  kind?: z.infer<typeof ambientTaskKindSchema>;
   connector?: z.infer<typeof ambientTaskSourceKindSchema>;
   accountId?: string;
   workspaceId?: string;
@@ -79,6 +83,7 @@ export interface AmbientIngestRequest {
 export const ambientIngestRequestSchema = z.object({
   input: z.string().min(1),
   boundary: boundarySchema.optional(),
+  kind: ambientTaskKindSchema.optional(),
   connector: ambientTaskSourceKindSchema.optional(),
   accountId: z.string().min(1).optional(),
   workspaceId: z.string().min(1).optional(),
@@ -99,7 +104,11 @@ export const ambientCreateShortTermMemoryRequestSchema = z.object({
   content: z.string().min(1),
   sourceRefs: z.array(z.string()).optional(),
   taskId: z.string().min(1).optional(),
-  ttlHours: z.number().positive().max(24 * 30).optional(),
+  ttlHours: z
+    .number()
+    .positive()
+    .max(24 * 30)
+    .optional(),
 });
 
 export interface AmbientPromoteMemoryRequest {

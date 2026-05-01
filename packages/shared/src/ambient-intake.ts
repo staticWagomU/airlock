@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { ambientTaskSourceKindSchema } from "./ambient-task.js";
+import {
+  ambientTaskKindSchema,
+  ambientTaskSourceKindSchema,
+} from "./ambient-task.js";
 import { boundarySchema } from "./boundary.js";
 
 export const ambientIntakeEventSchema = z.object({
@@ -10,6 +13,7 @@ export const ambientIntakeEventSchema = z.object({
   accountId: z.string().min(1).optional(),
   workspaceId: z.string().min(1).optional(),
   boundaryHint: boundarySchema.optional(),
+  taskKind: ambientTaskKindSchema.optional(),
   capturedAt: z.string().datetime(),
 });
 export type AmbientIntakeEvent = z.infer<typeof ambientIntakeEventSchema>;

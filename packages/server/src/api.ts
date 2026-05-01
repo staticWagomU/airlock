@@ -845,6 +845,7 @@ export function createApp(deps: ApiDeps): Hono {
 
       const ingested = ingestAmbientTasksFromText(parsed.data.input, {
         boundaryHint: parsed.data.boundary,
+        taskKind: parsed.data.kind,
         connector: parsed.data.connector,
         accountId: parsed.data.accountId,
         workspaceId: parsed.data.workspaceId,

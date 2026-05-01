@@ -21,6 +21,8 @@ export const AMBIENT_TASK_KINDS = ["coding", "harness"] as const;
 export const ambientTaskKindSchema = z.enum(AMBIENT_TASK_KINDS);
 export type AmbientTaskKind = z.infer<typeof ambientTaskKindSchema>;
 
+const TASK_KIND_TAGS = ["@coding", "@harness", "agent:harness"] as const;
+
 export const ambientTaskStateKindSchema = z.enum([
   "new",
   "enriched",
@@ -193,6 +195,51 @@ export function normalizeAmbientTask(
   raw: Omit<AmbientTask, "kind"> & { kind?: AmbientTaskKind },
 ): AmbientTask {
   return raw.kind ? (raw as AmbientTask) : { ...raw, kind: "coding" };
+}
+
+export function parseAmbientTaskKindHint(
+  value: unknown,
+): AmbientTaskKind | undefined {
+  if (typeof value === "boolean") return value ? "harness" : undefined;
+  if (typeof value !== "string") return undefined;
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "coding") return "coding";
+  if (
+    normalized === "harness" ||
+    normalized === "agent:harness" ||
+    normalized === "airlock-harness"
+  ) {
+    return "harness";
+  }
+  return undefined;
+}
+
+export function inferAmbientTaskKindFromText(
+  text: string,
+  explicitHint?: unknown,
+): AmbientTaskKind {
+  const explicit = parseAmbientTaskKindHint(explicitHint);
+  if (explicit) return explicit;
+
+  const normalized = text.toLowerCase();
+  if (/(^|\s)(@harness|agent:harness)(\s|$)/i.test(normalized)) {
+    return "harness";
+  }
+  return "coding";
+}
+
+export function stripAmbientTaskKindTags(text: string): string {
+  return TASK_KIND_TAGS.reduce(
+    (next, tag) => next.replace(new RegExp(escapeRegExp(tag), "gi"), ""),
+    text,
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function deriveAmbientTaskDispatchPreference(

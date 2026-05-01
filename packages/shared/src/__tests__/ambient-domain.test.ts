@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
+import {
+  longTermMemoryEntrySchema,
+  shortTermMemoryEntrySchema,
+} from "../ambient-memory.js";
 import { actionPolicyRuleSchema } from "../ambient-policy.js";
-import { longTermMemoryEntrySchema, shortTermMemoryEntrySchema } from "../ambient-memory.js";
 import {
   ambientTaskSchema,
   deriveAmbientTaskDispatchPreference,
   deriveAmbientTaskExecutionTarget,
+  inferAmbientTaskKindFromText,
   normalizeAmbientTask,
+  parseAmbientTaskKindHint,
+  stripAmbientTaskKindTags,
 } from "../ambient-task.js";
 import { boundarySchema } from "../boundary.js";
 import { connectorCapabilitySchema } from "../connector-capability.js";
@@ -369,9 +375,9 @@ describe("Ambient domain schemas", () => {
     );
 
     expect(issues.length).toBeGreaterThan(0);
-    expect(issues.some((issue) => issue.field === "permissions.filesystem")).toBe(
-      true,
-    );
+    expect(
+      issues.some((issue) => issue.field === "permissions.filesystem"),
+    ).toBe(true);
   });
 
   it("accepts AmbientTask with optional classification field", () => {
@@ -619,6 +625,17 @@ describe("Ambient domain schemas", () => {
     };
 
     expect(normalizeAmbientTask(harness).kind).toBe("harness");
+  });
+
+  it("parses task kind hints from aliases and text tags", () => {
+    expect(parseAmbientTaskKindHint("agent:harness")).toBe("harness");
+    expect(parseAmbientTaskKindHint(true)).toBe("harness");
+    expect(inferAmbientTaskKindFromText("Improve Airlock @harness")).toBe(
+      "harness",
+    );
+    expect(stripAmbientTaskKindTags("Improve Airlock @harness")).toBe(
+      "Improve Airlock",
+    );
   });
 
   it("rejects unknown AmbientTask.kind", () => {

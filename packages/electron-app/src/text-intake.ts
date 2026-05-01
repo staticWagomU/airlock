@@ -1,7 +1,12 @@
-import type { AmbientTask, Boundary } from "@airlock/shared";
+import type { AmbientTask, AmbientTaskKind, Boundary } from "@airlock/shared";
+import {
+  inferAmbientTaskKindFromText,
+  stripAmbientTaskKindTags,
+} from "@airlock/shared";
 
 export interface CaptureTextOptions {
   boundary: Boundary;
+  taskKind?: AmbientTaskKind;
   sourceIdPrefix?: string;
   capturedAt?: string;
 }
@@ -37,15 +42,18 @@ export function createAmbientTaskFromText(
   text: string,
   options: CaptureTextOptions,
 ): AmbientTask {
-  const normalized = normalizeLine(stripBoundaryTags(text));
+  const normalized = normalizeLine(
+    stripAmbientTaskKindTags(stripBoundaryTags(text)),
+  );
   const now = options.capturedAt ?? new Date().toISOString();
-  const title = normalized.length > 80 ? `${normalized.slice(0, 77)}...` : normalized;
+  const title =
+    normalized.length > 80 ? `${normalized.slice(0, 77)}...` : normalized;
   const sourceIdPrefix = options.sourceIdPrefix ?? "text";
   const idSuffix = Math.random().toString(36).slice(2, 10);
 
   return {
     id: `ambient-${idSuffix}`,
-    kind: "coding",
+    kind: inferAmbientTaskKindFromText(text, options.taskKind),
     boundary: options.boundary,
     source: {
       kind: "todo_text",
@@ -58,7 +66,8 @@ export function createAmbientTaskFromText(
     },
     state: {
       kind: "new",
-      approvalStatus: options.boundary === "ambiguous" ? "needs_review" : "auto",
+      approvalStatus:
+        options.boundary === "ambiguous" ? "needs_review" : "auto",
     },
     enrichment: {
       summary: normalized,
@@ -94,4 +103,3 @@ export function ingestCaptureText(
     });
   });
 }
-

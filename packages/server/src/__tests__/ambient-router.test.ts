@@ -44,6 +44,25 @@ describe("ambient-router", () => {
     );
   });
 
+  it("maps text harness tags to harness task kind and strips the tag", () => {
+    const { task } = ingestAmbientTaskFromInboxEntry({
+      description: "Improve Airlock policy @harness @work",
+      raw: "Improve Airlock policy @harness @work",
+    });
+
+    expect(task.kind).toBe("harness");
+    expect(task.original.text).toBe("Improve Airlock policy");
+  });
+
+  it("uses explicit task kind hints for manual ingest", () => {
+    const [result] = ingestAmbientTasksFromText("Improve Airlock itself", {
+      boundaryHint: "private",
+      taskKind: "harness",
+    });
+
+    expect(result?.task.kind).toBe("harness");
+  });
+
   it("routes based on connector/account metadata when no explicit boundary exists", () => {
     const { task, routing } = ingestAmbientTaskFromInboxEntry(
       {

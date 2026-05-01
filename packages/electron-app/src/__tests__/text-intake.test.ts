@@ -34,6 +34,17 @@ describe("text-intake", () => {
     expect(task.source.sourceId.startsWith("test:")).toBe(true);
   });
 
+  it("maps harness text tags to harness task kind", () => {
+    const task = createAmbientTaskFromText("Improve Airlock @harness @work", {
+      boundary: "work",
+      sourceIdPrefix: "test",
+      capturedAt: "2026-04-03T00:00:00Z",
+    });
+
+    expect(task.kind).toBe("harness");
+    expect(task.original.text).toBe("Improve Airlock");
+  });
+
   it("ingests multiline capture with inferred boundaries", () => {
     const tasks = ingestCaptureText(
       "Reply to team @work\nBuy groceries @private",
@@ -49,4 +60,3 @@ describe("text-intake", () => {
     expect(tasks[1]?.boundary).toBe("private");
   });
 });
-
