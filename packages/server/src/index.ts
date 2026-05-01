@@ -227,6 +227,11 @@ export {
 export { buildTaskUserContentBlock, PromptBuilder } from "./prompt-builder.js";
 export type { ReconciliationDeps } from "./reconciliation-engine.js";
 export { ReconciliationEngine } from "./reconciliation-engine.js";
+export {
+  composeResumePrompt,
+  type ResumeAttemptSummary,
+  type ResumePromptInput,
+} from "./resume-prompt-composer.js";
 export type { RetryManagerDeps } from "./retry-manager.js";
 export { RetryManager } from "./retry-manager.js";
 export {
