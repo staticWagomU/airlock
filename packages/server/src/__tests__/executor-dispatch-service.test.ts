@@ -7,7 +7,10 @@ import type {
   TaskPacket,
 } from "@airlock/shared";
 import { describe, expect, it } from "vitest";
-import { ExecutorDispatchService } from "../executor-dispatch-service.js";
+import {
+  ExecutorDispatchService,
+  sanitizeExecutorEnvironment,
+} from "../executor-dispatch-service.js";
 import { ExecutorRegistry } from "../executor-registry.js";
 
 describe("ExecutorDispatchService", () => {
@@ -58,6 +61,44 @@ describe("ExecutorDispatchService", () => {
       ok: false,
       reason: "executor not registered: sprites",
     });
+  });
+
+  it("does not pass connector tokens or raw communication history to remote executors", async () => {
+    const seen: ExecutorStartRequest[] = [];
+    const registry = new ExecutorRegistry();
+    registry.register({
+      allowedBoundaries: ["private"],
+      executor: mockExecutor("sprites", seen),
+    });
+
+    const service = new ExecutorDispatchService({ registry });
+    await service.dispatch({
+      environment: {
+        AIRLOCK_SAFE_FLAG: "1",
+        GMAIL_ACCESS_TOKEN: "gmail-token",
+        OPENAI_API_KEY: "model-key",
+        RAW_COMMUNICATION_HISTORY: "private thread",
+        SLACK_BOT_TOKEN: "slack-token",
+      },
+      executorKind: "sprites",
+      limits: { maxTurns: 40, stallTimeoutMs: 0, timeoutMs: 1000 },
+      packet: packet(),
+      runId: "run_1",
+      workspacePolicy: "fresh",
+    });
+
+    expect(seen[0]?.environment).toEqual({
+      AIRLOCK_SAFE_FLAG: "1",
+      OPENAI_API_KEY: "model-key",
+    });
+  });
+
+  it("keeps local executor environment unchanged", () => {
+    expect(
+      sanitizeExecutorEnvironment("local-process", {
+        GMAIL_ACCESS_TOKEN: "gmail-token",
+      }),
+    ).toEqual({ GMAIL_ACCESS_TOKEN: "gmail-token" });
   });
 });
 

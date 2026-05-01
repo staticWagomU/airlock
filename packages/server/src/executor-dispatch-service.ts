@@ -61,9 +61,55 @@ function toStartRequestOptions(
   request: ExecutorDispatchRequest,
 ): BuildExecutorStartRequestOptions {
   return {
-    environment: request.environment,
+    environment: sanitizeExecutorEnvironment(
+      request.executorKind,
+      request.environment ?? {},
+    ),
     limits: request.limits,
     runId: request.runId,
     workspacePolicy: request.workspacePolicy,
   };
+}
+
+export function sanitizeExecutorEnvironment(
+  executorKind: ExecutorKind,
+  environment: Record<string, string>,
+): Record<string, string> {
+  if (!isRemoteExecutorKind(executorKind)) return { ...environment };
+
+  return Object.fromEntries(
+    Object.entries(environment).filter(
+      ([key]) => !isConnectorSecretEnvKey(key),
+    ),
+  );
+}
+
+function isRemoteExecutorKind(executorKind: ExecutorKind): boolean {
+  return ["ssh-pc", "exe-dev", "sprites"].includes(executorKind);
+}
+
+function isConnectorSecretEnvKey(key: string): boolean {
+  const normalized = key.toUpperCase();
+  if (normalized === "RAW_COMMUNICATION_HISTORY") return true;
+  const connectorHints = [
+    "CONNECTOR",
+    "GMAIL",
+    "GOOGLE_CALENDAR",
+    "CALENDAR",
+    "LINE_WORKS",
+    "SLACK",
+  ];
+  const secretHints = [
+    "ACCESS_TOKEN",
+    "AUTH_TOKEN",
+    "CREDENTIAL",
+    "OAUTH",
+    "REFRESH_TOKEN",
+    "SECRET",
+    "TOKEN",
+  ];
+  return (
+    connectorHints.some((hint) => normalized.includes(hint)) &&
+    secretHints.some((hint) => normalized.includes(hint))
+  );
 }

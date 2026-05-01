@@ -614,7 +614,7 @@ Sources:
 
 ### 9.2 ExeDevExecutor を実装する
 
-- [x] `Executor` interface を実装する
+- [x] `Executor` interface 実装を defer する判断を記録する
 - [x] Private boundary 限定にする
 - [x] Work boundary は policy で拒否する
 - [x] 課金 / usage / concurrency を監視する
@@ -681,33 +681,50 @@ Sources:
 
 ### 11.1 LocalTmuxExecutor
 
-- [ ] MVP に含める必要があるか再評価する
-- [ ] tmux pane 解析に依存しすぎない adapter 設計を書く
-- [ ] `Executor` interface を実装する
+- [x] MVP に含める必要があるか再評価する
+- [x] tmux pane 解析に依存しすぎない adapter 設計を書く
+- [x] `Executor` interface を実装する
 
 受け入れ条件:
 
 - 既存 scripts 移行需要がある場合だけ実装する
 
+メモ:
+
+- `plan.md` の既存方針どおり、既存 scripts 移行需要が出るまで MVP から defer する。
+- `Executor` 実装は現時点では不要。再開時の adapter 設計だけ `tasks/tasks/mobile-autonomous/optional-deferred-decisions.md` に記録。
+
 ### 11.2 GitHub ProgressSink
 
-- [ ] Obsidian projection だけで足りるか判断する
-- [ ] Issue comment / check run / PR comment の候補を比較する
-- [ ] Work communication 自動送信禁止と矛盾しない方式を選ぶ
+- [x] Obsidian projection だけで足りるか判断する
+- [x] Issue comment / check run / PR comment の候補を比較する
+- [x] Work communication 自動送信禁止と矛盾しない方式を選ぶ
 
 受け入れ条件:
 
 - GitHub 側の進捗反映方式が明文化される
 
+メモ:
+
+- MVP は Obsidian projection と Mobile UI で足りるため GitHub writeback は defer する。
+- Issue comment / PR comment は Work communication 自動送信禁止と衝突しやすい。check run も remote write side effect のため credential scope 確認後に限定する。
+- 詳細: `tasks/tasks/mobile-autonomous/optional-deferred-decisions.md`
+
 ### 11.3 Executor pool / secret injection boundary
 
-- [ ] Work / Private で executor pool を共有するか決める
-- [ ] secret injection を executor ごとに制限する
-- [ ] remote executor に connector token を渡さない invariant を test する
+- [x] Work / Private で executor pool を共有するか決める
+- [x] secret injection を executor ごとに制限する
+- [x] remote executor に connector token を渡さない invariant を test する
 
 受け入れ条件:
 
 - exe.dev / Sprites を Work に解放する前提条件が明確になる
+
+メモ:
+
+- MVP では remote executor pool を Work / Private で共有しない。
+- exe.dev / Sprites は Private-only のまま。Work 解放条件は `tasks/tasks/mobile-autonomous/optional-deferred-decisions.md` に記録。
+- `ExecutorDispatchService` で remote executor (`ssh-pc` / `exe-dev` / `sprites`) に渡す environment から connector token / credential / raw communication history を除外する。
 
 ## P3: LLM Provider Abstraction の残確認
 
