@@ -276,9 +276,15 @@ Sources:
 
 ### 4.1 GitHub connector の現状確認
 
-- [ ] GitHub Issue source / credential / polling 実装の有無を確認する
-- [ ] なければ GitHub Issue connector を追加する
-- [ ] `agent:ready` label polling の最小 API を決める
+- [x] GitHub Issue source / credential / polling 実装の有無を確認する
+- [x] なければ GitHub Issue connector を追加する
+- [x] `agent:ready` label polling の最小 API を決める
+
+メモ:
+
+- `GitHubIssueSource.listReadyIssues` を追加。repo ごとに `agent:ready` の open Issue を列挙し、Pull Request は除外する。
+- GitHub credential は `AIRLOCK_GITHUB_TOKEN` / 任意 `AIRLOCK_GITHUB_API_BASE` から `github-primary` として登録する。
+- ここで完了したのは source / credential / list API まで。常駐 polling service と queue 投入は 4.2 以降で実装する。
 
 受け入れ条件:
 
@@ -286,11 +292,17 @@ Sources:
 
 ### 4.2 label → task / executor / policy mapping を実装する
 
-- [ ] `agent:ready` を task intake trigger にする
-- [ ] `agent:harness` を `kind: harness` に map する
-- [ ] `agent:high-risk` を自動実行不可にする
-- [ ] executor 指定 label を定義する
-- [ ] Work / Private / Ambiguous の境界決定ルールを定義する
+- [x] `agent:ready` を task intake trigger にする
+- [x] `agent:harness` を `kind: harness` に map する
+- [x] `agent:high-risk` を自動実行不可にする
+- [x] executor 指定 label を定義する
+- [x] Work / Private / Ambiguous の境界決定ルールを定義する
+
+メモ:
+
+- `mapGitHubIssueLabels` を追加。`agent:ready`、`agent:harness`、`agent:high-risk`、`agent:work`、`agent:private`、`agent:executor:*` を task/executor/policy mapping に正規化する。
+- boundary label がなければ `ambiguous` とし、approval は `needs_review` にする。
+- high-risk は `needs_review` と blocked reason に落とす。ここでは queue 保存前の mapping までで、ready Issue の AmbientTask 保存は未実装。
 
 受け入れ条件:
 
