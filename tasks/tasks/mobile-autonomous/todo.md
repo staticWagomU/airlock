@@ -468,8 +468,8 @@ Sources:
 - [x] task 投入 API
 - [x] run 一覧 API
 - [x] run detail API
-- [ ] stop API
-- [ ] resume API
+- [x] stop API
+- [x] resume API
 - [ ] executor 変更 API
 - [ ] blocker 確認 API
 - [ ] Obsidian / GitHub / PR / workspace link API
@@ -479,6 +479,7 @@ Sources:
 - task 投入 API は既存 `/api/v1/ambient/tasks/ingest` で実装済み。
 - `/api/v1/ambient/runs?boundary=...` と `/api/v1/ambient/runs?taskId=...` を追加。
 - `/api/v1/ambient/runs/:id?boundary=...` を追加。
+- `/api/v1/ambient/runs/:id/stop` と `/api/v1/ambient/runs/:id/resume` を追加。ExecutorRegistry 経由で executor 操作し、RunStore state を更新する。
 
 受け入れ条件:
 
