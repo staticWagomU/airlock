@@ -8,6 +8,7 @@ import {
   applyRunTransition,
   boundarySchema,
   connectorConfigurationSchema,
+  executorKindSchema,
   executorResultSchema,
   type MemoryStore,
   reassignRequestSchema,
@@ -99,6 +100,9 @@ export function createApp(deps: ApiDeps): Hono {
   });
   const ambientRunResumeRequestSchema = z.object({
     prompt: z.string().min(1),
+  });
+  const ambientRunExecutorRequestSchema = z.object({
+    executorKind: executorKindSchema,
   });
 
   const buildAmbientControlPlaneSnapshot = (
@@ -688,6 +692,69 @@ export function createApp(deps: ApiDeps): Hono {
       const resumed = applyRunTransition(run, "recovering");
       await deps.runStore.update(boundary, resumed);
       return c.json({ ok: true, run: resumed });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      return c.json({ error: message, status: 400 }, 400);
+    }
+  });
+
+  app.post("/api/v1/ambient/runs/:id/executor", async (c) => {
+    if (!deps.runStore || !deps.executorRegistry) {
+      return c.json(
+        {
+          error: "Run executor change dependencies not configured",
+          status: 404,
+        },
+        404,
+      );
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+    const boundary = boundaryResult.value ?? "work";
+
+    try {
+      const body = await c.req.json();
+      const parsed = ambientRunExecutorRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          { error: "Invalid ambient run executor request", status: 400 },
+          400,
+        );
+      }
+
+      const run = await deps.runStore.get(boundary, c.req.param("id"));
+      if (!run) {
+        return c.json({ error: "Ambient run not found", status: 404 }, 404);
+      }
+      if (run.state === "running" || run.state === "preparing") {
+        return c.json(
+          {
+            error:
+              "Executor can only be changed before dispatch or after the run stops",
+            status: 400,
+          },
+          400,
+        );
+      }
+
+      const resolved = deps.executorRegistry.resolve({
+        boundary,
+        kind: parsed.data.executorKind,
+      });
+      if (!resolved.ok) {
+        return c.json({ error: resolved.reason, status: 400 }, 400);
+      }
+
+      const updated = {
+        ...run,
+        executorKind: parsed.data.executorKind,
+        updatedAt: new Date().toISOString(),
+      };
+      await deps.runStore.update(boundary, updated);
+      return c.json({ ok: true, run: updated });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       return c.json({ error: message, status: 400 }, 400);

@@ -1403,6 +1403,68 @@ describe("API", () => {
         state: "recovering",
       });
     });
+
+    it("changes ambient run executor when run is not active", async () => {
+      const queuedRun: Run = {
+        ...sampleRun,
+        executorKind: "ssh-pc",
+        state: "queued",
+      };
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(queuedRun),
+        update: vi.fn().mockResolvedValue(undefined),
+      };
+      const executorRegistry = {
+        resolve: vi.fn().mockReturnValue({
+          executor: {},
+          ok: true,
+        }),
+      };
+      const app = createApp({ ...deps, executorRegistry, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs/run-1/executor?boundary=work",
+        {
+          body: JSON.stringify({ executorKind: "local-process" }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+
+      expect(res.status).toBe(200);
+      expect(executorRegistry.resolve).toHaveBeenCalledWith({
+        boundary: "work",
+        kind: "local-process",
+      });
+      expect(runStore.update.mock.calls[0][1]).toMatchObject({
+        executorKind: "local-process",
+      });
+    });
+
+    it("rejects executor changes while run is active", async () => {
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(sampleRun),
+        update: vi.fn(),
+      };
+      const executorRegistry = { resolve: vi.fn() };
+      const app = createApp({ ...deps, executorRegistry, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs/run-1/executor?boundary=work",
+        {
+          body: JSON.stringify({ executorKind: "local-process" }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+
+      expect(res.status).toBe(400);
+      expect(runStore.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("GET /api/v1/ambient/memory/*", () => {
