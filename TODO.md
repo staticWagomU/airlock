@@ -25,38 +25,38 @@
 - `TaskPacket` に executionProfileRef / credentialScopeRef をオプショナルで追加済み
 - connector / LLM credential は env resolver 中心で、profile-aware な `CredentialScope` にはなっていない
 
-## Remaining Work
+## Completion Summary
 
-`ambient-agent-runtime-spec.md` の要求に基づいて分類。
+`ambient-agent-runtime-spec.md` の要求に基づく当初分類と現在の扱い。
 
-### A. spec が明確に要求している（実装必須）
+### A. spec が明確に要求している（完了済み）
 
 spec の中核価値（§2.1）と設計原則（§3）に直結するもの。
 
-- 境界（Work/Private/Ambiguous）の視覚的表示 — §6.4 分離要件
-- Ambiguous タスクのレビューワークフロー — §4.2 Ambiguous Desk の責務
-- Enrichment / Evidence の表示 — §10.1 タスクデータモデル、§2.1 中核価値
-- Long-term メモリ昇格の承認 UI — §11.4 昇格条件「ユーザー確認」
-- 抽象化レイヤの導入 — §16 抽象化方針
+- 完了: 境界（Work/Private/Ambiguous）の視覚的表示 — §6.4 分離要件
+- 完了: Ambiguous タスクのレビューワークフロー — §4.2 Ambiguous Desk の責務
+- 完了: Enrichment / Evidence の表示 — §10.1 タスクデータモデル、§2.1 中核価値
+- 完了: Long-term メモリ昇格の承認 UI — §11.4 昇格条件「ユーザー確認」
+- 完了: 抽象化レイヤの導入 — §16 抽象化方針
 
-### B. spec に沿うが必須ではない（運用判断）
+### B. spec に沿うが必須ではない（完了または保留判断済み）
 
 spec の意図には合致するが、明示的な要求ではないもの。
 
-- Reconciliation Engine の Worker リカバリ — 耐障害性。spec §12 は実行能力を求めるが障害回復は規定なし
-- 境界別タスクフィルター — 便利だが spec は分離を求めるのみ
-- 実行監査ログ — §6.4 に監査ログの分離要件はあるが UI 閲覧は不要
-- Connector 認証フロー UI — 環境変数でも spec は満たせる。UX 改善
+- 完了: Reconciliation Engine の Worker リカバリ — 耐障害性。spec §12 は実行能力を求めるが障害回復は規定なし
+- 完了: 境界別タスクフィルター — 便利だが spec は分離を求めるのみ
+- 完了: 実行監査ログ — §6.4 に監査ログの分離要件はあるが UI 閲覧は不要
+- 保留: Connector 認証フロー UI — 環境変数でも spec は満たせる。UX 改善
 
-### C. spec のスコープ外（やらなくてよい）
+### C. spec のスコープ外（除外済み）
 
 spec に記載がない、または spec が意図的に未確定としている項目。
 
-- Worker ダッシュボード UI — spec はタスク・境界の UI を求めるが Worker インフラ監視は言及なし
-- Electron Worker モード統合 — spec §5.2 は「ローカル制御面」を求めるが Electron を Worker にすることは求めていない
-- Task Packet 可視化（Redaction プレビュー、Permission 表示）— spec §7.4 は物理的強制を求めるが表示は不要
-- AI Enrichment の高度化（LLM 要約、動的信頼度）— ヒューリスティクスでも spec は満たせる。信頼度しきい値は §18 で意図的に未確定
-- 運用・CLI（ランチャー、ヘルスチェック、バッチインポート）— spec に記述なし
+- 除外: Worker ダッシュボード UI — spec はタスク・境界の UI を求めるが Worker インフラ監視は言及なし
+- 除外: Electron Worker モード統合 — spec §5.2 は「ローカル制御面」を求めるが Electron を Worker にすることは求めていない
+- 除外: Task Packet 可視化（Redaction プレビュー、Permission 表示）— spec §7.4 は物理的強制を求めるが表示は不要
+- 除外: AI Enrichment の高度化（LLM 要約、動的信頼度）— ヒューリスティクスでも spec は満たせる。信頼度しきい値は §18 で意図的に未確定
+- 除外: 運用・CLI（ランチャー、ヘルスチェック、バッチインポート）— spec に記述なし
 
 ## 1. Connector Real Integration
 
