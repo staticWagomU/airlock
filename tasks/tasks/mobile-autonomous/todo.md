@@ -405,16 +405,21 @@ Sources:
 
 ### 6.2 resume prompt composer を追加する
 
-- [ ] task packet
-- [ ] latest Run note
-- [ ] git status
-- [ ] diff summary
-- [ ] log tail
-- [ ] validation result
-- [ ] stopped reason
-- [ ] attempt history
+- [x] task packet
+- [x] latest Run note
+- [x] git status
+- [x] diff summary
+- [x] log tail
+- [x] validation result
+- [x] stopped reason
+- [x] attempt history
 
 上記を入力にして、resume prompt を合成する。
+
+メモ:
+
+- `composeResumePrompt` を追加。再開に必要な context を明示入力だけから合成する。
+- Work / Private memory や connector credential は暗黙に参照せず、external communication は禁止文言として固定する。
 
 受け入れ条件:
 
