@@ -636,9 +636,18 @@ Sources:
 
 ### 10.1 Sprites.dev 操作面確認
 
-- [ ] API / CLI / SDK の利用可否を確認する
-- [ ] checkpoint / restore の実装単位を確認する
-- [ ] 課金 / concurrency / capability metadata を確認する
+- [x] API / CLI / SDK の利用可否を確認する
+- [x] checkpoint / restore の実装単位を確認する
+- [x] 課金 / concurrency / capability metadata を確認する
+
+メモ:
+
+- 公式 docs で REST/WebSocket API、`sprite` CLI、JavaScript SDK (`@fly/sprites`) を確認。bundled Node は v24.14.0 で SDK 要件の Node 24+ と一致する。
+- 実装は JavaScript SDK / API route を採用する。CLI はこの workspace で未インストールのため runtime 依存にしない。
+- Checkpoint は `POST /v1/sprites/{name}/checkpoint`、restore は `POST /v1/sprites/{name}/checkpoints/{checkpoint_id}/restore` で、いずれも streaming NDJSON progress を返す。
+- Sprites は Linux-only execution environment として扱い、macOS / iOS simulator / Xcode / AppleScript / local Keychain / desktop automation 依存 task は dispatch 前に拒否する。
+- machine-readable concurrency / quota / current usage endpoint は確認できないため、MVP は `maxConcurrentRuns` の config-backed guard と usage snapshot で保守的に扱う。
+- 詳細: `tasks/tasks/mobile-autonomous/step10-sprites-spike.md`
 
 受け入れ条件:
 
