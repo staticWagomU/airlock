@@ -203,6 +203,14 @@ export {
   type SshCommandRunnerOptions,
   type SshKnownHostsPolicy,
 } from "./ssh-command-runner.js";
+export {
+  SshRemoteWorkspaceManager,
+  validateBranchName,
+  validateRunId,
+  type RemoteWorkspaceCommandRunner,
+  type RemoteWorkspacePrepareRequest,
+  type RemoteWorkspacePrepareResult,
+} from "./ssh-remote-workspace-manager.js";
 export type {
   AgentExecutor,
   SubAgentManagerConfig,
