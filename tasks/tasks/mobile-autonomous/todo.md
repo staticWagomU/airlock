@@ -348,10 +348,16 @@ Sources:
 
 ### 5.1 Inbox note parser を追加する
 
-- [ ] `Agent/Inbox/*.md` を読む parser を追加する
-- [ ] front matter から source / boundary hint / executor hint / repo / branch を読む
-- [ ] body を元タスク本文として保持する
-- [ ] parse failure を Ambiguous に送る
+- [x] `Agent/Inbox/*.md` を読む parser を追加する
+- [x] front matter から source / boundary hint / executor hint / repo / branch を読む
+- [x] body を元タスク本文として保持する
+- [x] parse failure を Ambiguous に送る
+
+メモ:
+
+- `parseObsidianInboxNote` を追加。Markdown body を `InboxEntry.raw` / `description` として保持し、front matter は hints として分離する。
+- `boundary` / `boundary_hint`、`executor_kind` / `executor`、`repo`、`branch`、`source`、`title` を読む。
+- YAML parse failure は `ok: false` で返し、`boundaryHint: "ambiguous"` に落とす。ファイル監視・processed marker は 5.2 で扱う。
 
 受け入れ条件:
 
