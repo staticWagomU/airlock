@@ -104,6 +104,9 @@ export function createApp(deps: ApiDeps): Hono {
   const ambientRunExecutorRequestSchema = z.object({
     executorKind: executorKindSchema,
   });
+  const ambientRunBlockerAckRequestSchema = z.object({
+    reason: z.string().min(1).optional(),
+  });
 
   const buildAmbientControlPlaneSnapshot = (
     boundary: "work" | "private" | "ambiguous",
@@ -755,6 +758,53 @@ export function createApp(deps: ApiDeps): Hono {
       };
       await deps.runStore.update(boundary, updated);
       return c.json({ ok: true, run: updated });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      return c.json({ error: message, status: 400 }, 400);
+    }
+  });
+
+  app.post("/api/v1/ambient/runs/:id/blockers/ack", async (c) => {
+    if (!deps.runStore) {
+      return c.json({ error: "RunStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+    const boundary = boundaryResult.value ?? "work";
+
+    try {
+      const bodyText = await c.req.text();
+      const body =
+        bodyText.trim().length > 0 ? (JSON.parse(bodyText) as unknown) : {};
+      const parsed = ambientRunBlockerAckRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          { error: "Invalid ambient run blocker acknowledgement", status: 400 },
+          400,
+        );
+      }
+
+      const run = await deps.runStore.get(boundary, c.req.param("id"));
+      if (!run) {
+        return c.json({ error: "Ambient run not found", status: 404 }, 404);
+      }
+      if (run.state !== "blocked") {
+        return c.json(
+          { error: "Only blocked runs can acknowledge blockers", status: 400 },
+          400,
+        );
+      }
+
+      const reason = parsed.data.reason ?? "Blocker acknowledged by human";
+      const acknowledged = applyRunTransition(
+        { ...run, lastFailureReason: reason },
+        "cancelled",
+      );
+      await deps.runStore.update(boundary, acknowledged);
+      return c.json({ ok: true, run: acknowledged });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       return c.json({ error: message, status: 400 }, 400);

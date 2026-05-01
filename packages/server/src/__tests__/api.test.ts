@@ -1465,6 +1465,54 @@ describe("API", () => {
       expect(res.status).toBe(400);
       expect(runStore.update).not.toHaveBeenCalled();
     });
+
+    it("acknowledges blocked run blockers by cancelling the run", async () => {
+      const blockedRun: Run = {
+        ...sampleRun,
+        lastFailureReason: "Blocked after 3 attempts",
+        state: "blocked",
+      };
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(blockedRun),
+        update: vi.fn().mockResolvedValue(undefined),
+      };
+      const app = createApp({ ...deps, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs/run-1/blockers/ack?boundary=work",
+        {
+          body: JSON.stringify({ reason: "Reviewed on mobile" }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+
+      expect(res.status).toBe(200);
+      expect(runStore.update.mock.calls[0][1]).toMatchObject({
+        lastFailureReason: "Reviewed on mobile",
+        state: "cancelled",
+      });
+    });
+
+    it("rejects blocker acknowledgement for non-blocked runs", async () => {
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(sampleRun),
+        update: vi.fn(),
+      };
+      const app = createApp({ ...deps, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs/run-1/blockers/ack?boundary=work",
+        { method: "POST" },
+      );
+
+      expect(res.status).toBe(400);
+      expect(runStore.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("GET /api/v1/ambient/memory/*", () => {
