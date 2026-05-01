@@ -2,6 +2,7 @@ import { posix as path } from "node:path";
 import {
   applyRunTransition,
   type Executor,
+  type ExecutorKind,
   type ExecutorLogChunk,
   type ExecutorLogEntry,
   type ExecutorRunHandle,
@@ -22,6 +23,7 @@ import type { SshRemoteWorkspaceManager } from "./ssh-remote-workspace-manager.j
 
 export type SshPcExecutorOptions = {
   host: SshPcExecutorHostConfig;
+  kind?: Extract<ExecutorKind, "ssh-pc" | "exe-dev">;
   runStore: RunStore;
   progressSink: ProgressSink;
   commandRunner: Pick<SshCommandRunner, "run">;
@@ -47,7 +49,7 @@ type RemoteRunRecord = {
 };
 
 export class SshPcExecutor implements Executor {
-  readonly kind = "ssh-pc" as const;
+  readonly kind: Extract<ExecutorKind, "ssh-pc" | "exe-dev">;
 
   private readonly host: SshPcExecutorHostConfig;
   private readonly runStore: RunStore;
@@ -59,6 +61,7 @@ export class SshPcExecutor implements Executor {
   private readonly remoteRuns = new Map<string, RemoteRunRecord>();
 
   constructor(options: SshPcExecutorOptions) {
+    this.kind = options.kind ?? "ssh-pc";
     this.host = options.host;
     this.runStore = options.runStore;
     this.progressSink = options.progressSink;
@@ -96,7 +99,11 @@ export class SshPcExecutor implements Executor {
       await this.writePromptFile(files.promptPath, request.prompt);
       await this.startCodexProcess(files, workspace.workspacePath);
 
-      const handle = formatSshPcExecutorHandle(this.host.id, request.runId);
+      const handle = formatRemoteExecutorHandle(
+        this.kind,
+        this.host.id,
+        request.runId,
+      );
       const running = applyRunTransition(
         {
           ...preparing,
@@ -120,7 +127,7 @@ export class SshPcExecutor implements Executor {
       await this.progressSink.emit({
         emittedAt: running.updatedAt,
         entry: {
-          text: `ssh-pc run started on ${this.host.id}: ${workspace.workspacePath}`,
+          text: `${this.kind} run started on ${this.host.id}: ${workspace.workspacePath}`,
           timestamp: running.updatedAt,
         },
         runId: request.runId,
@@ -301,7 +308,7 @@ export class SshPcExecutor implements Executor {
     });
     if (result.exitCode !== 0) {
       throw new Error(
-        `ssh-pc remote command failed: ${command} exit=${result.exitCode ?? "signal"} ${result.stderr}`.trim(),
+        `${this.kind} remote command failed: ${command} exit=${result.exitCode ?? "signal"} ${result.stderr}`.trim(),
       );
     }
     return result;
@@ -310,7 +317,9 @@ export class SshPcExecutor implements Executor {
   private requireRemoteRun(runId: string): RemoteRunRecord {
     const record = this.remoteRuns.get(runId);
     if (!record) {
-      throw new Error(`ssh-pc run is not tracked in this process: ${runId}`);
+      throw new Error(
+        `${this.kind} run is not tracked in this process: ${runId}`,
+      );
     }
     return record;
   }
@@ -320,7 +329,15 @@ export function formatSshPcExecutorHandle(
   hostId: string,
   runId: string,
 ): string {
-  return `ssh-pc://${hostId}/${runId}`;
+  return formatRemoteExecutorHandle("ssh-pc", hostId, runId);
+}
+
+export function formatRemoteExecutorHandle(
+  kind: Extract<ExecutorKind, "ssh-pc" | "exe-dev">,
+  hostId: string,
+  runId: string,
+): string {
+  return `${kind}://${hostId}/${runId}`;
 }
 
 function remoteRunFiles(workspacePath: string, runId: string): RemoteRunFiles {

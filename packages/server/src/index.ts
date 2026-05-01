@@ -138,6 +138,13 @@ export {
   TurnTimeoutError,
   UserInputRequiredError,
 } from "./errors.js";
+export {
+  ExeDevExecutor,
+  type ExeDevExecutorConfig,
+  type ExeDevExecutorOptions,
+  type ExeDevUsageSnapshot,
+  toExeDevSshHostConfig,
+} from "./exe-dev-executor.js";
 export type { ExecCommand } from "./execution-artifacts.js";
 export {
   collectArtifactsFromWorkspace,
