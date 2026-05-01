@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   markLineAsProcessed,
+  markObsidianInboxNoteProcessed,
   parseInbox,
   parseObsidianInboxNote,
   readObsidianInboxNotes,
@@ -249,6 +250,46 @@ describe("readObsidianInboxNotes", () => {
 
       expect(notes).toHaveLength(1);
       expect(notes[0].note.hints.processedAt).toBe("2026-05-01T00:00:00.000Z");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("marks a note as processed so future reads skip it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "airlock-inbox-"));
+    try {
+      const filePath = join(dir, "active.md");
+      await writeFile(
+        filePath,
+        ["---", "boundary: work", "---", "Active task"].join("\n"),
+      );
+
+      await markObsidianInboxNoteProcessed(
+        filePath,
+        "2026-05-01T00:00:00.000Z",
+      );
+
+      expect(await readObsidianInboxNotes(dir)).toHaveLength(0);
+      const notes = await readObsidianInboxNotes(dir, {
+        includeProcessed: true,
+      });
+      expect(notes[0].note.hints.processedAt).toBe("2026-05-01T00:00:00.000Z");
+      expect(notes[0].note.entry.raw).toBe("Active task");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects notes that change during the stable read window", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "airlock-inbox-"));
+    try {
+      const filePath = join(dir, "active.md");
+      await writeFile(filePath, "First body");
+      const reading = readObsidianInboxNotes(dir, { stableReadMs: 25 });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await writeFile(filePath, "Second body");
+
+      await expect(reading).rejects.toThrow("changed during stable read");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

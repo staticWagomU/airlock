@@ -162,6 +162,7 @@ export {
 } from "./executor-start-request-mapper.js";
 export {
   markLineAsProcessed,
+  markObsidianInboxNoteProcessed,
   type ObsidianInboxNote,
   type ObsidianInboxNoteHints,
   type ObsidianInboxNoteParseResult,

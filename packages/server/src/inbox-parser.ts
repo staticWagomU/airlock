@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type Boundary,
@@ -94,7 +94,7 @@ export function parseObsidianInboxNote(
 
 export async function readObsidianInboxNotes(
   inboxDir: string,
-  options: { includeProcessed?: boolean } = {},
+  options: { includeProcessed?: boolean; stableReadMs?: number } = {},
 ): Promise<ObsidianInboxNoteParseResult[]> {
   const dirents = await readdir(inboxDir, { withFileTypes: true });
   const files = dirents
@@ -110,7 +110,9 @@ export async function readObsidianInboxNotes(
 
   for (const file of files) {
     const sourcePath = join(inboxDir, file);
-    const content = await readFile(sourcePath, "utf-8");
+    const content = options.stableReadMs
+      ? await readStableTextFile(sourcePath, options.stableReadMs)
+      : await readFile(sourcePath, "utf-8");
     const result = parseObsidianInboxNote(content, { sourcePath });
     if (!options.includeProcessed && result.note.hints.processedAt) {
       continue;
@@ -119,6 +121,28 @@ export async function readObsidianInboxNotes(
   }
 
   return results;
+}
+
+export async function markObsidianInboxNoteProcessed(
+  filePath: string,
+  processedAt = new Date().toISOString(),
+): Promise<void> {
+  const content = await readFile(filePath, "utf-8");
+  const { frontMatter, body } = splitFrontMatter(content);
+  const data = frontMatter
+    ? ((yaml.load(frontMatter) ?? {}) as Record<string, unknown>)
+    : {};
+  data.airlock_processed_at = processedAt;
+  const nextFrontMatter = yaml.dump(data, {
+    lineWidth: -1,
+    noRefs: true,
+    sortKeys: true,
+  });
+  await writeFile(
+    filePath,
+    `---\n${nextFrontMatter}---\n${body.trim()}\n`,
+    "utf-8",
+  );
 }
 
 /**
@@ -194,4 +218,17 @@ function optionalString(value: unknown): string | undefined {
 function extractBodyAfterFrontMatter(content: string): string {
   const match = content.match(/^---\n[\s\S]*?\n---\n?([\s\S]*)$/);
   return match ? match[1] : content;
+}
+
+async function readStableTextFile(
+  filePath: string,
+  stableReadMs: number,
+): Promise<string> {
+  const before = await stat(filePath);
+  await new Promise((resolve) => setTimeout(resolve, stableReadMs));
+  const after = await stat(filePath);
+  if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) {
+    throw new Error("inbox note changed during stable read window");
+  }
+  return readFile(filePath, "utf-8");
 }
