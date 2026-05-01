@@ -114,6 +114,12 @@ export {
   type ExecutorResolveResult,
 } from "./executor-registry.js";
 export {
+  ExecutorDispatchService,
+  type ExecutorDispatchRequest,
+  type ExecutorDispatchResult,
+  type ExecutorDispatchServiceOptions,
+} from "./executor-dispatch-service.js";
+export {
   buildExecutorStartRequestFromTaskPacket,
   type BuildExecutorStartRequestOptions,
 } from "./executor-start-request-mapper.js";
