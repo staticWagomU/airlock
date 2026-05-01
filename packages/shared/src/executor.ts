@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { boundarySchema } from "./boundary.js";
 import { runStateSchema } from "./run-state.js";
 
 // 設計 §6 の Executor 抽象。Airlock control plane と各実行先 (SSH PC,
@@ -25,15 +26,23 @@ export const workspacePolicySchema = z.enum(["reuse", "fresh"]);
 export type WorkspacePolicy = z.infer<typeof workspacePolicySchema>;
 
 export const executorLimitsSchema = z.object({
-  timeoutMs: z.number().int().nonnegative(),
+  // 0 を「無効化」と解釈する adapter が事故を起こすため正値のみ許可。
+  timeoutMs: z.number().int().positive(),
+  // stall detection の切り離しは意図的選択肢として残す (設計 §8.2)。
   stallTimeoutMs: z.number().int().nonnegative(),
-  maxTurns: z.number().int().nonnegative(),
+  // 0 ターン run は意味を持たないので正値のみ。
+  maxTurns: z.number().int().positive(),
 });
 export type ExecutorLimits = z.infer<typeof executorLimitsSchema>;
 
+// boundary を request に含めることで、control plane の一次ガードが破られた
+// 場合でも executor 実装が二次ガードできる (例: exe-dev は Work を拒否)。
+// 詳細な permissions/tools は TaskPacket 側に保持し、必要な executor 実装
+// (Step 7+) で TaskPacket を別経路で受け取る設計とする (本契約は最小)。
 export const executorStartRequestSchema = z.object({
   taskId: z.string().min(1),
   runId: z.string().min(1),
+  boundary: boundarySchema,
   repo: z.string().min(1),
   branch: z.string().min(1).optional(),
   workspacePolicy: workspacePolicySchema,

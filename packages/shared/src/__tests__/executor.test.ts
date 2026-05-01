@@ -17,6 +17,7 @@ import {
 const baseStartRequest = {
   taskId: "task-1",
   runId: "run-1",
+  boundary: "private" as const,
   repo: "staticWagomU/meet-jerky",
   workspacePolicy: "reuse" as const,
   prompt: "investigate failing test",
@@ -150,6 +151,47 @@ describe("Executor types", () => {
           limits: { timeoutMs: -1, stallTimeoutMs: 1, maxTurns: 1 },
         }),
       ).toThrow();
+    });
+
+    it("rejects timeoutMs = 0 (would be treated as disabled by adapters)", () => {
+      expect(() =>
+        executorStartRequestSchema.parse({
+          ...baseStartRequest,
+          limits: { timeoutMs: 0, stallTimeoutMs: 0, maxTurns: 1 },
+        }),
+      ).toThrow();
+    });
+
+    it("rejects maxTurns = 0 (cannot make progress)", () => {
+      expect(() =>
+        executorStartRequestSchema.parse({
+          ...baseStartRequest,
+          limits: { timeoutMs: 1, stallTimeoutMs: 0, maxTurns: 0 },
+        }),
+      ).toThrow();
+    });
+
+    it("accepts stallTimeoutMs = 0 (intentional disable per design §8.2)", () => {
+      const result = executorStartRequestSchema.parse({
+        ...baseStartRequest,
+        limits: { timeoutMs: 1000, stallTimeoutMs: 0, maxTurns: 1 },
+      });
+      expect(result.limits.stallTimeoutMs).toBe(0);
+    });
+
+    it("requires boundary (defense-in-depth for Work/Private separation)", () => {
+      const { boundary: _b, ...rest } = baseStartRequest;
+      expect(() => executorStartRequestSchema.parse(rest)).toThrow();
+    });
+
+    it("accepts work / private / ambiguous boundaries", () => {
+      for (const b of ["work", "private", "ambiguous"] as const) {
+        const result = executorStartRequestSchema.parse({
+          ...baseStartRequest,
+          boundary: b,
+        });
+        expect(result.boundary).toBe(b);
+      }
     });
   });
 
