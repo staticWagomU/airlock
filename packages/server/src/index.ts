@@ -42,12 +42,8 @@ import {
   defaultPartitionedConnectorConfigStoreDir,
   PartitionedConnectorConfigStore,
 } from "./partitioned-connector-config-store.js";
-import {
-  defaultConnectorConfigStoreDir,
-  defaultConnectorConfigStorePath,
-  SqliteConnectorConfigStore,
-} from "./sqlite-connector-config-store.js";
-import { defaultAmbientStorePath, SqliteAmbientStore } from "./sqlite-ambient-store.js";
+import { SqliteConnectorConfigStore } from "./sqlite-connector-config-store.js";
+import { SqliteAmbientStore } from "./sqlite-ambient-store.js";
 import { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { TriageEngine } from "./triage-engine.js";
 import { WorkerMessageHandler } from "./worker-message-handler.js";
@@ -119,6 +115,7 @@ export {
   type ObsidianRunContext,
   type ResolveObsidianRunContext,
 } from "./obsidian/obsidian-progress-sink.js";
+export { ProgressEventStoreSink } from "./progress-event-store-sink.js";
 export {
   mapErrorToPhase,
   ReadTimeoutError,
@@ -186,6 +183,11 @@ export {
 } from "./sqlite-connector-config-store.js";
 export { defaultAmbientStorePath, SqliteAmbientStore } from "./sqlite-ambient-store.js";
 export { SqliteMemoryStore } from "./sqlite-memory-store.js";
+export {
+  defaultProgressEventStorePath,
+  SqliteProgressEventStore,
+} from "./sqlite-progress-event-store.js";
+export { defaultRunStorePath, SqliteRunStore } from "./sqlite-run-store.js";
 export type {
   AgentExecutor,
   SubAgentManagerConfig,
