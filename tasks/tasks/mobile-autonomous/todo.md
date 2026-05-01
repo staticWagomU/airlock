@@ -470,9 +470,9 @@ Sources:
 - [x] run detail API
 - [x] stop API
 - [x] resume API
-- [ ] executor 変更 API
-- [ ] blocker 確認 API
-- [ ] Obsidian / GitHub / PR / workspace link API
+- [x] executor 変更 API
+- [x] blocker 確認 API
+- [x] Obsidian / GitHub / PR / workspace link API
 
 メモ:
 
@@ -480,6 +480,9 @@ Sources:
 - `/api/v1/ambient/runs?boundary=...` と `/api/v1/ambient/runs?taskId=...` を追加。
 - `/api/v1/ambient/runs/:id?boundary=...` を追加。
 - `/api/v1/ambient/runs/:id/stop` と `/api/v1/ambient/runs/:id/resume` を追加。ExecutorRegistry 経由で executor 操作し、RunStore state を更新する。
+- `/api/v1/ambient/runs/:id/executor` を追加。実行中の executor 移送は拒否し、queued/停止後の次回実行向け変更だけ許可する。
+- `/api/v1/ambient/runs/:id/blockers/ack` を追加。blocked run は人間確認後に `cancelled` にして自走再開しない。
+- `/api/v1/ambient/tasks/:id/links` を追加。source / related / PR / Obsidian / executor run handle / branch link を URL-like な値だけから返す。
 
 受け入れ条件:
 
