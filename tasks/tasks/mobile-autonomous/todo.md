@@ -752,6 +752,39 @@ Sources:
 
 - LLM provider 系が「実装済み」か「検証不足」か区別される
 
+## P3: 動作確認・孤立コード調査
+
+2026-05-02 に、TODO 完了後の実行可能性と孤立コードを確認した。
+
+- [x] 型チェックを全 package で確認する
+- [x] 全体テストを再実行する
+- [x] Web production build を確認する
+- [x] server の最小起動と API smoke を確認する
+- [x] production から参照されない明確な孤立コードを削除する
+- [x] public API / connector API / テスト保証 API として残す候補を分離する
+
+メモ:
+
+- 検証環境では通常 PATH に `pnpm` が無いため、bundled Node と `node_modules/.bin/*` で確認した。
+- 型チェックは `packages/shared` / `packages/server` / `packages/ui` / `packages/web-app` / `packages/electron-app` で通過。
+- 全体テストは `150 files / 1847 tests` が通過。
+- `packages/web-app` の production build は通過。
+- `packages/server/dist/main.js` を `--agent-runner mock` で起動し、`GET /api/v1/tasks` が `200 {"tasks":[]}` を返すことを確認。
+- 初回確認では `ambient-memory-service` / `ambient-store` の短期メモリ系テストが落ちた。原因は短期メモリ TTL が古い task audit 時刻基準になり、保存直後に期限切れ扱いになり得ること。`saveTaskWithInitialMemory()` は保存時刻基準で短期メモリを作るよう修正済み。
+- 明確な孤立コードとして、production / test どちらからも参照されない `packages/electron-app/src/local-connector-configuration-store.ts` を削除済み。connector configuration の実体は `local-control-plane-store.ts` に統合済み。
+- `filterToolsByPacket`、GitHub issue connector 系、schema 由来の exported type は孤立候補として検出されたが、public-ish API / connector API / テストで保証する convenience API が混ざるため削除対象から除外した。
+- Electron の実 GUI 起動は未確認。Electron 側の型チェックと unit test は通過。
+
+関連コミット:
+
+- `b91a092 fix: 短期メモリのTTL基準時刻を修正`
+- `aa65cad chore: 孤立したElectron設定ストアを削除`
+
+受け入れ条件:
+
+- 最小起動できる状態が証跡つきで残る
+- 孤立コードの削除対象と保留対象が混同されない
+
 ## Cross-Cutting Safety Checklist
 
 - [x] Work / Private / Ambiguous の storage / memory / credential / log namespace を分離する
