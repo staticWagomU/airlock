@@ -267,6 +267,18 @@ export {
   type RunStallDetectionResult,
 } from "./run-stall-detector.js";
 export {
+  formatSpritesExecutorHandle,
+  isMacDependentText,
+  type SpritesClientPort,
+  SpritesExecutor,
+  type SpritesExecutorConfig,
+  type SpritesExecutorOptions,
+  type SpritesSession,
+  type SpritesStartSessionRequest,
+  type SpritesStreamEvent,
+  type SpritesUsageSnapshot,
+} from "./sprites-executor.js";
+export {
   defaultAmbientStorePath,
   SqliteAmbientStore,
 } from "./sqlite-ambient-store.js";
