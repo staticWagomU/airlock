@@ -13,7 +13,6 @@ import {
   type MemoryStore,
   type RateLimitSnapshot,
   type RunAttempt,
-
   type RunningEntry,
   type RuntimeSnapshot,
   type ServerEvent,
@@ -31,6 +30,7 @@ import {
   createAgentRunnerFromProfile,
 } from "./agent-runner-factory.js";
 import type { AmbientMonitor } from "./ambient-monitor.js";
+import type { AuditLogStore } from "./audit-log-store.js";
 import { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 import { validateConfig as validateConfigPure } from "./config-validator.js";
 import type { ContextCompressor } from "./context-compressor.js";
@@ -60,7 +60,6 @@ import {
 } from "./task-selector.js";
 import type { TriageEngine } from "./triage-engine.js";
 import type { WorkerRegistry } from "./worker-registry.js";
-import type { AuditLogStore } from "./audit-log-store.js";
 import type { WorkspaceManager } from "./workspace-manager.js";
 import type { WsServer } from "./ws-server.js";
 
@@ -152,7 +151,8 @@ export class Orchestrator extends EventEmitter {
       workspaceManager: this.deps.workspaceManager,
       retryManager: this.retryManager,
       tasksDir: this.deps.tasksDir,
-      getStallTimeoutMs: () => this.deps.config.codex?.stall_timeout_ms ?? 300000,
+      getStallTimeoutMs: () =>
+        this.deps.config.codex?.stall_timeout_ms ?? 300000,
       getActiveStates: () => this.deps.config.tracker.active_states,
       getLockHolder: () => this.lockHolder,
       subAgentManager: this.deps.subAgentManager,
@@ -203,11 +203,7 @@ export class Orchestrator extends EventEmitter {
   }
 
   private narrowSandboxMode(
-    configMode:
-      | "workspace-write"
-      | "read-only"
-      | "full-access"
-      | undefined,
+    configMode: "workspace-write" | "read-only" | "full-access" | undefined,
     packetFilesystemPermission?: "read_only" | "workspace_write",
   ): "workspace-write" | "read-only" | "full-access" | undefined {
     const packetMode =
@@ -943,7 +939,7 @@ export class Orchestrator extends EventEmitter {
     const attempt = this.retryManager.getHistoryCount(task.id) ?? 0;
     // Use a simple default template; in production this would come from WorkflowDefinition
     const template =
-      "Task: {{ task.source_line }}\nPriority: {{ task.priority }}{% if attempt %}\nAttempt: {{ attempt }}{% endif %}{% if memory %}\nMemory:\n{{ memory }}{% endif %}{% if available_tools.size > 0 %}\nTools: {{ available_tools | join: ', ' }}{% endif %}";
+      "Task:\n{{ task_user_content }}\nPriority: {{ task.priority }}{% if attempt %}\nAttempt: {{ attempt }}{% endif %}{% if memory %}\nMemory:\n{{ memory }}{% endif %}{% if available_tools.size > 0 %}\nTools: {{ available_tools | join: ', ' }}{% endif %}";
     const prompt = await this.deps.promptBuilder.build(
       task,
       template,
@@ -1068,9 +1064,7 @@ export class Orchestrator extends EventEmitter {
   /**
    * Record an entry in the audit log (if configured).
    */
-  recordAudit(
-    entry: Omit<AuditLogEntry, "id" | "timestamp">,
-  ): void {
+  recordAudit(entry: Omit<AuditLogEntry, "id" | "timestamp">): void {
     if (!this.deps.auditLogStore) return;
     this.deps.auditLogStore.append({
       ...entry,

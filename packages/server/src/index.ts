@@ -1,37 +1,44 @@
 // @airlock/server - Orchestrator, AmbientMonitor, TriageEngine, AgentRunner
 
 import { createServer as createNodeServer } from "node:http";
-import { getRequestListener } from "@hono/node-server";
 import type {
   ExecutionArtifacts,
   ExecutionProfile,
   LLMProviderConfig,
   ServerEvent,
 } from "@airlock/shared";
-import { createAgentRunner, type AgentRunnerType } from "./agent-runner-factory.js";
-import { AmbientMonitor } from "./ambient-monitor.js";
-import { InMemoryAuditLogStore } from "./audit-log-store.js";
+import { getRequestListener } from "@hono/node-server";
+import {
+  type AgentRunnerType,
+  createAgentRunner,
+} from "./agent-runner-factory.js";
 import { AmbientCrewRegistry } from "./ambient-crew.js";
 import { saveTaskWithInitialMemory } from "./ambient-memory-service.js";
+import { AmbientMonitor } from "./ambient-monitor.js";
 import { AmbientRouter } from "./ambient-router.js";
 import { createApp } from "./api.js";
+import { InMemoryAuditLogStore } from "./audit-log-store.js";
 import {
-  MockReadOnlyConnectorSource,
-  FileReadOnlyConnectorSource,
-  MockConnectorRegistry,
+  buildCredentialsFromEnv,
   CompositeConnectorSource,
+  FileReadOnlyConnectorSource,
   GmailConnectorSource,
-  SlackConnectorSource,
   GoogleCalendarConnectorSource,
   LineWorksConnectorSource,
-  buildCredentialsFromEnv,
+  MockConnectorRegistry,
+  MockReadOnlyConnectorSource,
+  SlackConnectorSource,
 } from "./connectors/index.js";
 import { InMemoryExecutorQueue } from "./executor-queue.js";
 import { LeaseManager } from "./lease-manager.js";
 import { buildDefaultCredentialResolver } from "./llm-auth/index.js";
-import type { ProviderUsageFetcher } from "./llm-usage/index.js";
-import { UsageMonitor, OpenAICodexUsageFetcher, AnthropicUsageFetcher } from "./llm-usage/index.js";
 import { OpenAITriageClient } from "./llm-triage-client.js";
+import type { ProviderUsageFetcher } from "./llm-usage/index.js";
+import {
+  AnthropicUsageFetcher,
+  OpenAICodexUsageFetcher,
+  UsageMonitor,
+} from "./llm-usage/index.js";
 import { Orchestrator } from "./orchestrator.js";
 import { maybeRecordExecutorResultForTaskEvent } from "./packet-result-bridge.js";
 import {
@@ -42,8 +49,8 @@ import {
   defaultPartitionedConnectorConfigStoreDir,
   PartitionedConnectorConfigStore,
 } from "./partitioned-connector-config-store.js";
-import { SqliteConnectorConfigStore } from "./sqlite-connector-config-store.js";
 import { SqliteAmbientStore } from "./sqlite-ambient-store.js";
+import { SqliteConnectorConfigStore } from "./sqlite-connector-config-store.js";
 import { TaskMarkdownManager } from "./task-markdown-manager.js";
 import { TriageEngine } from "./triage-engine.js";
 import { WorkerMessageHandler } from "./worker-message-handler.js";
@@ -53,44 +60,30 @@ import { WorkflowWatcher } from "./workflow-watcher.js";
 import { WorkspaceManager } from "./workspace-manager.js";
 import { WsServer } from "./ws-server.js";
 
-// Re-export all modules
-export type { AuditLogStore } from "./audit-log-store.js";
-export { InMemoryAuditLogStore } from "./audit-log-store.js";
+export {
+  AGENT_RUNNER_TYPES,
+  type AgentRunnerConfig,
+  type AgentRunnerFactoryDeps,
+  type AgentRunnerType,
+  createAgentRunner as createAgentRunnerFromConfig,
+  createAgentRunnerFromProfile,
+  createAgentRunnerWithDeps,
+} from "./agent-runner-factory.js";
 export { MockAgentRunner } from "./agent-runner-mock.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
 export { AmbientRouter } from "./ambient-router.js";
-export type { ApiDeps } from "./api.js";
-export { createApp } from "./api.js";
 export type { AmbientStore } from "./ambient-store.js";
 export { InMemoryAmbientStore } from "./ambient-store.js";
+export type { ApiDeps } from "./api.js";
+export { createApp } from "./api.js";
+// Re-export all modules
+export type { AuditLogStore } from "./audit-log-store.js";
+export { InMemoryAuditLogStore } from "./audit-log-store.js";
 export { BaseAgentRunner } from "./base-agent-runner.js";
 export type { RunnableAgentTool } from "./built-in-tools.js";
 export { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
 export type { ClaudeCodeRunnerOptions } from "./claude-code-runner.js";
 export { ClaudeCodeRunner } from "./claude-code-runner.js";
-export {
-  // Types
-  type ConnectorAccessProfile,
-  type ConnectorCapability,
-  type ConnectorOperation,
-  type ConnectorRegistry,
-  type ReadOnlyConnector,
-  type ReadOnlyConnectorKind,
-  type ReadOnlyConnectorSource,
-  type ReadOnlyConnectorRecord,
-  // Implementations
-  inferBoundaryHintFromAccountId,
-  MockReadOnlyConnectorSource,
-  FileReadOnlyConnectorSource,
-  createReadOnlyConnector,
-  MockConnectorRegistry,
-  READ_ONLY_CONNECTOR_KINDS,
-  DEFAULT_READ_ONLY_CONNECTOR_CAPABILITIES,
-  supportsOperation,
-  CapabilityAwareConnectorSource,
-  ConnectorOperationError,
-  validateConnectorCapabilities,
-} from "./connectors/index.js";
 export type {
   CliExitResult,
   CliOutputEvent,
@@ -104,38 +97,32 @@ export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 export type { CliOverrides } from "./config-loader.js";
 export { loadConfig, loadConfigFromEnv } from "./config-loader.js";
 export { validateConfig } from "./config-validator.js";
+export {
+  CapabilityAwareConnectorSource,
+  // Types
+  type ConnectorAccessProfile,
+  type ConnectorCapability,
+  type ConnectorOperation,
+  ConnectorOperationError,
+  type ConnectorRegistry,
+  createReadOnlyConnector,
+  DEFAULT_READ_ONLY_CONNECTOR_CAPABILITIES,
+  FileReadOnlyConnectorSource,
+  // Implementations
+  inferBoundaryHintFromAccountId,
+  MockConnectorRegistry,
+  MockReadOnlyConnectorSource,
+  READ_ONLY_CONNECTOR_KINDS,
+  type ReadOnlyConnector,
+  type ReadOnlyConnectorKind,
+  type ReadOnlyConnectorRecord,
+  type ReadOnlyConnectorSource,
+  supportsOperation,
+  validateConnectorCapabilities,
+} from "./connectors/index.js";
 export { ContextCompressor } from "./context-compressor.js";
 export type { DispatchTarget } from "./dispatch-strategy.js";
 export { resolveDispatchTarget } from "./dispatch-strategy.js";
-export {
-  ExecutorRegistry,
-  type ExecutorRegistration,
-  type ExecutorResolveRequest,
-  type ExecutorResolveResult,
-} from "./executor-registry.js";
-export {
-  ExecutorDispatchService,
-  type ExecutorDispatchRequest,
-  type ExecutorDispatchResult,
-  type ExecutorDispatchServiceOptions,
-} from "./executor-dispatch-service.js";
-export {
-  buildExecutorStartRequestFromTaskPacket,
-  type BuildExecutorStartRequestOptions,
-} from "./executor-start-request-mapper.js";
-export type { ExecutorQueue } from "./executor-queue.js";
-export { InMemoryExecutorQueue } from "./executor-queue.js";
-export {
-  ObsidianProgressSink,
-  type ObsidianProgressSinkOptions,
-  type ObsidianRunContext,
-  type ResolveObsidianRunContext,
-} from "./obsidian/obsidian-progress-sink.js";
-export { ProgressEventStoreSink } from "./progress-event-store-sink.js";
-export {
-  rebuildActiveRunProjections,
-  type ProgressProjectionRebuildOptions,
-} from "./progress-projection-rebuilder.js";
 export {
   mapErrorToPhase,
   ReadTimeoutError,
@@ -144,21 +131,43 @@ export {
   TurnTimeoutError,
   UserInputRequiredError,
 } from "./errors.js";
+export type { ExecCommand } from "./execution-artifacts.js";
+export {
+  collectArtifactsFromWorkspace,
+  parseFollowUpsFromOutput,
+  parseVerificationResultsFromOutput,
+} from "./execution-artifacts.js";
+export {
+  intersectAllowedTools,
+  narrowPermissionsWithProfile,
+  resolveExecutionProfile,
+} from "./execution-profile-resolver.js";
+export {
+  type ExecutorDispatchRequest,
+  type ExecutorDispatchResult,
+  ExecutorDispatchService,
+  type ExecutorDispatchServiceOptions,
+} from "./executor-dispatch-service.js";
+export type { ExecutorQueue } from "./executor-queue.js";
+export { InMemoryExecutorQueue } from "./executor-queue.js";
+export {
+  type ExecutorRegistration,
+  ExecutorRegistry,
+  type ExecutorResolveRequest,
+  type ExecutorResolveResult,
+} from "./executor-registry.js";
+export {
+  type BuildExecutorStartRequestOptions,
+  buildExecutorStartRequestFromTaskPacket,
+} from "./executor-start-request-mapper.js";
 export { markLineAsProcessed, parseInbox } from "./inbox-parser.js";
 export { LeaseManager } from "./lease-manager.js";
+export type { LLMCredential, LLMCredentialStore } from "./llm-auth/index.js";
 export {
   buildDefaultCredentialResolver,
   CredentialResolver,
   EnvCredentialResolver,
 } from "./llm-auth/index.js";
-export type { LLMCredential, LLMCredentialStore } from "./llm-auth/index.js";
-export {
-  type ProviderUsageFetcher,
-  OpenAICodexUsageFetcher,
-  AnthropicUsageFetcher,
-  UsageMonitor,
-} from "./llm-usage/index.js";
-export { RealOpenAIClient } from "./openai-client.js";
 export type {
   LLMTriageClient,
   LLMTriageContext,
@@ -168,25 +177,27 @@ export {
   MockLLMTriageClient,
   OpenAITriageClient,
 } from "./llm-triage-client.js";
+export {
+  AnthropicUsageFetcher,
+  OpenAICodexUsageFetcher,
+  type ProviderUsageFetcher,
+  UsageMonitor,
+} from "./llm-usage/index.js";
 export type { MCPConnection, MCPTransport } from "./mcp-manager.js";
 export { MCPManager, MockMCPTransport } from "./mcp-manager.js";
+export {
+  ObsidianProgressSink,
+  type ObsidianProgressSinkOptions,
+  type ObsidianRunContext,
+  type ResolveObsidianRunContext,
+} from "./obsidian/obsidian-progress-sink.js";
+export { RealOpenAIClient } from "./openai-client.js";
 export type { OrchestratorDeps } from "./orchestrator.js";
 export { Orchestrator } from "./orchestrator.js";
-export type { ExecCommand } from "./execution-artifacts.js";
-export {
-  collectArtifactsFromWorkspace,
-  parseFollowUpsFromOutput,
-  parseVerificationResultsFromOutput,
-} from "./execution-artifacts.js";
 export {
   extractPacketIdFromSourceLine,
   maybeRecordExecutorResultForTaskEvent,
 } from "./packet-result-bridge.js";
-export type { ReconciliationDeps } from "./reconciliation-engine.js";
-export { ReconciliationEngine } from "./reconciliation-engine.js";
-export type { RetryManagerDeps } from "./retry-manager.js";
-export { RetryManager } from "./retry-manager.js";
-export { PromptBuilder } from "./prompt-builder.js";
 export {
   defaultPartitionedAmbientStoreDir,
   PartitionedAmbientStore,
@@ -195,13 +206,26 @@ export {
   defaultPartitionedConnectorConfigStoreDir,
   PartitionedConnectorConfigStore,
 } from "./partitioned-connector-config-store.js";
+export { ProgressEventStoreSink } from "./progress-event-store-sink.js";
+export {
+  type ProgressProjectionRebuildOptions,
+  rebuildActiveRunProjections,
+} from "./progress-projection-rebuilder.js";
+export { buildTaskUserContentBlock, PromptBuilder } from "./prompt-builder.js";
+export type { ReconciliationDeps } from "./reconciliation-engine.js";
+export { ReconciliationEngine } from "./reconciliation-engine.js";
+export type { RetryManagerDeps } from "./retry-manager.js";
+export { RetryManager } from "./retry-manager.js";
+export {
+  defaultAmbientStorePath,
+  SqliteAmbientStore,
+} from "./sqlite-ambient-store.js";
 export type { ConnectorConfigStore } from "./sqlite-connector-config-store.js";
 export {
   defaultConnectorConfigStoreDir,
   defaultConnectorConfigStorePath,
   SqliteConnectorConfigStore,
 } from "./sqlite-connector-config-store.js";
-export { defaultAmbientStorePath, SqliteAmbientStore } from "./sqlite-ambient-store.js";
 export { SqliteMemoryStore } from "./sqlite-memory-store.js";
 export {
   defaultProgressEventStorePath,
@@ -212,26 +236,26 @@ export {
   buildSshCommandInvocation,
   quotePosixShellArg,
   renderRemoteCommand,
-  SshCommandRunner,
   type SshCommandInvocation,
   type SshCommandRequest,
   type SshCommandResult,
+  SshCommandRunner,
   type SshCommandRunnerOptions,
   type SshKnownHostsPolicy,
 } from "./ssh-command-runner.js";
-export {
-  SshRemoteWorkspaceManager,
-  validateBranchName,
-  validateRunId,
-  type RemoteWorkspaceCommandRunner,
-  type RemoteWorkspacePrepareRequest,
-  type RemoteWorkspacePrepareResult,
-} from "./ssh-remote-workspace-manager.js";
 export {
   formatSshPcExecutorHandle,
   SshPcExecutor,
   type SshPcExecutorOptions,
 } from "./ssh-pc-executor.js";
+export {
+  type RemoteWorkspaceCommandRunner,
+  type RemoteWorkspacePrepareRequest,
+  type RemoteWorkspacePrepareResult,
+  SshRemoteWorkspaceManager,
+  validateBranchName,
+  validateRunId,
+} from "./ssh-remote-workspace-manager.js";
 export type {
   AgentExecutor,
   SubAgentManagerConfig,
@@ -239,6 +263,7 @@ export type {
 export { SubAgentManager } from "./sub-agent-manager.js";
 export { InMemoryTaskLock } from "./task-lock.js";
 export { TaskMarkdownManager } from "./task-markdown-manager.js";
+export { validateTaskPacketAgainstProfile } from "./task-packet-runtime-policy.js";
 export {
   fetchCandidates,
   hasAvailableSlot,
@@ -248,11 +273,11 @@ export {
 export { TriageEngine } from "./triage-engine.js";
 export type { WorkerClientConfig } from "./worker-client.js";
 export { WorkerClient } from "./worker-client.js";
-export type { WorkerTaskExecutorConfig } from "./worker-task-executor.js";
-export { WorkerTaskExecutor } from "./worker-task-executor.js";
 export type { WorkerMessageHandlerCallbacks } from "./worker-message-handler.js";
 export { WorkerMessageHandler } from "./worker-message-handler.js";
 export { WorkerRegistry } from "./worker-registry.js";
+export type { WorkerTaskExecutorConfig } from "./worker-task-executor.js";
+export { WorkerTaskExecutor } from "./worker-task-executor.js";
 export {
   loadWorkflow,
   renderPrompt,
@@ -265,26 +290,6 @@ export type {
 export { WorkflowWatcher } from "./workflow-watcher.js";
 export { WorkspaceManager } from "./workspace-manager.js";
 export { WsServer } from "./ws-server.js";
-
-export {
-  AGENT_RUNNER_TYPES,
-  type AgentRunnerType,
-  type AgentRunnerConfig,
-  type AgentRunnerFactoryDeps,
-  createAgentRunner as createAgentRunnerFromConfig,
-  createAgentRunnerWithDeps,
-  createAgentRunnerFromProfile,
-} from "./agent-runner-factory.js";
-
-export {
-  resolveExecutionProfile,
-  narrowPermissionsWithProfile,
-  intersectAllowedTools,
-} from "./execution-profile-resolver.js";
-
-export {
-  validateTaskPacketAgainstProfile,
-} from "./task-packet-runtime-policy.js";
 
 export interface ServerConfig {
   inboxPath: string;
@@ -396,7 +401,9 @@ export function createServer(config: ServerConfig): ServerHandle {
         : new MockReadOnlyConnectorSource();
 
       // Composite source routes to real connectors when credentials are available
-      const compositeSource = new CompositeConnectorSource({ fallback: baseConnectorSource });
+      const compositeSource = new CompositeConnectorSource({
+        fallback: baseConnectorSource,
+      });
 
       // Register real connectors
       const gmailSource = new GmailConnectorSource(credentialStore);
@@ -527,7 +534,10 @@ export function createServer(config: ServerConfig): ServerHandle {
       const codexCred = credentialResolver.resolve("openai-codex");
       if (codexCred?.oauthToken) {
         usageFetchers.push(
-          new OpenAICodexUsageFetcher(codexCred.oauthToken, codexCred.accountId),
+          new OpenAICodexUsageFetcher(
+            codexCred.oauthToken,
+            codexCred.accountId,
+          ),
         );
       }
 
