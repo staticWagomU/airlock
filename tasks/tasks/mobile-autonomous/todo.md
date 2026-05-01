@@ -573,9 +573,16 @@ Sources:
 
 ### 8.3 harness 監査ログを追加する
 
-- [ ] audit-log に harness flag / reason / reviewer requirement を残す
-- [ ] Obsidian Run note に smoke test / rollback note を出す
-- [ ] UI で harness run を識別できる
+- [x] audit-log に harness flag / reason / reviewer requirement を残す
+- [x] Obsidian Run note に smoke test / rollback note を出す
+- [x] UI で harness run を識別できる
+
+メモ:
+
+- harness dispatch 時に audit-log `details` へ `harness: true`、policy reasons、`reviewerRequirement: "needs_review_before_terminal"`、追加確認と次回起動反映の判定を残す。
+- Obsidian Run note に `harness: true` front matter と `# Harness` section を追加。smoke test / rollback note / reviewer requirement / reasons を投影する。
+- Mobile Run list/detail で紐づく task が harness の run を識別できる。
+- 検証: `tsc -p packages/server/tsconfig.json --noEmit`、`tsc -p packages/web-app/tsconfig.json --noEmit`、`vitest run packages/server/src/__tests__/ambient-dispatch-service.test.ts packages/server/src/__tests__/harness-policy.test.ts packages/server/src/__tests__/obsidian-progress-sink.test.ts packages/web-app/src/__tests__/store.test.ts`。
 
 受け入れ条件:
 
