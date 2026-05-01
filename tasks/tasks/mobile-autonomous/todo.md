@@ -592,11 +592,19 @@ Sources:
 
 ### 9.1 exe.dev 操作面 spike
 
-- [ ] 公式ドキュメントと実機で API / CLI / SSH の利用可否を確認する
-- [ ] 認証方式を確認する
-- [ ] 並列実行上限を確認する
-- [ ] log tail / stop / resume の可否を確認する
-- [ ] API >= SSH > CLI の優先順位で採用経路を決める
+- [x] 公式ドキュメントと実機で API / CLI / SSH の利用可否を確認する
+- [x] 認証方式を確認する
+- [x] 並列実行上限を確認する
+- [x] log tail / stop / resume の可否を確認する
+- [x] API >= SSH > CLI の優先順位で採用経路を決める
+
+メモ:
+
+- 詳細は `tasks/tasks/mobile-autonomous/step9-exe-dev-spike.md`。
+- 公式 docs 上、公開 REST API は確認できず、操作面は `ssh exe.dev ...` が正本。`ssh exe.dev new` / `ssh <vm>.exe.xyz` / `ssh exe.dev rm <vm-name>` が確認できる。
+- 非対話 smoke は `ssh -o BatchMode=yes exe.dev help` で実施し、この環境では exe.dev 認証済み鍵がなく `Permission denied (publickey,keyboard-interactive)`。VM 実操作は未実施。
+- log tail / stop / resume は exe.dev 固有 API ではなく通常 VM 上の SSH process model として扱う。9.2 は `SshPcExecutor` の remote pid/log/prompt/resume 方式を流用する。
+- 採用経路は SSH。API は未確認のため不採用、CLI は独立 binary ではなく SSH subcommand とみなす。
 
 受け入れ条件:
 
