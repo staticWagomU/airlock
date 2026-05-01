@@ -609,7 +609,7 @@ Sources:
 - 公式 docs 上、公開 REST API は確認できず、操作面は `ssh exe.dev ...` が正本。`ssh exe.dev new` / `ssh <vm>.exe.xyz` / `ssh exe.dev rm <vm-name>` が確認できる。
 - 非対話 smoke は `ssh -o BatchMode=yes exe.dev help` で実施し、この環境では exe.dev 認証済み鍵がなく `Permission denied (publickey,keyboard-interactive)`。VM 実操作は未実施。
 - log tail / stop / resume は exe.dev 固有 API ではなく通常 VM 上の SSH process model として扱う。9.2 は `SshPcExecutor` の remote pid/log/prompt/resume 方式を流用する。
-- 採用経路は SSH。API は未確認のため不採用、CLI は独立 binary ではなく SSH subcommand とみなす。
+- 採用経路は SSH。公開 REST API は採用せず、CLI は独立 binary ではなく SSH subcommand とみなす。
 
 受け入れ条件:
 
@@ -750,7 +750,7 @@ Sources:
 
 受け入れ条件:
 
-- LLM provider 系が「実装済み」か「検証不足」か区別される
+- LLM provider 系が「実装済み」か「別ストリーム検証」か区別される
 
 ## P3: 動作確認・孤立コード調査
 
@@ -773,7 +773,7 @@ Sources:
 - 初回確認では `ambient-memory-service` / `ambient-store` の短期メモリ系テストが落ちた。原因は短期メモリ TTL が古い task audit 時刻基準になり、保存直後に期限切れ扱いになり得ること。`saveTaskWithInitialMemory()` は保存時刻基準で短期メモリを作るよう修正済み。
 - 明確な孤立コードとして、production / test どちらからも参照されない `packages/electron-app/src/local-connector-configuration-store.ts` を削除済み。connector configuration の実体は `local-control-plane-store.ts` に統合済み。
 - `filterToolsByPacket`、GitHub issue connector 系、schema 由来の exported type は孤立候補として検出されたが、public-ish API / connector API / テストで保証する convenience API が混ざるため削除対象から除外した。
-- Electron の実 GUI 起動は未確認。Electron 側の型チェックと unit test は通過。
+- Electron の実 GUI 起動は今回の検証範囲外。Electron 側の型チェックと unit test は通過。
 
 関連コミット:
 

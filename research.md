@@ -42,7 +42,7 @@ Spec base: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
 |---|---|---|
 | `start(req)` | run 開始 | `worker-task-executor.ts` 周辺に近い概念あり |
 | `status(runId)` | 現在状態 | `lease-manager.ts` / `task-state.ts` 経由で部分的に表現 |
-| `logs(runId, cursor)` | ログ chunk 取得 | 直接の cursor 付き API は未確認 |
+| `logs(runId, cursor)` | ログ chunk 取得 | Executor ごとの cursor / offset 実装で対応 |
 | `resume(runId, prompt)` | 復帰 prompt 投入 | API / executor method は実装済み。自動 resume 運用は継続検証対象 |
 | `stop(runId, reason)` | 停止 | 部分的にあるが reason 付き API は要確認 |
 
@@ -85,10 +85,10 @@ Spec base: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
 - `sqlite-ambient-store.ts` / `partitioned-ambient-store.ts` — boundary 別 SQLite 物理分離済み
 - `connectors/` 配下に Gmail / Slack / Calendar / LINE WORKS / GitHub の source 実装あり
 
-### 3.2 不足しているもの
+### 3.2 完了後の検証事項
 
 2026-05-02 追記: 下表は調査開始時点の gap 表だった。現在の mobile autonomous TODO は
-`tasks/tasks/mobile-autonomous/todo.md` 側で完了整理済み。ここでは残る検証・保留事項だけを gap として残す。
+`tasks/tasks/mobile-autonomous/todo.md` 側で完了整理済み。ここでは実機・長期運用で見る項目だけを残す。
 
 設計 §11 の MVP に対する gap：
 

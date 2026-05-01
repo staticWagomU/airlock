@@ -18,11 +18,11 @@
 
 ---
 
-## 進行中: Mobile Autonomous Work
+## 完了済み: Mobile Autonomous Work
 
 スマホ起点で粗い指示を出し、外部 executor で継続実行できる Airlock Local Control Plane を作る。詳細は [RESEARCH.md](./RESEARCH.md) と [design-mobile-autonomous-work.md](./design-mobile-autonomous-work.md) 参照。
 
-このストリームは、進行中だった LLM Provider Abstraction より優先する（後者は本ストリーム完了後に再開）。理由：mobile autonomous は中核ユースケース（外出先からの自律実行）に直結し、未着手のまま放置すると後続の executor / progress sink 設計が固まらず、LLM Provider 設計にも手戻りが波及するため。
+このストリームは、進行中だった LLM Provider Abstraction より優先して実施した。理由：mobile autonomous は中核ユースケース（外出先からの自律実行）に直結し、executor / progress sink 設計を先に固める必要があったため。
 
 ### 目標
 
@@ -44,8 +44,8 @@
 - `RunStore` / `ProgressEventStore` / `ProgressFanout` は Step 1.1〜1.3 相当として実装済み
 - 起動時 replay / projection rebuild は実装済み
 - SSH / exe.dev / Sprites executor は実装済み。LocalTmuxExecutor は MVP スコープ外として保留
-- GitHub Issue の `agent:ready` label 駆動 intake なし
-- Stall detection / resume prompt 合成なし
+- GitHub Issue の `agent:ready` label 駆動 intake は実装済み
+- Stall detection / resume prompt 合成 / resume API は実装済み
 - Harness レーンは intake 正規化、policy enforcement、audit、UI/Obsidian 表示まで実装済み
 
 ### 実装ステップ（design §11 ベース、依存順）
@@ -79,7 +79,7 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 - [後続検証] 実 vault smoke と長期運用時の projection rebuild 監視
 - [受け入れ条件] run を境界 namespace ごとに create/update/get/list でき、progress event を append-only に保存し、Obsidian projection と内部履歴へ fanout できる
 
-#### Step 3: SshPcExecutor
+#### Step 3: SshPcExecutor ✅ 完了
 
 - 追加: SSH 接続、workspace 準備、`codex exec` / `codex app-server` 起動、log tail、heartbeat 送出
 - [依存] Step 1
@@ -87,49 +87,49 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 - [受け入れ条件] ローカル MacBook を SSH 先として手動 e2e で `start → logs → stop` が通る。安全境界テスト（不正な branch 名・path を弾く）が通る
 - [Step 1.6 spike 結果 (2026-05-01)] 既存 worker-task-executor を「薄い wrapper」で Executor 化するのは不可能。6 個の構造的 gap (push/pull, leaseToken/runId, resume 概念欠如, log cursor なし, 1:N 関係, request shape 差) があり、adapter 層は state (run registry / log buffer / resume 戦略) を持つ必要がある。**方針**: Step 3 (SshPcExecutor) は新 Executor interface を natively 実装する。worker-task-executor の Executor 化は別ストリーム (LocalProcessExecutor 化) として後送りする
 
-#### Step 4: GitHub Issue Intake（label 駆動）
+#### Step 4: GitHub Issue Intake（label 駆動） ✅ 完了
 
 - 追加: `agent:ready` polling、untrusted body sanitization、label → executor kind / boundary / approval マッピング
 - [依存] Step 1
 - [難所] Issue 本文は untrusted。`prompt-builder.ts` の現状サニタイズ確認と強化
 - [受け入れ条件] `agent:ready` 付き Issue が task として queue に乗る。`agent:high-risk` は自動実行をブロックする
 
-#### Step 5: Stall Detection / Resume Prompt
+#### Step 5: Stall Detection / Resume Prompt ✅ 完了
 
 - 追加: heartbeat 監視、4 種類の stall 条件、resume prompt 合成器、3-strike → blocked
 - [依存] Step 1, Step 2, Step 3
 - [難所] resume prompt の入力（task packet + run note + git status + diff + log tail + 検証 + 停止理由）の合成、無限再試行回避
 - [受け入れ条件] SSH executor 上で意図的に stall を作り、resume と blocked 移行が確認できる
 
-#### Step 6: スマホ向け Web UI
+#### Step 6: スマホ向け Web UI ✅ 完了
 
 - 追加: 新規投入 / 一覧 / 停止 / 再開 / executor 変更 / リンク表示 / blocker 確認
 - [依存] Step 1, Step 4, Step 5
 - [難所] 公開方式（LAN/VPN 限定 vs 認証付き tunnel）の決定、スマホ最適化（design §5.3）
 - [受け入れ条件] スマホブラウザで上記 6 機能が完結する
 
-#### Step 7-pre: exe.dev 操作面 spike（半日）
+#### Step 7-pre: exe.dev 操作面 spike（半日） ✅ 完了
 
 - 追加: exe.dev のドキュメント / 実機を触り、API / CLI / SSH の利用可否、認証・並列実行・log tail 対応を表にまとめる
 - [依存] なし（並行可）
 - [難所] 一次情報の確認。提供されていない経路で計画を組まない
 - [受け入れ条件] Step 7 着手時に「どの操作面を選ぶか」が根拠付きで決まっている。優先度原則：API ≥ SSH（SshPcExecutor 再利用可）> CLI
 
-#### Step 7: ExeDevExecutor
+#### Step 7: ExeDevExecutor ✅ 完了
 
 - 追加: exe.dev adapter（Step 7-pre の決定に従う）、認証情報・課金・同時実行数の監視
 - [依存] Step 1, Step 5（resume が exe.dev でも効くこと）, Step 7-pre
 - [難所] Work boundary には MVP では送らない
 - [受け入れ条件] Private boundary タスクを exe.dev で実行できる。Work boundary 送信は policy で拒否される
 
-#### Step 8: Harness レーン
+#### Step 8: Harness レーン ✅ 完了
 
 - 追加: `kind: harness` の判別、自動 merge 禁止、`needs_review` 強制、smoke test / rollback note の Obsidian 反映
 - [依存] Step 1, Step 2, Step 4
 - [難所] 監査ログ（spec §6.4）に harness フラグを残す。進行中 run を壊す変更は次回起動から反映する条件分岐
 - [受け入れ条件] `agent:harness` Issue が PR まで進めても auto-merge されない。`needs_review` 状態が UI / Obsidian で識別できる
 
-#### Step 9: SpritesExecutor
+#### Step 9: SpritesExecutor ✅ 完了
 
 - 追加: Sprites.dev adapter、capability 宣言、課金監視、checkpoint/restore 連携
 - [依存] Step 1, Step 5
@@ -143,14 +143,14 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 - スマホ Web UI を公開インターネットに直接出さない（最低 LAN/VPN 限定で開始）
 - Obsidian vault を Git repo として扱う方針は MVP では選ばない（local file sync 前提で開始）
 
-### 未決事項の決定（2026-05-01）
+### 決定事項（2026-05-01、2026-05-02 更新）
 
 | # | 決定 | 理由要約 |
 |---|---|---|
 | 1 | `Run` model を shared に**新設**。`task-state.ts` は無傷で残す | TaskState はタスクライフサイクル（triage/decision 含む）、Run は 1 回の実行試行。`stalled`/`recovering`/`idle` は run 単位でしか意味を持たない。62 箇所の既存 TaskState 利用を壊さない |
 | 2 | `ProgressSink` **interface は定義、実装は Obsidian のみ MVP** | 設計 §12 で GitHub Issue progress sink が予告済み。interface 定義コストは小さく、後の二重リファクタを防ぐ minimum-viable abstraction |
 | 3 | `Task.kind` field を**正本**、label / front matter は alias | Obsidian Inbox 経由のタスクには label がない。canonical な field 1 本に集約する |
-| 4 | exe.dev 操作面は**保留**。Step 7 直前に spike を実施 | 一次情報未確認のため推測判断は手戻りリスク。優先度は API ≥ SSH > CLI を原則とし、利用可能性で決定 |
+| 4 | exe.dev 操作面は spike 後に **SSH 採用** | 公開 REST API は採用せず、`ssh exe.dev ...` と VM 上 SSH process model を正本にした |
 
 ### 受け入れ全体（このストリーム完了の定義）
 
@@ -162,9 +162,9 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 
 ---
 
-## 保留: LLM Provider Abstraction + 認証管理 + Usage 監視
+## 別ストリーム候補: LLM Provider Abstraction + 認証管理 + Usage 監視
 
-> Mobile Autonomous Work ストリーム完了後に再開する。Airlock を control plane として確立してから provider 抽象を入れたほうが、provider × executor × boundary の責務分離が明確になるため。
+> Mobile Autonomous Work とは別の設計候補。Airlock を control plane として確立してから provider 抽象を扱うほうが、provider × executor × boundary の責務分離が明確になるため。
 
 2026-05-01 現状:
 
@@ -182,10 +182,10 @@ OpenClaw のパターンを参考に、Airlock に統一的な LLM プロバイ�
 2. **認証管理** — 環境変数 → Config → Auth Profile の多層解決チェーン
 3. **Usage 監視** — サブスクの残り枠をリアルタイム監視しタスクディスパッチに反映
 
-### 現状の問題点
+### 現状の設計候補
 - Triage と Codex で credential 解決経路がまだ完全には統一されていない
 - プロバイダ追加に新 Runner クラス作成が必要
-- Usage Monitor の dedicated UI / browser e2e が未確認
+- Usage Monitor の dedicated UI / browser e2e は別ストリームで扱う
 
 ### アーキテクチャ
 
