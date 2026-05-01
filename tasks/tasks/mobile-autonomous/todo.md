@@ -119,10 +119,15 @@ Sources:
 
 ### 1.4 起動時 replay / projection rebuild を追加する
 
-- [ ] active run を RunStore から列挙する
-- [ ] event 履歴から Obsidian Run note を rebuild する
-- [ ] 既存 note の `# Task` を破壊しない
-- [ ] replay 中に重複 append が起きない idempotency を保証する
+- [x] active run を RunStore から列挙する
+- [x] event 履歴から Obsidian Run note を rebuild する
+- [x] 既存 note の `# Task` を破壊しない
+- [x] replay 中に重複 append が起きない idempotency を保証する
+
+メモ:
+
+- `ObsidianProgressSink.rebuildRun(events)` は projection section をリセットして event history を再適用する。
+- `rebuildActiveRunProjections` は boundary ごとの active run だけを rebuild する。
 
 受け入れ条件:
 
