@@ -534,10 +534,18 @@ Sources:
 
 ### 8.1 harness 判定を intake 全経路で統一する
 
-- [ ] GitHub label `agent:harness`
-- [ ] Obsidian front matter
-- [ ] Web UI select
-- [ ] manual task creation
+- [x] GitHub label `agent:harness`
+- [x] Obsidian front matter
+- [x] Web UI select
+- [x] manual task creation
+
+メモ:
+
+- `AmbientTask.kind` の hint parser / text tag parser を shared に追加。`harness` / `agent:harness` / `@harness` を canonical な `kind: "harness"` に正規化する。
+- GitHub Issue は既存 `agent:harness` label mapping を維持し、Obsidian Inbox front matter は `task_kind` / `kind` / `airlock_kind` / `harness: true` を受け付ける。
+- Mobile Web UI の新規投入に Coding / Harness select を追加し、`/api/v1/ambient/tasks/ingest` は `kind` を受け付ける。
+- Electron/manual text capture は `@harness` tag を認識し、元タスク文面から tag を除去する。
+- 検証: `tsc -p packages/shared/tsconfig.json`、`tsc -p packages/server/tsconfig.json --noEmit`、`tsc -p packages/electron-app/tsconfig.json --noEmit`、`tsc -p packages/web-app/tsconfig.json --noEmit`、`vitest run packages/shared/src/__tests__/ambient-domain.test.ts packages/server/src/__tests__/ambient-router.test.ts packages/server/src/__tests__/inbox-parser.test.ts packages/server/src/__tests__/github-issue-intake.test.ts packages/server/src/__tests__/github-issue-source.test.ts packages/server/src/__tests__/api.test.ts packages/electron-app/src/__tests__/text-intake.test.ts`。
 
 受け入れ条件:
 
