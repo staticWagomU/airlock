@@ -200,6 +200,10 @@ export {
   type ObsidianRunContext,
   type ResolveObsidianRunContext,
 } from "./obsidian/obsidian-progress-sink.js";
+export {
+  ObsidianInboxMonitor,
+  type ObsidianInboxMonitorOptions,
+} from "./obsidian-inbox-monitor.js";
 export { RealOpenAIClient } from "./openai-client.js";
 export type { OrchestratorDeps } from "./orchestrator.js";
 export { Orchestrator } from "./orchestrator.js";
