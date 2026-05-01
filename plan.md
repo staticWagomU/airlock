@@ -166,6 +166,14 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 
 > Mobile Autonomous Work ストリーム完了後に再開する。Airlock を control plane として確立してから provider 抽象を入れたほうが、provider × executor × boundary の責務分離が明確になるため。
 
+2026-05-01 現状:
+
+- shared provider / usage 型、server `llm-auth`、usage fetcher、UsageMonitor、WebSocket `usage-summary` 配線は実装済み。
+- `CodexRunner` は `OpenAIClient` DI に対応し、`agent-runner-factory.ts` が credential 解決後に `RealOpenAIClient` / `MockOpenAIClient` を選ぶ。
+- Triage はまだ `AIRLOCK_TRIAGE_*` 経路を持ち、shared `CredentialResolver` へ完全統一されていない。
+- dedicated usage UI e2e と provider registry の要否判断は未完了。
+- 詳細棚卸し: `tasks/tasks/mobile-autonomous/llm-provider-abstraction-audit.md`
+
 OpenClaw のパターンを参考に、Airlock に統一的な LLM プロバイダ層を導入する。
 
 ### 目標
@@ -175,10 +183,9 @@ OpenClaw のパターンを参考に、Airlock に統一的な LLM プロバイ�
 3. **Usage 監視** — サブスクの残り枠をリアルタイム監視しタスクディスパッチに反映
 
 ### 現状の問題点
-- `CodexRunner` が `MockOpenAIClient` をハードコード（実 API 未接続）
-- Triage と Codex で API Key が別管理
+- Triage と Codex で credential 解決経路がまだ完全には統一されていない
 - プロバイダ追加に新 Runner クラス作成が必要
-- Usage / Rate Limit の監視なし
+- Usage Monitor の dedicated UI / browser e2e が未確認
 
 ### アーキテクチャ
 
@@ -269,10 +276,10 @@ ChatGPT Subscription Usage（OpenClaw パターン）:
 
 ### 実装ステップ
 
-- [ ] Step 1: 型定義（shared — llm-provider.ts, llm-usage.ts）
-- [ ] Step 2: 認証解決（server — llm-auth/）
-- [ ] Step 3: Usage Fetcher（server — llm-usage/）
-- [ ] Step 4: 統合（config-loader, codex-runner, index.ts）
+- [x] Step 1: 型定義（shared — llm-provider.ts, llm-usage.ts）
+- [x] Step 2: 認証解決（server — llm-auth/）
+- [x] Step 3: Usage Fetcher（server — llm-usage/）
+- [ ] Step 4: 統合（config-loader, codex-runner, index.ts, Triage credential resolver, usage UI）
 - [ ] Step 5: TDD + Tidy
 
 ### 環境変数（追加）

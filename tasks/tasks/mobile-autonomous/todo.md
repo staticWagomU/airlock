@@ -731,11 +731,19 @@ Sources:
 `plan.md` では Mobile Autonomous Work 後に再開する保留項目だが、現行コードには `llm-provider` / `llm-usage` / `llm-auth` / `UsageMonitor` が一部存在する。
 したがって、実装 TODO ではなくまず差分確認から入る。
 
-- [ ] `plan.md` の LLM Provider Abstraction 節を現行コードに合わせて更新する
-- [ ] `CodexRunner` が実 API client を使う経路と mock 経路を棚卸しする
-- [ ] Triage / Codex / Claude の credential 解決が統一されているか確認する
-- [ ] Usage Monitor の UI / WebSocket / config 配線を e2e で確認する
-- [ ] 不足があれば Mobile Autonomous Work とは別 TODO に切り出す
+- [x] `plan.md` の LLM Provider Abstraction 節を現行コードに合わせて更新する
+- [x] `CodexRunner` が実 API client を使う経路と mock 経路を棚卸しする
+- [x] Triage / Codex / Claude の credential 解決が統一されているか確認する
+- [x] Usage Monitor の WebSocket / config 配線を棚卸しし、UI e2e 不足を切り出す
+- [x] 不足があれば Mobile Autonomous Work とは別 TODO に切り出す
+
+メモ:
+
+- 現状棚卸し: `tasks/tasks/mobile-autonomous/llm-provider-abstraction-audit.md`
+- shared provider / usage 型、server `llm-auth`、usage fetcher、UsageMonitor、WebSocket `usage-summary` 配線は実装済み。
+- `CodexRunner` は DI 可能で、production 経路は `agent-runner-factory.ts` から `RealOpenAIClient` を選ぶ。API key がなければ mock fallback。
+- Triage は `AIRLOCK_TRIAGE_*` 経路が残っており、shared `CredentialResolver` への完全統一は別 TODO。
+- Usage Monitor の server/WebSocket/config 配線は確認済み。専用 UI e2e は Mobile Autonomous Work から切り出す。
 
 受け入れ条件:
 
