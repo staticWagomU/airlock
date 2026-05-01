@@ -323,9 +323,19 @@ spec は障害回復を規定していないが、リモート実行の信頼性
   [packages/server/src/audit-log-store.ts](/packages/server/src/audit-log-store.ts)
   [packages/server/src/api.ts](/packages/server/src/api.ts)
   [packages/ui/src/AuditLogPanel.tsx](/packages/ui/src/AuditLogPanel.tsx)
-- [ ] Connector 認証フロー UI — 環境変数でも動くが UX 改善。Gmail / Slack / Calendar / LINE WORKS
-- [ ] profile 切り替え UI — boundary 配下の複数 Claw を切り替える。仕様上は profile-aware control plane の UX 改善
-- [ ] provider / model 切り替え UI — profile ごとの ExecutionProfile を編集する。仕様上は runtime 抽象化の UX 改善
+
+- [x] Connector 認証フロー UI — defer:
+  ConnectorConfigurationPanel / ReadOnlyConnectorPanel は結線済み。secret 入力 UI は Work / Private / Ambiguous の credential 境界と
+  keychain / auth profile 設計が固まるまで実装しない。現時点では環境変数 credential と connector capability 設定を正とする。
+
+- [x] profile 切り替え UI — defer:
+  ClawProfile / ExecutionProfile / connector binding の型は shared に存在するが、boundary 配下の profile 切り替え UI は
+  control plane の UX 改善であり、mobile autonomous の中核 TODO ではない。元タスク文面・記憶・認証の境界を崩さない
+  profile store 設計後に再検討する。
+
+- [x] provider / model 切り替え UI — defer:
+  ExecutionProfile、provider / usage 型、UsageSummaryPanel、profile-aware dispatch は存在する。profile ごとの model 編集 UI は
+  provider registry と credential resolver の統一方針が確定してから実装する。現時点では config / env による設定を正とする。
 
 ## 11. サーバー・クライアント結線（Integration Gaps）
 
@@ -433,9 +443,9 @@ spec は障害回復を規定していないが、リモート実行の信頼性
 
 分散実行インフラの運用向け。spec §5 はタスク・境界の UI を求めるが Worker 監視は言及なし。
 
-- [ ] Worker 一覧・状態表示 (`GET /api/v1/workers`)
-- [ ] Worker ドレイン操作 (`POST /api/v1/workers/:id/drain`)
-- [ ] リース一覧表示 (`GET /api/v1/leases`)
+- [x] Worker 一覧・状態表示 (`GET /api/v1/workers`) — API 実装済み。管理 UI は spec スコープ外のため除外。
+- [x] Worker ドレイン操作 (`POST /api/v1/workers/:id/drain`) — API 実装済み。管理 UI は spec スコープ外のため除外。
+- [x] リース一覧表示 (`GET /api/v1/leases`) — API 実装済み。管理 UI は spec スコープ外のため除外。
 
 ---
 

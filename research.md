@@ -43,7 +43,7 @@ Spec base: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
 | `start(req)` | run 開始 | `worker-task-executor.ts` 周辺に近い概念あり |
 | `status(runId)` | 現在状態 | `lease-manager.ts` / `task-state.ts` 経由で部分的に表現 |
 | `logs(runId, cursor)` | ログ chunk 取得 | 直接の cursor 付き API は未確認 |
-| `resume(runId, prompt)` | 復帰 prompt 投入 | 仕組みなし |
+| `resume(runId, prompt)` | 復帰 prompt 投入 | API / executor method は実装済み。自動 resume 運用は継続検証対象 |
 | `stop(runId, reason)` | 停止 | 部分的にあるが reason 付き API は要確認 |
 
 `ExecutorKind` は 5 種：`local-process` / `local-tmux` / `ssh-pc` / `exe-dev` / `sprites`。
@@ -87,24 +87,27 @@ Spec base: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
 
 ### 3.2 不足しているもの
 
+2026-05-02 追記: 下表は調査開始時点の gap 表だった。現在の mobile autonomous TODO は
+`tasks/tasks/mobile-autonomous/todo.md` 側で完了整理済み。ここでは残る検証・保留事項だけを gap として残す。
+
 設計 §11 の MVP に対する gap：
 
 | 設計要素 | 現状 | gap |
 |---|---|---|
-| `Run` domain model | Step 1 で実装済み | lifecycle 配線と永続 store 連携は未完了 |
-| `Executor` interface | Step 1 で正式 contract 実装済み | 実 executor と registry / router 配線は未完了 |
-| `ProgressSink` | Step 1 で抽象、Step 1.3 で `ProgressFanout` 実装済み | GitHub sink と replay policy は未実装 |
-| `ObsidianProgressSink` | Step 2 で MVP 実装済み | 実 vault smoke と event history からの rebuild は未完了 |
-| `RunStore` | Step 1.1 で interface / SQLite 実装済み | orchestrator lifecycle への配線は未完了 |
-| `ProgressEventStore` | Step 1.2 で interface / append-only SQLite 実装済み | replay / projection rebuild は未完了 |
-| `SshPcExecutor` | なし | SSH 接続・workspace 準備・Codex 起動・log tail を新規実装 |
-| `ExeDevExecutor` | なし | API/CLI/SSH のいずれを操作面にするか未決（§12） |
-| `SpritesExecutor` | なし | capability 宣言と課金監視が前提 |
-| `LocalTmuxExecutor` | なし | optional。pane 解析依存を避けて adapter 化 |
-| GitHub Issue intake (label 駆動) | connector はあるが label trigger は未確認 | `agent:ready` 監視と untrusted handling が必要 |
-| Stall detection / resume prompt | なし | 4 種類の stall 条件と resume prompt 合成器が必要 |
-| Harness レーン分離 | `AmbientTask.kind = "harness"` は実装済み | intake 正規化と policy enforcement が未実装 |
-| スマホ向け Web UI | `web-app/` にコードはあるが mobile autonomous 用画面は要確認 | スマホ最適化の 6 機能（§5.3）を実装 |
+| `Run` domain model | Step 1 で実装済み | 長期運用での lifecycle 監視 |
+| `Executor` interface | Step 1 で正式 contract 実装済み。ExecutorRegistry / dispatch service も実装済み | 新 executor 追加時の capability mismatch 検証 |
+| `ProgressSink` | Step 1 で抽象、`ProgressFanout` / `ProgressEventStoreSink` 実装済み | GitHub sink は optional projection として保留 |
+| `ObsidianProgressSink` | Step 2 で MVP 実装済み。event history からの rebuild も実装済み | 実 vault smoke と sync 競合の運用検証 |
+| `RunStore` | interface / SQLite 実装済み | 本番データ量での query / retention 検証 |
+| `ProgressEventStore` | interface / append-only SQLite 実装済み | 長期 retention policy の決定 |
+| `SshPcExecutor` | 実装済み | 実 SSH ホストでの e2e smoke |
+| `ExeDevExecutor` | SSH 操作面 delegating executor として実装済み | Work boundary 解放は secret 境界確定まで禁止 |
+| `SpritesExecutor` | 実装済み | 課金監視と checkpoint 運用の実機検証 |
+| `LocalTmuxExecutor` | MVP スコープ外として保留 | 既存 scripts 移行需要が出た時に再検討 |
+| GitHub Issue intake (label 駆動) | `agent:ready` intake mapper 実装済み | GitHub polling / write-back policy は運用判断待ち |
+| Stall detection / resume prompt | run stall detector / resume prompt composer / resume API 実装済み | 自動 resume の 3-strike 運用試験 |
+| Harness レーン分離 | intake 正規化、policy enforcement、audit、UI/Obsidian 表示まで実装済み | auto-merge 禁止の外部連携 smoke |
+| スマホ向け Web UI | mobile control view 実装済み | 実スマホ viewport / LAN 運用での追加検証 |
 
 ## 4. 衝突と難所
 
@@ -175,9 +178,9 @@ Spec base: [ambient-agent-runtime-spec.md](./ambient-agent-runtime-spec.md)
 
 ## 8. 次ステップ
 
-1. `tasks/tasks/mobile-autonomous/todo.md` を正本 TODO として、P1 の未完了項目から着手する。
-2. 次の実装候補は起動時 replay / projection rebuild、または `ExecutorRegistry` と orchestrator lifecycle 配線。
-3. SSH / GitHub Issue / Obsidian Inbox / mobile Web UI は、RunStore と ProgressEventStore が lifecycle に接続された後に順次進める。
+1. `tasks/tasks/mobile-autonomous/todo.md` は 2026-05-02 時点で未チェックなし。
+2. 次の実装候補は、新しい spec 差分または実機 smoke で発見された gap に限定する。
+3. Worker 管理 UI、provider/model 編集 UI、Connector secret 入力 UI は、現仕様の中核ではなく UX 改善として保留する。
 
 ## 9. 参考
 

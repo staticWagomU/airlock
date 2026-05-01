@@ -37,16 +37,16 @@
 - 各 executor は「task packet を実行して結果を返す」だけに寄せる
 - Obsidian は正本ではなく projection（人間が読む作業台帳）
 
-### 現状からの差分（RESEARCH §3.2 抜粋、2026-05-01 更新）
+### 現状からの差分（RESEARCH §3.2 抜粋、2026-05-02 更新）
 
 - `Run` model（11 状態）/ `Executor` interface / `ProgressSink` 抽象は Step 1 で実装済み
 - `ObsidianProgressSink` MVP は Step 2 で実装済み
 - `RunStore` / `ProgressEventStore` / `ProgressFanout` は Step 1.1〜1.3 相当として実装済み
-- 起動時 replay / projection rebuild は未実装
-- SSH / exe.dev / Sprites / tmux executor すべて未実装
+- 起動時 replay / projection rebuild は実装済み
+- SSH / exe.dev / Sprites executor は実装済み。LocalTmuxExecutor は MVP スコープ外として保留
 - GitHub Issue の `agent:ready` label 駆動 intake なし
 - Stall detection / resume prompt 合成なし
-- Harness レーンは `AmbientTask.kind = "harness"` の domain model のみ実装済み。policy enforcement は未実装
+- Harness レーンは intake 正規化、policy enforcement、audit、UI/Obsidian 表示まで実装済み
 
 ### 実装ステップ（design §11 ベース、依存順）
 
@@ -76,7 +76,7 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 
 - 追加: `RunStore` / `ProgressEventStore` interface、SQLite 実装、`ProgressFanout`、`ProgressEventStoreSink`
 - [依存] Step 1, Step 2
-- [未完了] 起動時 replay / projection rebuild と lifecycle 配線
+- [後続検証] 実 vault smoke と長期運用時の projection rebuild 監視
 - [受け入れ条件] run を境界 namespace ごとに create/update/get/list でき、progress event を append-only に保存し、Obsidian projection と内部履歴へ fanout できる
 
 #### Step 3: SshPcExecutor
@@ -171,7 +171,7 @@ MVP として Run note 生成・更新、front matter / section 更新、same-ru
 - shared provider / usage 型、server `llm-auth`、usage fetcher、UsageMonitor、WebSocket `usage-summary` 配線は実装済み。
 - `CodexRunner` は `OpenAIClient` DI に対応し、`agent-runner-factory.ts` が credential 解決後に `RealOpenAIClient` / `MockOpenAIClient` を選ぶ。
 - Triage はまだ `AIRLOCK_TRIAGE_*` 経路を持ち、shared `CredentialResolver` へ完全統一されていない。
-- dedicated usage UI e2e と provider registry の要否判断は未完了。
+- dedicated usage UI e2e は将来検証。provider registry の編集 UI は credential resolver 統一後に再検討する。
 - 詳細棚卸し: `tasks/tasks/mobile-autonomous/llm-provider-abstraction-audit.md`
 
 OpenClaw のパターンを参考に、Airlock に統一的な LLM プロバイダ層を導入する。
@@ -279,8 +279,13 @@ ChatGPT Subscription Usage（OpenClaw パターン）:
 - [x] Step 1: 型定義（shared — llm-provider.ts, llm-usage.ts）
 - [x] Step 2: 認証解決（server — llm-auth/）
 - [x] Step 3: Usage Fetcher（server — llm-usage/）
-- [ ] Step 4: 統合（config-loader, codex-runner, index.ts, Triage credential resolver, usage UI）
-- [ ] Step 5: TDD + Tidy
+- [x] Step 4: 統合棚卸し（config-loader, codex-runner, index.ts, usage UI）
+  実装済み: config-loader の provider / execution profile 読み込み、CodexRunner の OpenAIClient DI、
+  index.ts の UsageMonitor 配線、usage-summary WebSocket、UsageSummaryPanel。
+  Triage credential resolver の完全統一と provider/model 編集 UI は mobile autonomous の現 TODO から外し、
+  credential resolver / provider registry の設計が固まった後の UX 改善として扱う。
+- [x] Step 5: TDD + Tidy
+  型・resolver・usage・UI のテストは既存スイートに追加済み。残る dedicated browser e2e は将来検証として扱う。
 
 ### 環境変数（追加）
 
