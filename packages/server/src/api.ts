@@ -11,6 +11,7 @@ import {
   executorKindSchema,
   executorResultSchema,
   type MemoryStore,
+  type PromotionCandidate,
   reassignRequestSchema,
   taskPacketSchema,
   validateTaskPacketPolicy,
@@ -82,6 +83,30 @@ function handleTriageError(c: Context, err: unknown) {
     return c.json({ error: message, status: 404 }, 404);
   }
   return c.json({ error: message, status: 400 }, 400);
+}
+
+function markMatchingPromotionCandidate(
+  store: AmbientStore,
+  entryIds: string[],
+  fact: string,
+  kind: PromotionCandidate["suggestedKind"],
+  status: PromotionCandidate["status"],
+): void {
+  const entrySet = new Set(entryIds);
+  const candidate = store.listPromotionCandidates().find((candidate) => {
+    if (candidate.status !== "pending") return false;
+    if (candidate.suggestedFact !== fact) return false;
+    if (candidate.suggestedKind !== kind) return false;
+    if (candidate.entries.length !== entrySet.size) return false;
+    return candidate.entries.every((entryId) => entrySet.has(entryId));
+  });
+
+  if (!candidate) return;
+
+  store.savePromotionCandidate({
+    ...candidate,
+    status,
+  });
 }
 
 /**
@@ -852,10 +877,11 @@ export function createApp(deps: ApiDeps): Hono {
         sourceIdPrefix: "api-ingest",
       });
 
+      const ambientStore = deps.ambientStore;
       const savedTasks = ingested.map(
         (result) =>
           saveTaskWithInitialMemory(
-            deps.ambientStore!,
+            ambientStore,
             ambientCrews
               .forBoundary(result.task.boundary)
               .prepareTask(result.task),
@@ -1148,12 +1174,57 @@ export function createApp(deps: ApiDeps): Hono {
         return c.json({ error: "Memory entries not found", status: 404 }, 404);
       }
 
+      markMatchingPromotionCandidate(
+        deps.ambientStore,
+        parsed.data.entryIds,
+        parsed.data.fact,
+        parsed.data.kind,
+        "approved",
+      );
+
       return c.json({ ok: true, entry }, 201);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       return c.json({ error: message, status: 400 }, 400);
     }
   });
+
+  app.post(
+    "/api/v1/ambient/memory/promotion-candidates/:id/reject",
+    async (c) => {
+      if (!deps.ambientStore) {
+        return c.json(
+          { error: "AmbientStore not configured", status: 404 },
+          404,
+        );
+      }
+
+      const candidateId = c.req.param("id");
+      try {
+        const candidate = deps.ambientStore
+          .listPromotionCandidates()
+          .find((c) => c.id === candidateId);
+        if (!candidate) {
+          return c.json(
+            { error: "Promotion candidate not found", status: 404 },
+            404,
+          );
+        }
+
+        const rejected: PromotionCandidate = {
+          ...candidate,
+          status: "rejected",
+        };
+        deps.ambientStore.savePromotionCandidate(rejected);
+        return c.json({ ok: true, candidate: rejected });
+      } catch (_err) {
+        return c.json(
+          { error: "Failed to reject promotion candidate", status: 500 },
+          500,
+        );
+      }
+    },
+  );
 
   // ---------------------------------------------------------------------------
   // Executor queue endpoints
@@ -1412,10 +1483,7 @@ export function createApp(deps: ApiDeps): Hono {
     const boundaryResult = boundaryRaw
       ? boundarySchema.safeParse(boundaryRaw)
       : null;
-    const boundary =
-      boundaryResult && boundaryResult.success
-        ? boundaryResult.data
-        : undefined;
+    const boundary = boundaryResult?.success ? boundaryResult.data : undefined;
     const limitRaw = c.req.query("limit");
     const limit = limitRaw ? Number(limitRaw) : 50;
 

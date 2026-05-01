@@ -99,9 +99,18 @@ describe("GET /api/v1/ambient/memory/promotion-candidates", () => {
   });
 
   it("should return only pending candidates (filters out approved/rejected)", async () => {
-    const pending = makePendingCandidate({ id: "pc-pending", status: "pending" });
-    const approved = makePendingCandidate({ id: "pc-approved", status: "approved" });
-    const rejected = makePendingCandidate({ id: "pc-rejected", status: "rejected" });
+    const pending = makePendingCandidate({
+      id: "pc-pending",
+      status: "pending",
+    });
+    const approved = makePendingCandidate({
+      id: "pc-approved",
+      status: "approved",
+    });
+    const rejected = makePendingCandidate({
+      id: "pc-rejected",
+      status: "rejected",
+    });
 
     const ambientStore = {
       listTasks: vi.fn(),
@@ -304,5 +313,67 @@ describe("GET /api/v1/ambient/memory/promotion-candidates", () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error).toBe("Failed to list promotion candidates");
+  });
+});
+
+describe("POST /api/v1/ambient/memory/promotion-candidates/:id/reject", () => {
+  let deps: ApiDeps;
+
+  beforeEach(() => {
+    deps = createBaseDeps();
+  });
+
+  it("should mark a pending promotion candidate as rejected", async () => {
+    const candidate = makePendingCandidate();
+    const ambientStore = {
+      listTasks: vi.fn(),
+      getTask: vi.fn(),
+      saveTask: vi.fn(),
+      listShortTermMemory: vi.fn(),
+      saveShortTermMemory: vi.fn(),
+      listLongTermMemory: vi.fn(),
+      saveLongTermMemory: vi.fn(),
+      listPromotionCandidates: vi.fn().mockReturnValue([candidate]),
+      savePromotionCandidate: vi.fn(),
+    };
+
+    const app = createApp({ ...deps, ambientStore });
+    const res = await app.request(
+      "/api/v1/ambient/memory/promotion-candidates/pc-1/reject",
+      { method: "POST" },
+    );
+
+    expect(res.status).toBe(200);
+    expect(ambientStore.savePromotionCandidate).toHaveBeenCalledWith({
+      ...candidate,
+      status: "rejected",
+    });
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.candidate.status).toBe("rejected");
+  });
+
+  it("should return 404 when candidate does not exist", async () => {
+    const ambientStore = {
+      listTasks: vi.fn(),
+      getTask: vi.fn(),
+      saveTask: vi.fn(),
+      listShortTermMemory: vi.fn(),
+      saveShortTermMemory: vi.fn(),
+      listLongTermMemory: vi.fn(),
+      saveLongTermMemory: vi.fn(),
+      listPromotionCandidates: vi.fn().mockReturnValue([]),
+      savePromotionCandidate: vi.fn(),
+    };
+
+    const app = createApp({ ...deps, ambientStore });
+    const res = await app.request(
+      "/api/v1/ambient/memory/promotion-candidates/missing/reject",
+      { method: "POST" },
+    );
+
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body.error).toBe("Promotion candidate not found");
   });
 });

@@ -1709,6 +1709,8 @@ describe("API", () => {
         saveShortTermMemory: vi.fn(),
         listLongTermMemory: vi.fn().mockReturnValue([]),
         saveLongTermMemory: vi.fn(),
+        listPromotionCandidates: vi.fn().mockReturnValue([]),
+        savePromotionCandidate: vi.fn(),
       };
 
       const app = createApp({ ...deps, ambientStore });
@@ -1727,6 +1729,58 @@ describe("API", () => {
       const body = await res.json();
       expect(body.entry.boundary).toBe("work");
       expect(body.entry.promotedFrom).toEqual(["stm-1"]);
+    });
+
+    it("should mark matching promotion candidate as approved", async () => {
+      const sampleShortTerm: ShortTermMemoryEntry = {
+        id: "stm-1",
+        boundary: "work",
+        kind: "task_context",
+        content: "recent context",
+        sourceRefs: ["ambient-1"],
+        taskId: "ambient-1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        expiresAt: "2026-01-02T00:00:00.000Z",
+      };
+      const candidate = {
+        id: "pc-1",
+        boundary: "work",
+        entries: ["stm-1"],
+        suggestedFact: "recent context is stable",
+        suggestedKind: "rule_fact",
+        confidence: 0.6,
+        status: "pending",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      } as const;
+      const ambientStore = {
+        listTasks: vi.fn(),
+        getTask: vi.fn(),
+        saveTask: vi.fn(),
+        listShortTermMemory: vi.fn().mockReturnValue([sampleShortTerm]),
+        saveShortTermMemory: vi.fn(),
+        listLongTermMemory: vi.fn().mockReturnValue([]),
+        saveLongTermMemory: vi.fn(),
+        listPromotionCandidates: vi.fn().mockReturnValue([candidate]),
+        savePromotionCandidate: vi.fn(),
+      };
+
+      const app = createApp({ ...deps, ambientStore });
+      const res = await app.request("/api/v1/ambient/memory/promote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entryIds: ["stm-1"],
+          fact: "recent context is stable",
+          kind: "rule_fact",
+        }),
+      });
+
+      expect(res.status).toBe(201);
+      expect(ambientStore.savePromotionCandidate).toHaveBeenCalledWith({
+        ...candidate,
+        status: "approved",
+      });
     });
   });
 

@@ -1041,10 +1041,11 @@ export function App() {
                 await apiClient.fetchPromotionCandidates(selectedBoundary);
               setPromotionCandidates(updated);
             }}
-            onReject={(candidateId) => {
-              setPromotionCandidates(
-                promotionCandidates.filter((c) => c.id !== candidateId),
-              );
+            onReject={async (candidateId) => {
+              await apiClient.rejectPromotionCandidate(candidateId);
+              const updated =
+                await apiClient.fetchPromotionCandidates(selectedBoundary);
+              setPromotionCandidates(updated);
             }}
           />
           <AmbientMemoryViewer

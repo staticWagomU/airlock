@@ -353,6 +353,16 @@ export const apiClient = {
       },
     ).then((r) => r.entry),
 
+  rejectPromotionCandidate: (
+    candidateId: string,
+  ): Promise<PromotionCandidate> =>
+    request<{ ok: true; candidate: PromotionCandidate }>(
+      `/ambient/memory/promotion-candidates/${encodeURIComponent(candidateId)}/reject`,
+      {
+        method: "POST",
+      },
+    ).then((r) => r.candidate),
+
   createShortTermMemory: (
     requestBody: AmbientCreateShortTermMemoryRequest,
   ): Promise<ShortTermMemoryEntry> =>
@@ -378,6 +388,4 @@ export const apiClient = {
       `/audit-log${qs ? `?${qs}` : ""}`,
     ).then((r) => r.entries);
   },
-
-  // TODO: rejectPromotionCandidate — サーバー側に reject エンドポイントが未実装のため保留
 };
