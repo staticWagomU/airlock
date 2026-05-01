@@ -465,14 +465,20 @@ Sources:
 
 ### 7.1 API を mobile autonomous 用に補強する
 
-- [ ] task 投入 API
-- [ ] run 一覧 API
-- [ ] run detail API
+- [x] task 投入 API
+- [x] run 一覧 API
+- [x] run detail API
 - [ ] stop API
 - [ ] resume API
 - [ ] executor 変更 API
 - [ ] blocker 確認 API
 - [ ] Obsidian / GitHub / PR / workspace link API
+
+メモ:
+
+- task 投入 API は既存 `/api/v1/ambient/tasks/ingest` で実装済み。
+- `/api/v1/ambient/runs?boundary=...` と `/api/v1/ambient/runs?taskId=...` を追加。
+- `/api/v1/ambient/runs/:id?boundary=...` を追加。
 
 受け入れ条件:
 
