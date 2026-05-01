@@ -188,10 +188,15 @@ Sources:
 
 ### 2.4 `SshPcExecutor.start` を実装する
 
-- [ ] `ExecutorStartRequest` を受け取り run を remote で開始する
-- [ ] `codex exec` または `codex app-server` の起動方式を決める
-- [ ] executorRunHandle を発行・保存する
-- [ ] runStarted / progressAppended を emit する
+- [x] `ExecutorStartRequest` を受け取り run を remote で開始する
+- [x] `codex exec` または `codex app-server` の起動方式を決める
+- [x] executorRunHandle を発行・保存する
+- [x] runStarted / progressAppended を emit する
+
+メモ:
+
+- MVP は `codex exec --json` を prompt file stdin で起動し、remote pid / log / prompt を `.airlock/runs/<runId>/` に保存する。
+- `SshPcExecutor.start` は queued run を preparing → running に進め、`ssh-pc://<hostId>/<runId>` handle を保存する。
 
 受け入れ条件:
 
@@ -200,10 +205,17 @@ Sources:
 
 ### 2.5 `status` / `logs` / `resume` / `stop` を実装する
 
-- [ ] remote process の生死を status に変換する
-- [ ] cursor 付き log tail を実装する
-- [ ] resume prompt 投入方式を決める
-- [ ] stop reason を記録して remote process を止める
+- [x] remote process の生死を status に変換する
+- [x] cursor 付き log tail を実装する
+- [x] resume prompt 投入方式を決める
+- [x] stop reason を記録して remote process を止める
+
+メモ:
+
+- `status` は remote pid に `kill -0` を当て、running heartbeat または failed reason に変換する。
+- `logs` は byte offset cursor で remote log を読む。
+- `resume` は `codex exec --resume` を別 prompt file から再投入する。
+- `stop` は stop reason を remote file に残し、pid を kill して RunStore を `cancelled` に進める。
 
 受け入れ条件:
 
@@ -231,12 +243,13 @@ Sources:
 
 - [ ] 既存 worker-task-executor 経路と新 Executor 経路の切り替え条件を決める
 - [x] task packet から `ExecutorStartRequest` を作る mapper を追加する
-- [ ] RunStore に queued / preparing / running / terminal state を反映する
-- [ ] ProgressSink に lifecycle event を emit する
+- [x] RunStore に queued / preparing / running / terminal state を反映する
+- [x] ProgressSink に lifecycle event を emit する
 
 メモ:
 
 - `buildExecutorStartRequestFromTaskPacket` を追加。repo / branch は `packet.repo` だけから取得し、prompt content から推測しない。
+- `SshPcExecutor` 単体では RunStore と ProgressSink に lifecycle を反映済み。Orchestrator の切り替え条件と配線は未完了。
 
 受け入れ条件:
 
