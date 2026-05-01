@@ -22,6 +22,7 @@ import { z } from "zod";
 import { ingestConnectorRecords } from "./ambient-connector-ingest-service.js";
 import { AmbientCrewRegistry } from "./ambient-crew.js";
 import { dispatchAmbientTask } from "./ambient-dispatch-service.js";
+import { buildAmbientLinks } from "./ambient-links.js";
 import {
   createShortTermMemoryEntry,
   promoteShortTermMemory,
@@ -809,6 +810,22 @@ export function createApp(deps: ApiDeps): Hono {
       const message = err instanceof Error ? err.message : "Unknown error";
       return c.json({ error: message, status: 400 }, 400);
     }
+  });
+
+  app.get("/api/v1/ambient/tasks/:id/links", async (c) => {
+    if (!deps.ambientStore) {
+      return c.json({ error: "AmbientStore not configured", status: 404 }, 404);
+    }
+
+    const task = deps.ambientStore.getTask(c.req.param("id"));
+    if (!task) {
+      return c.json({ error: "Ambient task not found", status: 404 }, 404);
+    }
+
+    const runs = deps.runStore
+      ? await deps.runStore.listByTask(task.boundary, task.id)
+      : [];
+    return c.json({ links: buildAmbientLinks({ runs, task }) });
   });
 
   app.post("/api/v1/ambient/tasks/ingest", async (c) => {

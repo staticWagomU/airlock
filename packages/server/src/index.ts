@@ -70,6 +70,7 @@ export {
   createAgentRunnerWithDeps,
 } from "./agent-runner-factory.js";
 export { MockAgentRunner } from "./agent-runner-mock.js";
+export { type AmbientLink, buildAmbientLinks } from "./ambient-links.js";
 export { AmbientMonitor } from "./ambient-monitor.js";
 export { AmbientRouter } from "./ambient-router.js";
 export type { AmbientStore } from "./ambient-store.js";

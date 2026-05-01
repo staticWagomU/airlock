@@ -1513,6 +1513,57 @@ describe("API", () => {
       expect(res.status).toBe(400);
       expect(runStore.update).not.toHaveBeenCalled();
     });
+
+    it("returns ambient task links", async () => {
+      const ambientStore = {
+        getTask: vi.fn().mockReturnValue({
+          audit: {
+            createdAt: "2026-05-01T00:00:00.000Z",
+            updatedAt: "2026-05-01T00:00:00.000Z",
+          },
+          boundary: "work",
+          dispatch: { preferredExecution: "none" },
+          enrichment: {
+            confidence: 0.8,
+            nextActions: [],
+            relatedLinks: ["https://github.com/staticWagomU/airlock/pull/1"],
+          },
+          evidence: [],
+          id: "ambient-1",
+          kind: "coding",
+          memoryRefs: { longTerm: [], shortTerm: [] },
+          original: {
+            rawPayloadRef: "https://github.com/staticWagomU/airlock/issues/1",
+            text: "Task",
+          },
+          source: {
+            capturedAt: "2026-05-01T00:00:00.000Z",
+            kind: "github",
+            sourceId: "github:staticWagomU/airlock#1",
+          },
+          state: { approvalStatus: "auto", kind: "enriched" },
+        }),
+      };
+      const runStore = {
+        listByTask: vi
+          .fn()
+          .mockResolvedValue([
+            { ...sampleRun, executorRunHandle: "ssh-pc://mac/run-1" },
+          ]),
+      };
+      const app = createApp({ ...deps, ambientStore, runStore });
+
+      const res = await app.request("/api/v1/ambient/tasks/ambient-1/links");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.links.map((link: { kind: string }) => link.kind)).toContain(
+        "source",
+      );
+      expect(body.links.map((link: { kind: string }) => link.kind)).toContain(
+        "run",
+      );
+    });
   });
 
   describe("GET /api/v1/ambient/memory/*", () => {
