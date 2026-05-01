@@ -329,13 +329,19 @@ Sources:
 
 ### 4.4 Issue status feedback を設計する
 
-- [ ] GitHub Issue へ progress を comment するか、Obsidian / PR link のみ貼るか決める
-- [ ] Work communication の自動送信境界と矛盾しない policy を定義する
-- [ ] 自動 comment する場合は draft / read / send 境界を明確にする
+- [x] GitHub Issue へ progress を comment するか、Obsidian / PR link のみ貼るか決める
+- [x] Work communication の自動送信境界と矛盾しない policy を定義する
+- [x] 自動 comment する場合は draft / read / send 境界を明確にする
+
+メモ:
+
+- `tasks/tasks/mobile-autonomous/step-github-issue-feedback.md` に方針を記録。
+- MVP は自動 Issue comment ではなく、local progress link と draft comment 生成に留める。GitHub への投稿は明示的な人間操作または将来の明示承認フローに限定する。
+- GitHub write credential は local control plane 側に閉じ、remote executor へ渡さない。
 
 受け入れ条件:
 
-- GitHub Issue 側から run / PR / Obsidian note へ辿れる
+- GitHub Issue 側から run / PR / Obsidian note へ辿れる、またはそのための draft comment が生成され人間承認待ちになる
 - Work 側の外部コミュニケーション自動送信禁止に反しない
 
 ## P1: Obsidian Inbox Intake
