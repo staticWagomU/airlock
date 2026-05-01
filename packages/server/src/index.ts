@@ -114,6 +114,12 @@ export { resolveDispatchTarget } from "./dispatch-strategy.js";
 export type { ExecutorQueue } from "./executor-queue.js";
 export { InMemoryExecutorQueue } from "./executor-queue.js";
 export {
+  ObsidianProgressSink,
+  type ObsidianProgressSinkOptions,
+  type ObsidianRunContext,
+  type ResolveObsidianRunContext,
+} from "./obsidian/obsidian-progress-sink.js";
+export {
   mapErrorToPhase,
   ReadTimeoutError,
   ReconciliationCancelError,
