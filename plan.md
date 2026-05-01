@@ -18,7 +18,139 @@
 
 ---
 
-## 進行中: LLM Provider Abstraction + 認証管理 + Usage 監視
+## 進行中: Mobile Autonomous Work
+
+スマホ起点で粗い指示を出し、外部 executor で継続実行できる Airlock Local Control Plane を作る。詳細は [RESEARCH.md](./RESEARCH.md) と [design-mobile-autonomous-work.md](./design-mobile-autonomous-work.md) 参照。
+
+このストリームは、進行中だった LLM Provider Abstraction より優先する（後者は本ストリーム完了後に再開）。理由：mobile autonomous は中核ユースケース（外出先からの自律実行）に直結し、未着手のまま放置すると後続の executor / progress sink 設計が固まらず、LLM Provider 設計にも手戻りが波及するため。
+
+### 目標
+
+1. **Control plane 化** — Airlock を control plane として確立し、tmux / exe.dev / SSH PC / Sprites.dev は executor として周辺化する
+2. **スマホ入力面** — GitHub Issue / Obsidian Inbox / Web UI から task を受け取れる
+3. **自律復旧** — heartbeat / stall / resume / blocked の運用を Airlock 側で完結させる
+4. **Harness レーン分離** — Airlock 自体の改善タスクを通常タスクから区別し、自動 merge を禁止する
+
+### 設計の核（design §3 から）
+
+- Airlock が判断・状態・文脈・承認境界を持つ
+- 各 executor は「task packet を実行して結果を返す」だけに寄せる
+- Obsidian は正本ではなく projection（人間が読む作業台帳）
+
+### 現状からの差分（RESEARCH §3.2 抜粋）
+
+- `Run` model（11 状態）未定義
+- `Executor` interface（start/status/logs/resume/stop）未定義
+- `ProgressSink` 抽象なし、`ObsidianProgressSink` 実装なし
+- SSH / exe.dev / Sprites / tmux executor すべて未実装
+- GitHub Issue の `agent:ready` label 駆動 intake なし
+- Stall detection / resume prompt 合成なし
+- Harness レーン（`kind: harness`）概念なし
+
+### 実装ステップ（design §11 ベース、依存順）
+
+各ステップに `[依存]` `[難所]` `[受け入れ条件]` を付ける。
+
+#### Step 1: Domain model 追加（packages/shared）
+
+- 追加: `Task` の `kind`（coding / harness 等）、`Run`（11 状態）、`Executor` interface、`ProgressSink` interface
+- [依存] なし（最初に着手できる）
+- [難所] 既存 `task-state.ts` / `worker-protocol.ts` / `executor-result.ts` との二重表現回避。spec §16 抽象化方針との整合
+- [受け入れ条件] 型定義に対する vitest が通る。既存 `worker-task-executor.ts` を新 `Executor` interface に適合させる移行 PoC が型レベルで成立する
+
+#### Step 2: ObsidianProgressSink
+
+- 追加: `Agent/Runs/run_*.md` の生成・更新 IO、front matter / section の差分書き換え
+- [依存] Step 1
+- [難所] vault 競合回避の debounce / batch、人間の手編集との衝突回避（元 task 本文を破壊しない）
+- [受け入れ条件] Run note を起こし、`# Plan` / `# Progress` / `# Validation` / `# Artifacts` / `# Blockers` を冪等に更新できる
+
+#### Step 3: SshPcExecutor
+
+- 追加: SSH 接続、workspace 準備、`codex exec` / `codex app-server` 起動、log tail、heartbeat 送出
+- [依存] Step 1
+- [難所] command injection 対策（issue 由来文字列を shell に展開しない）、workspace path を run id から決定、SSH host ごとの同時実行上限
+- [受け入れ条件] ローカル MacBook を SSH 先として手動 e2e で `start → logs → stop` が通る。安全境界テスト（不正な branch 名・path を弾く）が通る
+- [Step 1.6 spike 結果 (2026-05-01)] 既存 worker-task-executor を「薄い wrapper」で Executor 化するのは不可能。6 個の構造的 gap (push/pull, leaseToken/runId, resume 概念欠如, log cursor なし, 1:N 関係, request shape 差) があり、adapter 層は state (run registry / log buffer / resume 戦略) を持つ必要がある。**方針**: Step 3 (SshPcExecutor) は新 Executor interface を natively 実装する。worker-task-executor の Executor 化は別ストリーム (LocalProcessExecutor 化) として後送りする
+
+#### Step 4: GitHub Issue Intake（label 駆動）
+
+- 追加: `agent:ready` polling、untrusted body sanitization、label → executor kind / boundary / approval マッピング
+- [依存] Step 1
+- [難所] Issue 本文は untrusted。`prompt-builder.ts` の現状サニタイズ確認と強化
+- [受け入れ条件] `agent:ready` 付き Issue が task として queue に乗る。`agent:high-risk` は自動実行をブロックする
+
+#### Step 5: Stall Detection / Resume Prompt
+
+- 追加: heartbeat 監視、4 種類の stall 条件、resume prompt 合成器、3-strike → blocked
+- [依存] Step 1, Step 2, Step 3
+- [難所] resume prompt の入力（task packet + run note + git status + diff + log tail + 検証 + 停止理由）の合成、無限再試行回避
+- [受け入れ条件] SSH executor 上で意図的に stall を作り、resume と blocked 移行が確認できる
+
+#### Step 6: スマホ向け Web UI
+
+- 追加: 新規投入 / 一覧 / 停止 / 再開 / executor 変更 / リンク表示 / blocker 確認
+- [依存] Step 1, Step 4, Step 5
+- [難所] 公開方式（LAN/VPN 限定 vs 認証付き tunnel）の決定、スマホ最適化（design §5.3）
+- [受け入れ条件] スマホブラウザで上記 6 機能が完結する
+
+#### Step 7-pre: exe.dev 操作面 spike（半日）
+
+- 追加: exe.dev のドキュメント / 実機を触り、API / CLI / SSH の利用可否、認証・並列実行・log tail 対応を表にまとめる
+- [依存] なし（並行可）
+- [難所] 一次情報の確認。提供されていない経路で計画を組まない
+- [受け入れ条件] Step 7 着手時に「どの操作面を選ぶか」が根拠付きで決まっている。優先度原則：API ≥ SSH（SshPcExecutor 再利用可）> CLI
+
+#### Step 7: ExeDevExecutor
+
+- 追加: exe.dev adapter（Step 7-pre の決定に従う）、認証情報・課金・同時実行数の監視
+- [依存] Step 1, Step 5（resume が exe.dev でも効くこと）, Step 7-pre
+- [難所] Work boundary には MVP では送らない
+- [受け入れ条件] Private boundary タスクを exe.dev で実行できる。Work boundary 送信は policy で拒否される
+
+#### Step 8: Harness レーン
+
+- 追加: `kind: harness` の判別、自動 merge 禁止、`needs_review` 強制、smoke test / rollback note の Obsidian 反映
+- [依存] Step 1, Step 2, Step 4
+- [難所] 監査ログ（spec §6.4）に harness フラグを残す。進行中 run を壊す変更は次回起動から反映する条件分岐
+- [受け入れ条件] `agent:harness` Issue が PR まで進めても auto-merge されない。`needs_review` 状態が UI / Obsidian で識別できる
+
+#### Step 9: SpritesExecutor
+
+- 追加: Sprites.dev adapter、capability 宣言、課金監視、checkpoint/restore 連携
+- [依存] Step 1, Step 5
+- [難所] capability mismatch（macOS 実機依存タスクは送らない）の物理強制
+- [受け入れ条件] Linux 完結タスクを Sprites で実行できる。macOS 依存タスクは router で弾かれる
+
+### MVP のスコープ境界（やらないこと）
+
+- exe.dev / Sprites を Work boundary に解放しない（secret 越境境界が未確定のため、design §12 解消後に再検討）
+- LocalTmuxExecutor は MVP に含めない（既存 scripts 移行需要が低いと仮定。要なら Step 9 後に追加）
+- スマホ Web UI を公開インターネットに直接出さない（最低 LAN/VPN 限定で開始）
+- Obsidian vault を Git repo として扱う方針は MVP では選ばない（local file sync 前提で開始）
+
+### 未決事項の決定（2026-05-01）
+
+| # | 決定 | 理由要約 |
+|---|---|---|
+| 1 | `Run` model を shared に**新設**。`task-state.ts` は無傷で残す | TaskState はタスクライフサイクル（triage/decision 含む）、Run は 1 回の実行試行。`stalled`/`recovering`/`idle` は run 単位でしか意味を持たない。62 箇所の既存 TaskState 利用を壊さない |
+| 2 | `ProgressSink` **interface は定義、実装は Obsidian のみ MVP** | 設計 §12 で GitHub Issue progress sink が予告済み。interface 定義コストは小さく、後の二重リファクタを防ぐ minimum-viable abstraction |
+| 3 | `Task.kind` field を**正本**、label / front matter は alias | Obsidian Inbox 経由のタスクには label がない。canonical な field 1 本に集約する |
+| 4 | exe.dev 操作面は**保留**。Step 7 直前に spike を実施 | 一次情報未確認のため推測判断は手戻りリスク。優先度は API ≥ SSH > CLI を原則とし、利用可能性で決定 |
+
+### 受け入れ全体（このストリーム完了の定義）
+
+1. スマホから GitHub Issue / Obsidian Inbox / Web UI のいずれかでタスク投入できる
+2. SSH PC / exe.dev のどちらかで自律実行が継続する
+3. stall した run が自動 resume、または明示的に blocked になる
+4. Obsidian Run note に進捗が残る
+5. Harness タスクは自動 merge されず、必ず人間レビューを経る
+
+---
+
+## 保留: LLM Provider Abstraction + 認証管理 + Usage 監視
+
+> Mobile Autonomous Work ストリーム完了後に再開する。Airlock を control plane として確立してから provider 抽象を入れたほうが、provider × executor × boundary の責務分離が明確になるため。
 
 OpenClaw のパターンを参考に、Airlock に統一的な LLM プロバイダ層を導入する。
 
