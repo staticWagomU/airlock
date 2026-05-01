@@ -595,6 +595,7 @@ export function App() {
   }
 
   async function handleMobileStopRun(run: Run) {
+    if (!confirmMobileAction("Stop this run?")) return;
     await apiClient.stopAmbientRun(run.runId, {
       boundary: selectedBoundary,
       reason: "Stopped from mobile view",
@@ -605,6 +606,7 @@ export function App() {
   async function handleMobileResumeRun(run: Run) {
     const prompt = mobileResumePrompt.trim();
     if (!prompt) return;
+    if (!confirmMobileAction("Resume this run?")) return;
     await apiClient.resumeAmbientRun(run.runId, {
       boundary: selectedBoundary,
       prompt,
@@ -614,6 +616,9 @@ export function App() {
   }
 
   async function handleMobileChangeExecutor(run: Run) {
+    if (!confirmMobileAction(`Change executor to ${mobileExecutorKind}?`)) {
+      return;
+    }
     await apiClient.changeAmbientRunExecutor(run.runId, {
       boundary: selectedBoundary,
       executorKind: mobileExecutorKind,
@@ -622,11 +627,19 @@ export function App() {
   }
 
   async function handleMobileAcknowledgeBlocker(run: Run) {
+    if (!confirmMobileAction("Acknowledge this blocker and close the run?")) {
+      return;
+    }
     await apiClient.acknowledgeRunBlocker(run.runId, {
       boundary: selectedBoundary,
       reason: "Blocker reviewed from mobile view",
     });
     await refreshMobileData();
+  }
+
+  function confirmMobileAction(message: string): boolean {
+    if (typeof window === "undefined") return true;
+    return window.confirm(message);
   }
 
   const selectedRun = ambientRuns.find((run) => run.runId === selectedRunId);
