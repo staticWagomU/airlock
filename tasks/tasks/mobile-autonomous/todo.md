@@ -512,10 +512,18 @@ Sources:
 
 ### 7.3 公開方式を決める
 
-- [ ] LAN 限定
-- [ ] Tailscale / VPN
-- [ ] 認証付き tunnel
-- [ ] 公開インターネット直出し禁止を明記する
+- [x] LAN 限定
+- [x] Tailscale / VPN
+- [x] 認証付き tunnel
+- [x] 公開インターネット直出し禁止を明記する
+
+メモ:
+
+- 既定の server bind host を `127.0.0.1` にした。LAN に出す場合だけ `AIRLOCK_HOST=0.0.0.0` を明示する。
+- 推奨は Tailscale / VPN、または認証付き tunnel を `127.0.0.1:3000` に終端する構成。trusted LAN bind は firewall / VPN-only network がある場合だけ許可。
+- direct public internet exposure と public tunnel without authentication は禁止として `deploy/README.md` に明記。
+- `deploy/.env.example` は Airlock 用の `AIRLOCK_*` 変数へ更新し、`AIRLOCK_HOST` の安全な既定を記録した。
+- 検証: `tsc -p packages/server/tsconfig.json --noEmit`、`vitest run packages/server/src/__tests__/config-loader.test.ts packages/server/src/__tests__/api.test.ts`。
 
 受け入れ条件:
 
