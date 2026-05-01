@@ -650,6 +650,9 @@ export function App() {
   }
 
   const selectedRun = ambientRuns.find((run) => run.runId === selectedRunId);
+  const selectedRunTask = selectedRun
+    ? ambientTasks.find((task) => task.id === selectedRun.taskId)
+    : undefined;
 
   return (
     <Layout currentView={currentView} onNavigate={setView}>
@@ -886,6 +889,10 @@ export function App() {
                   <div className="font-medium text-[#374151]">{run.runId}</div>
                   <div className="mt-1 text-xs text-[#6B7280]">
                     {run.state} · {run.executorKind ?? "executor unset"}
+                    {ambientTasks.find((task) => task.id === run.taskId)
+                      ?.kind === "harness"
+                      ? " · Harness"
+                      : ""}
                   </div>
                 </button>
               ))}
@@ -898,6 +905,11 @@ export function App() {
                 <h3 className="text-sm font-semibold text-[#374151]">
                   Run Detail
                 </h3>
+                {selectedRunTask?.kind === "harness" && (
+                  <p className="mt-1 text-xs font-medium text-[#9A5C00]">
+                    Harness · review required
+                  </p>
+                )}
                 <p className="mt-1 break-all text-xs text-[#6B7280]">
                   {selectedRun.taskId}
                 </p>

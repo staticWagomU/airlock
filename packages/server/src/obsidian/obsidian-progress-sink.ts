@@ -17,6 +17,7 @@ const RUN_SECTION_ORDER = [
   "Progress",
   "Validation",
   "Artifacts",
+  "Harness",
   "Blockers",
 ] as const;
 
@@ -28,6 +29,11 @@ export type ObsidianRunContext = {
   source?: string;
   issue?: string | number;
   taskText?: string;
+  harness?: boolean;
+  harnessReasons?: string[];
+  smokeTest?: string;
+  rollbackNote?: string;
+  reviewerRequirement?: string;
 };
 
 export type ResolveObsidianRunContext = (
@@ -125,7 +131,7 @@ export class ObsidianProgressSink implements ProgressSink {
     const [firstEvent] = events;
     const notePath = this.notePathForRun(firstEvent.runId);
     const existing = await this.readOrCreateNote(notePath, firstEvent, context);
-    let note = resetProjectionSections(existing, context.taskText);
+    let note = resetProjectionSections(existing, context);
     for (const event of events) {
       note = applyEventToNote(note, event, context);
     }
@@ -188,7 +194,7 @@ function applyEventToNote(
     case "runStarted":
       return {
         frontMatter,
-        body: ensureSections(note.body, context.taskText),
+        body: ensureSections(note.body, context),
       };
     case "planUpdated":
       return {
@@ -231,19 +237,20 @@ function createSkeletonNote(
 ): NoteParts {
   return {
     frontMatter: frontMatterForEvent(event, context),
-    body: renderSkeletonBody(context.taskText),
+    body: renderSkeletonBody(context),
   };
 }
 
 function resetProjectionSections(
   note: NoteParts,
-  taskText?: string,
+  context: ObsidianRunContext,
 ): NoteParts {
-  let body = ensureSections(note.body, taskText);
+  let body = ensureSections(note.body, context);
   body = replaceSection(body, "Plan", "");
   body = replaceSection(body, "Progress", "");
   body = replaceSection(body, "Validation", "");
   body = replaceSection(body, "Artifacts", "");
+  body = replaceSection(body, "Harness", renderHarness(context));
   body = replaceSection(body, "Blockers", "なし");
   return { ...note, body };
 }
@@ -261,6 +268,7 @@ function frontMatterForEvent(
     executor: executorForEvent(event, context),
     source: context.source,
     issue: context.issue,
+    harness: context.harness ? "true" : undefined,
     branch: "branch" in event ? event.branch : undefined,
     started_at: event.type === "runStarted" ? event.emittedAt : undefined,
     updated_at: event.emittedAt,
@@ -296,11 +304,11 @@ function formatExecutorKind(kind: ExecutorKind): string {
   return kind;
 }
 
-function renderSkeletonBody(taskText?: string): string {
+function renderSkeletonBody(context: ObsidianRunContext): string {
   return [
     "# Task",
     "",
-    taskText ?? "",
+    context.taskText ?? "",
     "",
     "# Plan",
     "",
@@ -310,6 +318,10 @@ function renderSkeletonBody(taskText?: string): string {
     "",
     "# Artifacts",
     "",
+    "# Harness",
+    "",
+    renderHarness(context),
+    "",
     "# Blockers",
     "",
     "なし",
@@ -317,20 +329,30 @@ function renderSkeletonBody(taskText?: string): string {
   ].join("\n");
 }
 
-function ensureSections(body: string, taskText?: string): string {
+function ensureSections(
+  body: string,
+  context: ObsidianRunContext = {},
+): string {
   let next = body.trimEnd();
   for (const section of RUN_SECTION_ORDER) {
     if (!hasSection(next, section)) {
       const content =
-        section === "Task" ? (taskText ?? "") : defaultSection(section);
+        section === "Task"
+          ? (context.taskText ?? "")
+          : defaultSection(section, context);
       next = appendRawSection(next, section, content);
     }
   }
   return `${next}\n`;
 }
 
-function defaultSection(section: RunSection): string {
-  return section === "Blockers" ? "なし" : "";
+function defaultSection(
+  section: RunSection,
+  context: ObsidianRunContext,
+): string {
+  if (section === "Blockers") return "なし";
+  if (section === "Harness") return renderHarness(context);
+  return "";
 }
 
 function renderPlan(event: PlanUpdatedEvent): string {
@@ -360,6 +382,20 @@ function renderValidation(event: ValidationUpdatedEvent): string {
 function renderArtifact(event: ArtifactAddedEvent): string {
   const label = event.label ? `${event.label}: ` : "";
   return `- ${artifactLabel(event.kind)}: ${label}${event.ref}`;
+}
+
+function renderHarness(context: ObsidianRunContext): string {
+  if (!context.harness) return "";
+
+  const lines = [
+    `- reviewer_requirement: ${context.reviewerRequirement ?? "needs_review_before_terminal"}`,
+    `- smoke_test: ${context.smokeTest ?? "required before completion"}`,
+    `- rollback_note: ${context.rollbackNote ?? "required before merge"}`,
+  ];
+  for (const reason of context.harnessReasons ?? []) {
+    lines.push(`- reason: ${reason}`);
+  }
+  return lines.join("\n");
 }
 
 function artifactLabel(kind: ArtifactAddedEvent["kind"]): string {

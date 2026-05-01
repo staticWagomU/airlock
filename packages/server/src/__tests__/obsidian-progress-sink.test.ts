@@ -56,6 +56,39 @@ describe("ObsidianProgressSink", () => {
     }
   });
 
+  it("renders harness review, smoke, and rollback notes", async () => {
+    const vaultPath = await createVault();
+    const sink = new ObsidianProgressSink({
+      resolveRunContext: () => ({
+        harness: true,
+        harnessReasons: ["Harness tasks must not auto-merge"],
+        reviewerRequirement: "needs_review_before_terminal",
+        rollbackNote: "Restart Airlock with the previous commit",
+        smokeTest: "Run server harness tests",
+        taskText: "Improve Airlock executor policy",
+      }),
+      vaultPath,
+    });
+
+    await sink.emit({
+      ...base,
+      executorKind: "ssh-pc",
+      type: "runStarted",
+    });
+
+    const markdown = await readRunNote(vaultPath);
+    expect(markdown).toContain("harness: true");
+    expect(markdown).toContain("# Harness");
+    expect(markdown).toContain(
+      "- reviewer_requirement: needs_review_before_terminal",
+    );
+    expect(markdown).toContain("- smoke_test: Run server harness tests");
+    expect(markdown).toContain(
+      "- rollback_note: Restart Airlock with the previous commit",
+    );
+    expect(markdown).toContain("- reason: Harness tasks must not auto-merge");
+  });
+
   it("updates existing front matter idempotently without replacing Task", async () => {
     const vaultPath = await createVault();
     const sink = new ObsidianProgressSink({ vaultPath });

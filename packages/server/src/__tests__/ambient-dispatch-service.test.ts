@@ -56,12 +56,14 @@ describe("ambient-dispatch-service", () => {
   };
   const orchestrator = {
     refresh: vi.fn().mockResolvedValue(undefined),
+    recordAudit: vi.fn(),
   };
 
   beforeEach(() => {
     executorQueue.enqueue.mockClear();
     taskManager.createTaskFromTaskPacket.mockClear();
     orchestrator.refresh.mockClear();
+    orchestrator.recordAudit.mockClear();
     store.saveTask(createAmbientTask());
   });
 
@@ -115,5 +117,17 @@ describe("ambient-dispatch-service", () => {
     });
     expect(result).not.toBeNull();
     expect(Object.hasOwn(result?.packet ?? {}, "autoMerge")).toBe(false);
+    expect(orchestrator.recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "dispatch",
+        boundary: "work",
+        details: expect.objectContaining({
+          autoMergeAllowed: false,
+          harness: true,
+          reviewerRequirement: "needs_review_before_terminal",
+        }),
+        taskId: "ambient-harness",
+      }),
+    );
   });
 });

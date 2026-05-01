@@ -7,7 +7,10 @@ import {
 import type { AmbientCrewRegistry } from "./ambient-crew.js";
 import type { AmbientStore } from "./ambient-store.js";
 import type { ExecutorQueue } from "./executor-queue.js";
-import { applyHarnessDispatchPolicy } from "./harness-policy.js";
+import {
+  applyHarnessDispatchPolicy,
+  evaluateHarnessPolicy,
+} from "./harness-policy.js";
 import type { Orchestrator } from "./orchestrator.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import {
@@ -68,6 +71,7 @@ export async function dispatchAmbientTask(args: {
   if (runtimeIssues.length > 0) {
     throw new Error(runtimeIssues.join("; "));
   }
+  const harnessPolicy = evaluateHarnessPolicy(ambientTask);
 
   args.executorQueue.enqueue(packet);
   const createdTask = await args.taskManager.createTaskFromTaskPacket(
@@ -94,6 +98,24 @@ export async function dispatchAmbientTask(args: {
     },
   });
   args.store.saveTask(updatedAmbientTask);
+  if (harnessPolicy.applies) {
+    args.orchestrator.recordAudit({
+      action: "dispatch",
+      boundary: updatedAmbientTask.boundary,
+      details: {
+        applyRuntimeChangesAfterRestart:
+          harnessPolicy.applyRuntimeChangesAfterRestart,
+        autoMergeAllowed: harnessPolicy.autoMergeAllowed,
+        harness: true,
+        reasons: harnessPolicy.reasons,
+        requiresAdditionalConfirmation:
+          harnessPolicy.requiresAdditionalConfirmation,
+        reviewerRequirement: "needs_review_before_terminal",
+      },
+      packetId: packet.packetId,
+      taskId: updatedAmbientTask.id,
+    });
+  }
   await args.orchestrator.refresh();
 
   return {
