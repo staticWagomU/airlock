@@ -16,8 +16,8 @@ Worker ダッシュボード UI は `ambient-agent-runtime-spec.md` の中核要
 
 | 基盤 | 場所 | 状態 |
 |---|---|---|
-| `lease_token: string \| null` フィールド | `shared/src/task-markdown.ts:19` | 型定義済み、常に `null` |
-| `host` フィールド（InboxEntry & TaskMarkdown） | `shared/src/inbox-entry.ts`, `task-markdown.ts:10` | パース済み、ルーティング未実装 |
+| `lease_token: string \| null` フィールド | `shared/src/task-markdown.ts:19` | 型定義済み。LeaseManager で運用 |
+| `host` フィールド（InboxEntry & TaskMarkdown） | `shared/src/inbox-entry.ts`, `task-markdown.ts:10` | パース済み。host routing 実装済み |
 | `@on:` タグパース | `server/src/inbox-parser.ts` | 完全動作 |
 | AgentRunner インターフェース | `shared/src/agent-runner.ts` | Mock/ClaudeCode/Codex 実装済み |
 | WebSocket broadcast | `server/src/ws-server.ts` | 5 種類の ServerEvent 配信済み |
@@ -26,17 +26,17 @@ Worker ダッシュボード UI は `ambient-agent-runtime-spec.md` の中核要
 | claimed/running 管理 | `server/src/orchestrator.ts` | Set/Map によるインメモリ管理 |
 | タスク選択 & ソート | `server/src/task-selector.ts` | 純粋関数として抽出済み |
 
-### 未実装（本計画のスコープ）
+### 計画時の未実装項目（現在は実装済みまたはスコープ外）
 
 | 機能 | 説明 |
 |---|---|
-| WorkerRegistry | ワーカーの登録・ヘルスチェック・離脱管理 |
-| LeaseManager | トークン発行・TTL 管理・自動回収 |
-| ホストルーティング | `@on:` タグに基づくワーカー振り分け |
-| Worker WebSocket プロトコル | `worker-register`, `task-assign`, `worker-heartbeat` メッセージ |
-| RemoteAgentRunner | リモートワーカーへのタスク委譲 |
-| Worker クライアント | MacBook 側で AgentRunner を実行するプロセス |
-| Orchestrator dispatch 拡張 | ローカル/リモート振り分けロジック |
+| WorkerRegistry | 実装済み。ワーカーの登録・ヘルスチェック・離脱管理 |
+| LeaseManager | 実装済み。トークン発行・TTL 管理・自動回収 |
+| ホストルーティング | 実装済み。`@on:` タグに基づくワーカー振り分け |
+| Worker WebSocket プロトコル | 実装済み。`worker-register`, `task-assign`, `worker-heartbeat` メッセージ |
+| RemoteAgentRunner | 実装済み。リモートワーカーへのタスク委譲 |
+| Worker クライアント | 実装済み。MacBook 側で AgentRunner を実行するプロセス |
+| Orchestrator dispatch 拡張 | 実装済み。ローカル/リモート振り分けロジック |
 
 ---
 

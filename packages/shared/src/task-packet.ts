@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { taskMemoryRefsSchema } from "./ambient-memory.js";
-import { boundedCrewSchema, boundarySchema } from "./boundary.js";
+import { boundarySchema, boundedCrewSchema } from "./boundary.js";
 
 export const executionTargetSchema = z.enum(["local", "remote"]);
 export type ExecutionTarget = z.infer<typeof executionTargetSchema>;
@@ -78,7 +78,10 @@ export type TaskPacketProvenance = z.infer<typeof taskPacketProvenanceSchema>;
 
 export const taskPacketSchema = z.object({
   packetId: z.string().min(1),
-  boundary: z.union([boundarySchema.extract(["work"]), boundarySchema.extract(["private"])]),
+  boundary: z.union([
+    boundarySchema.extract(["work"]),
+    boundarySchema.extract(["private"]),
+  ]),
   requester: boundedCrewSchema,
   executionTarget: executionTargetSchema,
   repo: taskPacketRepoSchema,
@@ -89,8 +92,8 @@ export const taskPacketSchema = z.object({
   tools: taskPacketToolsSchema,
   outputs: taskPacketOutputsSchema,
   provenance: taskPacketProvenanceSchema,
-  executionProfileRef: z.string().optional(),  // ExecutionProfile.profileId reference
-  credentialScopeRef: z.string().optional(),   // CredentialScope.scopeId reference
+  executionProfileRef: z.string().optional(), // ExecutionProfile.profileId reference
+  credentialScopeRef: z.string().optional(), // CredentialScope.scopeId reference
 });
 export type TaskPacket = z.infer<typeof taskPacketSchema>;
 
@@ -105,7 +108,9 @@ function normalizeWhitespace(value: string): string {
 }
 
 function truncate(value: string, maxLength: number): string {
-  return value.length > maxLength ? `${value.slice(0, maxLength - 3)}...` : value;
+  return value.length > maxLength
+    ? `${value.slice(0, maxLength - 3)}...`
+    : value;
 }
 
 function sanitizeStringList(values: string[], maxLength: number): string[] {
@@ -128,7 +133,10 @@ export function redactTaskPacket(packet: TaskPacket): TaskPacket {
     ...packet,
     objective: {
       ...packet.objective,
-      title: truncate(normalizeWhitespace(packet.objective.title), MAX_TITLE_LENGTH),
+      title: truncate(
+        normalizeWhitespace(packet.objective.title),
+        MAX_TITLE_LENGTH,
+      ),
       description: truncate(
         normalizeWhitespace(packet.objective.description),
         MAX_DESCRIPTION_LENGTH,
@@ -167,10 +175,13 @@ export function validateTaskPacketPolicy(
   const issues: TaskPacketPolicyIssue[] = [];
   const allowedTools = new Set(packet.tools.allow);
 
-  // TODO: Add profile-based validation when the orchestrator resolves
-  // executionProfileRef / credentialScopeRef at dispatch time.
+  // Profile-based validation is performed by the server once dispatch has
+  // resolved executionProfileRef / credentialScopeRef.
 
-  if (packet.outputs.requirePatch && packet.permissions.filesystem === "read_only") {
+  if (
+    packet.outputs.requirePatch &&
+    packet.permissions.filesystem === "read_only"
+  ) {
     issues.push({
       field: "permissions.filesystem",
       message: "requirePatch=true is incompatible with filesystem=read_only",
@@ -203,7 +214,8 @@ export function validateTaskPacketPolicy(
   ) {
     issues.push({
       field: "tools.allow",
-      message: "requirePatch=true requires an execution tool that can produce patch output",
+      message:
+        "requirePatch=true requires an execution tool that can produce patch output",
     });
   }
 
