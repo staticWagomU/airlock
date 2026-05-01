@@ -1,11 +1,12 @@
 import type { AmbientTask } from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { InMemoryAmbientStore } from "../ambient-store.js";
 import { dispatchAmbientTask } from "../ambient-dispatch-service.js";
+import { InMemoryAmbientStore } from "../ambient-store.js";
 
 function createAmbientTask(overrides: Partial<AmbientTask> = {}): AmbientTask {
   return {
     id: "ambient-1",
+    kind: "coding",
     boundary: "work",
     source: {
       kind: "todo_text",
@@ -82,5 +83,37 @@ describe("ambient-dispatch-service", () => {
     expect(result?.ambientTask.dispatch.preferredExecution).toBeDefined();
     expect(executorQueue.enqueue).toHaveBeenCalledTimes(1);
     expect(orchestrator.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps harness dispatch in needs_review and does not add auto-merge", async () => {
+    store.saveTask(
+      createAmbientTask({
+        id: "ambient-harness",
+        kind: "harness",
+        original: {
+          text: "Improve Airlock executor policy",
+          title: "Improve Airlock",
+        },
+      }),
+    );
+
+    const result = await dispatchAmbientTask({
+      store,
+      executorQueue: executorQueue as never,
+      taskManager: taskManager as never,
+      orchestrator: orchestrator as never,
+      tasksDir: "/tmp/tasks",
+      taskId: "ambient-harness",
+      request: {
+        repoPath: "/tmp/repo",
+      },
+    });
+
+    expect(result?.ambientTask.state).toEqual({
+      approvalStatus: "needs_review",
+      kind: "dispatched",
+    });
+    expect(result).not.toBeNull();
+    expect(Object.hasOwn(result?.packet ?? {}, "autoMerge")).toBe(false);
   });
 });

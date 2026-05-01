@@ -1,12 +1,13 @@
 import {
-  buildTaskPacketFromAmbientTask,
-  type AmbientTask,
   type AmbientDispatchRequest,
+  type AmbientTask,
+  buildTaskPacketFromAmbientTask,
   type TaskPacket,
 } from "@airlock/shared";
-import type { AmbientStore } from "./ambient-store.js";
 import type { AmbientCrewRegistry } from "./ambient-crew.js";
+import type { AmbientStore } from "./ambient-store.js";
 import type { ExecutorQueue } from "./executor-queue.js";
+import { applyHarnessDispatchPolicy } from "./harness-policy.js";
 import type { Orchestrator } from "./orchestrator.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import {
@@ -74,7 +75,7 @@ export async function dispatchAmbientTask(args: {
     args.tasksDir,
   );
 
-  const updatedAmbientTask: AmbientTask = {
+  const updatedAmbientTask: AmbientTask = applyHarnessDispatchPolicy({
     ...ambientTask,
     state: {
       kind: "dispatched",
@@ -91,7 +92,7 @@ export async function dispatchAmbientTask(args: {
       ...ambientTask.audit,
       updatedAt: new Date().toISOString(),
     },
-  };
+  });
   args.store.saveTask(updatedAmbientTask);
   await args.orchestrator.refresh();
 

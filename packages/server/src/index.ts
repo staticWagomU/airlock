@@ -168,6 +168,12 @@ export {
   buildExecutorStartRequestFromTaskPacket,
 } from "./executor-start-request-mapper.js";
 export {
+  applyHarnessDispatchPolicy,
+  assertHarnessAutoMergeAllowed,
+  evaluateHarnessPolicy,
+  type HarnessPolicyDecision,
+} from "./harness-policy.js";
+export {
   markLineAsProcessed,
   markObsidianInboxNoteProcessed,
   type ObsidianInboxNote,
