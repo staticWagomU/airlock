@@ -405,11 +405,19 @@ export {
   validationUpdatedEventSchema,
 } from "./progress-sink.js";
 export {
+  ProgressFanout,
+  type ProgressFanoutError,
+  type ProgressFanoutFailurePolicy,
+  type ProgressFanoutOptions,
+} from "./progress-fanout.js";
+export type { ProgressEventStore } from "./progress-event-store.js";
+export {
   applyRunTransition,
   type ApplyRunTransitionOptions,
   type Run,
   runSchema,
 } from "./run.js";
+export type { RunStore } from "./run-store.js";
 export {
   isTerminalRunState,
   isValidRunTransition,
