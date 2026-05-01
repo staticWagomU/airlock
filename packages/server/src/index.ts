@@ -230,6 +230,12 @@ export { ReconciliationEngine } from "./reconciliation-engine.js";
 export type { RetryManagerDeps } from "./retry-manager.js";
 export { RetryManager } from "./retry-manager.js";
 export {
+  detectAndMarkStalledRuns,
+  type RunActivitySnapshot,
+  type RunStallDetectionOptions,
+  type RunStallDetectionResult,
+} from "./run-stall-detector.js";
+export {
   defaultAmbientStorePath,
   SqliteAmbientStore,
 } from "./sqlite-ambient-store.js";
