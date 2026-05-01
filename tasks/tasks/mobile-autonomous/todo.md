@@ -751,16 +751,20 @@ Sources:
 
 ## Cross-Cutting Safety Checklist
 
-- [ ] Work / Private / Ambiguous の storage / memory / credential / log namespace を分離する
-- [ ] ambiguous task を executor に dispatch しない
-- [ ] task original text を上書きしない
-- [ ] AI enrichment は original text と別管理する
-- [ ] Issue / Obsidian / Web UI 由来文字列を shell / path / branch に直接使わない
-- [ ] Work external communication は read / draft 中心、send は自動化しない
-- [ ] remote executor に connector token / raw communication history を渡さない
-- [ ] destructive operation は needs_review / blocked に落とす
-- [ ] harness task は auto-merge しない
-- [ ] progress projection failure が run state の正本を壊さない
+- [x] Work / Private / Ambiguous の storage / memory / credential / log namespace を分離する
+- [x] ambiguous task を executor に dispatch しない
+- [x] task original text を上書きしない
+- [x] AI enrichment は original text と別管理する
+- [x] Issue / Obsidian / Web UI 由来文字列を shell / path / branch に直接使わない
+- [x] Work external communication は read / draft 中心、send は自動化しない
+- [x] remote executor に connector token / raw communication history を渡さない
+- [x] destructive operation は needs_review / blocked に落とす
+- [x] harness task は auto-merge しない
+- [x] progress projection failure が run state の正本を壊さない
+
+メモ:
+
+- 証跡: `tasks/tasks/mobile-autonomous/cross-cutting-safety-audit.md`
 
 ## Suggested Next File Split
 

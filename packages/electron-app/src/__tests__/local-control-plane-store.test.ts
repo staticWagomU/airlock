@@ -5,8 +5,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
   AmbientTask,
@@ -17,8 +17,8 @@ import type {
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FileLocalControlPlaneStore,
-  SqliteLocalControlPlaneStore,
   type LocalControlPlaneStoreState,
+  SqliteLocalControlPlaneStore,
 } from "../local-control-plane-store.js";
 
 const tempDirs: string[] = [];
@@ -208,7 +208,10 @@ describe("FileLocalControlPlaneStore", () => {
       readFileSync(join(dir, "connector-configurations.private.json"), "utf-8"),
     ) as ConnectorConfiguration[];
     const ambiguousConfigurations = JSON.parse(
-      readFileSync(join(dir, "connector-configurations.ambiguous.json"), "utf-8"),
+      readFileSync(
+        join(dir, "connector-configurations.ambiguous.json"),
+        "utf-8",
+      ),
     ) as ConnectorConfiguration[];
 
     expect(workConfigurations).toHaveLength(1);
@@ -289,7 +292,11 @@ describe("FileLocalControlPlaneStore", () => {
     );
     writeFileSync(
       join(dir, "connector-configurations.json"),
-      JSON.stringify([createConnectorConfiguration({ id: "legacy-config" })], null, 2),
+      JSON.stringify(
+        [createConnectorConfiguration({ id: "legacy-config" })],
+        null,
+        2,
+      ),
     );
 
     const restored = store.load();
@@ -325,16 +332,13 @@ describe("SqliteLocalControlPlaneStore", () => {
 
     const db = new DatabaseSync(dbPath);
     const keys = db
-      .prepare(
-        "SELECT key, value FROM local_control_plane_store ORDER BY key",
-      )
+      .prepare("SELECT key, value FROM local_control_plane_store ORDER BY key")
       .all() as Array<{ key: string; value: string }>;
     db.close();
 
     expect(keys.map((row) => row.key)).toEqual([
       "ambient_tasks_private",
       "ambient_tasks_work",
-      "connector_configurations",
       "long_term_memory",
       "metadata",
       "short_term_memory",
@@ -374,9 +378,7 @@ describe("SqliteLocalControlPlaneStore", () => {
 
     const db = new DatabaseSync(dbPath);
     const keys = db
-      .prepare(
-        "SELECT key, value FROM local_control_plane_store ORDER BY key",
-      )
+      .prepare("SELECT key, value FROM local_control_plane_store ORDER BY key")
       .all() as Array<{ key: string; value: string }>;
     db.close();
 
