@@ -3,6 +3,7 @@ import {
   applyRunTransition,
   type Executor,
   type ExecutorLogChunk,
+  type ExecutorLogEntry,
   type ExecutorRunHandle,
   type ExecutorRunStatus,
   type ExecutorStartRequest,
@@ -34,6 +35,15 @@ type RemoteRunFiles = {
   promptPath: string;
   logPath: string;
   pidPath: string;
+  resumePromptPath: string;
+  stopReasonPath: string;
+};
+
+type RemoteRunRecord = {
+  boundary: ExecutorStartRequest["boundary"];
+  files: RemoteRunFiles;
+  taskId: string;
+  workspacePath: string;
 };
 
 export class SshPcExecutor implements Executor {
@@ -46,6 +56,7 @@ export class SshPcExecutor implements Executor {
   private readonly workspaceManager: Pick<SshRemoteWorkspaceManager, "prepare">;
   private readonly codexCommand: string;
   private readonly now: () => string;
+  private readonly remoteRuns = new Map<string, RemoteRunRecord>();
 
   constructor(options: SshPcExecutorOptions) {
     this.host = options.host;
@@ -74,6 +85,12 @@ export class SshPcExecutor implements Executor {
         workspacePolicy: request.workspacePolicy,
       });
       const files = remoteRunFiles(workspace.workspacePath, request.runId);
+      this.remoteRuns.set(request.runId, {
+        boundary: request.boundary,
+        files,
+        taskId: request.taskId,
+        workspacePath: workspace.workspacePath,
+      });
 
       await this.mustRun("mkdir", ["-p", files.runDir]);
       await this.writePromptFile(files.promptPath, request.prompt);
@@ -123,22 +140,96 @@ export class SshPcExecutor implements Executor {
   }
 
   async status(runId: string): Promise<ExecutorRunStatus> {
+    const record = this.requireRemoteRun(runId);
+    const result = await this.commandRunner.run({
+      args: [
+        "-lc",
+        `test -s ${quotePosixShellArg(record.files.pidPath)} && kill -0 "$(cat ${quotePosixShellArg(record.files.pidPath)})"`,
+      ],
+      command: "sh",
+      host: this.host,
+    });
+    const now = this.now();
+    if (result.exitCode === 0) {
+      await this.runStore.updateHeartbeat(record.boundary, runId, now);
+      return { lastHeartbeatAt: now, state: "running" };
+    }
+
+    const reason = result.stderr || "remote process is not running";
+    await this.runStore.updateFailureReason(record.boundary, runId, reason);
+    return { lastFailureReason: reason, state: "failed" };
+  }
+
+  async logs(runId: string, cursor = "0"): Promise<ExecutorLogChunk> {
+    const record = this.requireRemoteRun(runId);
+    const offset = parseCursor(cursor);
+    const result = await this.commandRunner.run({
+      args: [
+        "-c",
+        "import pathlib, sys; path=pathlib.Path(sys.argv[1]); offset=int(sys.argv[2]); data=path.read_text(encoding='utf-8') if path.exists() else ''; sys.stdout.write(data[offset:])",
+        record.files.logPath,
+        String(offset),
+      ],
+      command: "python3",
+      host: this.host,
+    });
+    if (result.exitCode !== 0) {
+      throw new Error(`failed to read ssh-pc log: ${result.stderr}`);
+    }
+
     return {
-      state: "running",
-      lastFailureReason: `status not implemented for ${runId}`,
+      cursor: String(offset + Buffer.byteLength(result.stdout, "utf8")),
+      entries: parseLogEntries(result.stdout, this.now),
     };
   }
 
-  async logs(_runId: string, cursor = "0"): Promise<ExecutorLogChunk> {
-    return { cursor, entries: [] };
+  async resume(runId: string, prompt: string): Promise<void> {
+    const record = this.requireRemoteRun(runId);
+    await this.writePromptFile(record.files.resumePromptPath, prompt);
+    const script = [
+      `cd ${quotePosixShellArg(record.workspacePath)}`,
+      `nohup ${quotePosixShellArg(this.codexCommand)} exec --resume < ${quotePosixShellArg(record.files.resumePromptPath)} >> ${quotePosixShellArg(record.files.logPath)} 2>&1 &`,
+      `echo $! > ${quotePosixShellArg(record.files.pidPath)}`,
+    ].join(" && ");
+    await this.mustRun("sh", ["-lc", script]);
+    const now = this.now();
+    await this.progressSink.emit({
+      emittedAt: now,
+      entry: { text: "ssh-pc resume requested", timestamp: now },
+      runId,
+      taskId: record.taskId,
+      type: "progressAppended",
+    });
   }
 
-  async resume(_runId: string, _prompt: string): Promise<void> {
-    throw new Error("ssh-pc resume is not implemented");
-  }
+  async stop(runId: string, reason: string): Promise<void> {
+    const record = this.requireRemoteRun(runId);
+    await this.writePromptFile(record.files.stopReasonPath, reason);
+    await this.commandRunner.run({
+      args: [
+        "-lc",
+        `test -s ${quotePosixShellArg(record.files.pidPath)} && kill "$(cat ${quotePosixShellArg(record.files.pidPath)})"`,
+      ],
+      command: "sh",
+      host: this.host,
+    });
 
-  async stop(_runId: string, _reason: string): Promise<void> {
-    throw new Error("ssh-pc stop is not implemented");
+    const current = await this.runStore.get(record.boundary, runId);
+    if (current && current.state !== "cancelled") {
+      await this.runStore.update(
+        record.boundary,
+        applyRunTransition(current, "cancelled", { now: this.now() }),
+      );
+    }
+    const now = this.now();
+    await this.progressSink.emit({
+      emittedAt: now,
+      finalState: "cancelled",
+      reason,
+      runId,
+      taskId: record.taskId,
+      type: "runFinished",
+    });
   }
 
   private async ensureRunState(
@@ -208,6 +299,14 @@ export class SshPcExecutor implements Executor {
     }
     return result;
   }
+
+  private requireRemoteRun(runId: string): RemoteRunRecord {
+    const record = this.remoteRuns.get(runId);
+    if (!record) {
+      throw new Error(`ssh-pc run is not tracked in this process: ${runId}`);
+    }
+    return record;
+  }
 }
 
 export function formatSshPcExecutorHandle(
@@ -223,6 +322,23 @@ function remoteRunFiles(workspacePath: string, runId: string): RemoteRunFiles {
     logPath: path.join(runDir, "codex.log"),
     pidPath: path.join(runDir, "codex.pid"),
     promptPath: path.join(runDir, "prompt.md"),
+    resumePromptPath: path.join(runDir, "resume-prompt.md"),
     runDir,
+    stopReasonPath: path.join(runDir, "stop-reason.md"),
   };
+}
+
+function parseCursor(cursor: string): number {
+  const parsed = Number.parseInt(cursor, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error("invalid ssh-pc log cursor");
+  }
+  return parsed;
+}
+
+function parseLogEntries(text: string, now: () => string): ExecutorLogEntry[] {
+  return text
+    .split(/\r?\n/)
+    .filter((line) => line.length > 0)
+    .map((message) => ({ message, timestamp: now() }));
 }

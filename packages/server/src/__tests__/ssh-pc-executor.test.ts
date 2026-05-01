@@ -131,6 +131,89 @@ describe("SshPcExecutor", () => {
     );
     runStore.close();
   });
+
+  it("reports status and updates heartbeat for a tracked remote run", async () => {
+    const runStore = new SqliteRunStore(":memory:");
+    const executor = createStartedExecutor({ runStore });
+
+    await executor.start(startRequest);
+    const status = await executor.status("run_123");
+
+    expect(status.state).toBe("running");
+    expect(status.lastHeartbeatAt).toBeDefined();
+    expect(runStore.get("private", "run_123")?.lastHeartbeatAt).toBeDefined();
+    runStore.close();
+  });
+
+  it("returns cursor-based log entries", async () => {
+    const runStore = new SqliteRunStore(":memory:");
+    const executor = createStartedExecutor({
+      commandRunner: recordingCommandRunner([], {
+        stdout: "first\nsecond\n",
+      }),
+      runStore,
+    });
+
+    await executor.start(startRequest);
+    const logs = await executor.logs("run_123", "0");
+
+    expect(logs.cursor).toBe(String(Buffer.byteLength("first\nsecond\n")));
+    expect(logs.entries.map((entry) => entry.message)).toEqual([
+      "first",
+      "second",
+    ]);
+    runStore.close();
+  });
+
+  it("resumes a tracked run and appends progress", async () => {
+    const runStore = new SqliteRunStore(":memory:");
+    const progress: ProgressEvent[] = [];
+    const commands: SshCommandRequest[] = [];
+    const executor = createStartedExecutor({
+      commands,
+      progress,
+      runStore,
+    });
+
+    await executor.start(startRequest);
+    await executor.resume("run_123", "continue from here");
+
+    expect(
+      commands.some((command) =>
+        command.args?.includes(
+          "/Users/airlock/workspaces/runs/run_123/.airlock/runs/run_123/resume-prompt.md",
+        ),
+      ),
+    ).toBe(true);
+    expect(commands.at(-1)).toMatchObject({
+      args: expect.arrayContaining([
+        expect.stringContaining("codex"),
+        expect.stringContaining("--resume"),
+      ]),
+      command: "sh",
+    });
+    expect(progress.at(-1)).toMatchObject({
+      type: "progressAppended",
+    });
+    runStore.close();
+  });
+
+  it("stops a tracked run and marks it cancelled", async () => {
+    const runStore = new SqliteRunStore(":memory:");
+    const progress: ProgressEvent[] = [];
+    const executor = createStartedExecutor({ progress, runStore });
+
+    await executor.start(startRequest);
+    await executor.stop("run_123", "user requested stop");
+
+    expect(runStore.get("private", "run_123")?.state).toBe("cancelled");
+    expect(progress.at(-1)).toMatchObject({
+      finalState: "cancelled",
+      reason: "user requested stop",
+      type: "runFinished",
+    });
+    runStore.close();
+  });
 });
 
 function recordingCommandRunner(
@@ -158,4 +241,32 @@ function recordingCommandRunner(
 function fixedClock(): () => string {
   let tick = 0;
   return () => `2026-05-01T12:00:0${tick++}.000Z`;
+}
+
+function createStartedExecutor(options: {
+  commands?: SshCommandRequest[];
+  commandRunner?: {
+    run(request: SshCommandRequest): Promise<SshCommandResult>;
+  };
+  progress?: ProgressEvent[];
+  runStore: SqliteRunStore;
+}): SshPcExecutor {
+  const progress = options.progress ?? [];
+  return new SshPcExecutor({
+    commandRunner:
+      options.commandRunner ?? recordingCommandRunner(options.commands ?? []),
+    host,
+    now: fixedClock(),
+    progressSink: {
+      async emit(event) {
+        progress.push(event);
+      },
+    },
+    runStore: options.runStore,
+    workspaceManager: {
+      async prepare() {
+        return { workspacePath: "/Users/airlock/workspaces/runs/run_123" };
+      },
+    },
+  });
 }
