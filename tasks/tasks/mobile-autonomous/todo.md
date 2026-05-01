@@ -428,10 +428,16 @@ Sources:
 
 ### 6.3 3-strike blocked policy を実装する
 
-- [ ] 同じ failure signature の定義を決める
-- [ ] attempt count を RunStore または recovery store に保存する
-- [ ] 3 回目で `blocked` に遷移する
+- [x] 同じ failure signature の定義を決める
+- [x] attempt count を RunStore または recovery store に保存する
+- [x] 3 回目で `blocked` に遷移する
 - [ ] `# Blockers` と UI に blocked reason を出す
+
+メモ:
+
+- `failureSignatureForRun` を追加。数値・timestamp・commit hash などの揺れる値を正規化して同一 failure を数える。
+- `applyThreeStrikeBlockedPolicy` を追加。RunStore の `listByTask` から同一 failure signature の attempt count を算出し、3 回目の `failed` run を `blocked` に遷移させる。
+- Obsidian Run note の `# Blockers` は既存 `runFinished(finalState: "blocked", reason)` で出力済み。dedicated mobile UI の blocked reason 表示は 7.x と合わせて残す。
 
 受け入れ条件:
 
