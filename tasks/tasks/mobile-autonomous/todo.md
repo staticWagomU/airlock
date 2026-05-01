@@ -387,9 +387,16 @@ Sources:
 
 ### 6.1 stall 判定を Run 単位に移す
 
-- [ ] 既存 `orchestrator` / `reconciliation-engine` の task-level stall を棚卸しする
-- [ ] heartbeat / log cursor / Codex event / workspace lock の 4 条件を Run 単位で定義する
-- [ ] `stalled` / `recovering` / `blocked` の transition を RunStore に反映する
+- [x] 既存 `orchestrator` / `reconciliation-engine` の task-level stall を棚卸しする
+- [x] heartbeat / log cursor / Codex event / workspace lock の 4 条件を Run 単位で定義する
+- [x] `stalled` / `recovering` / `blocked` の transition を RunStore に反映する
+
+メモ:
+
+- 既存 `ReconciliationEngine` は `RunningEntry.liveSession.lastAgentTimestamp` ベースで task-level stall を cancel/retry する。新 Executor 経路の RunStore 正本とは未接続だった。
+- `RunActivitySnapshot` と `detectAndMarkStalledRuns` を追加。heartbeat / log cursor / Codex event / workspace lock の最新 activity を Run 単位で評価する。
+- `running` / `idle` の active run が timeout を超えた場合、RunStore 上で `stalled` に遷移し、failure reason を残す。
+- `stalled` / `recovering` / `blocked` の状態と transition は既存 `run-state.ts` に定義済み。今回の追加は RunStore への反映経路。
 
 受け入れ条件:
 
