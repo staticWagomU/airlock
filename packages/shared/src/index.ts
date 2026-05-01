@@ -352,6 +352,14 @@ export {
   type BuildTaskPacketOptions,
 } from "./task-packet-factory.js";
 export {
+  isTerminalRunState,
+  isValidRunTransition,
+  RUN_STATES,
+  type RunState,
+  runStateSchema,
+  TERMINAL_RUN_STATES,
+} from "./run-state.js";
+export {
   isTerminalState,
   isValidTransition,
   TASK_MODES,
