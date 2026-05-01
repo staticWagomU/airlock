@@ -37,12 +37,19 @@ export type ExecutorLimits = z.infer<typeof executorLimitsSchema>;
 
 // boundary を request に含めることで、control plane の一次ガードが破られた
 // 場合でも executor 実装が二次ガードできる (例: exe-dev は Work を拒否)。
+// ambiguous は dispatch 不可 (task-packet.ts と同じ invariant)。
 // 詳細な permissions/tools は TaskPacket 側に保持し、必要な executor 実装
 // (Step 7+) で TaskPacket を別経路で受け取る設計とする (本契約は最小)。
+export const executableBoundarySchema = boundarySchema.extract([
+  "work",
+  "private",
+]);
+export type ExecutableBoundary = z.infer<typeof executableBoundarySchema>;
+
 export const executorStartRequestSchema = z.object({
   taskId: z.string().min(1),
   runId: z.string().min(1),
-  boundary: boundarySchema,
+  boundary: executableBoundarySchema,
   repo: z.string().min(1),
   branch: z.string().min(1).optional(),
   workspacePolicy: workspacePolicySchema,

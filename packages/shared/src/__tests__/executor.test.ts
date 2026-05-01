@@ -184,14 +184,24 @@ describe("Executor types", () => {
       expect(() => executorStartRequestSchema.parse(rest)).toThrow();
     });
 
-    it("accepts work / private / ambiguous boundaries", () => {
-      for (const b of ["work", "private", "ambiguous"] as const) {
+    it("accepts work and private boundaries", () => {
+      for (const b of ["work", "private"] as const) {
         const result = executorStartRequestSchema.parse({
           ...baseStartRequest,
           boundary: b,
         });
         expect(result.boundary).toBe(b);
       }
+    });
+
+    it("rejects ambiguous boundary (must be classified before dispatch)", () => {
+      // 既存 invariant: task-packet-factory.ts も ambiguous を throw する。
+      expect(() =>
+        executorStartRequestSchema.parse({
+          ...baseStartRequest,
+          boundary: "ambiguous",
+        }),
+      ).toThrow();
     });
   });
 

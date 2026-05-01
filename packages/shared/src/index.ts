@@ -353,6 +353,7 @@ export {
 } from "./task-packet-factory.js";
 export {
   EXECUTOR_KINDS,
+  type ExecutableBoundary,
   type Executor,
   type ExecutorKind,
   type ExecutorLimits,
@@ -361,6 +362,7 @@ export {
   type ExecutorRunHandle,
   type ExecutorRunStatus,
   type ExecutorStartRequest,
+  executableBoundarySchema,
   executorKindSchema,
   executorLimitsSchema,
   executorLogChunkSchema,
