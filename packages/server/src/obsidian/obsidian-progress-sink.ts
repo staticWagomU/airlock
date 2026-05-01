@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type {
   ArtifactAddedEvent,
   BlockerSetEvent,
@@ -63,8 +63,8 @@ export class ObsidianProgressSink implements ProgressSink {
   private readonly scheduled = new Map<string, ScheduledWrite>();
 
   constructor(options: ObsidianProgressSinkOptions) {
-    this.vaultPath = options.vaultPath;
-    this.runsDir = options.runsDir ?? "Agent/Runs";
+    this.vaultPath = resolve(options.vaultPath);
+    this.runsDir = ensureRelativeRunsDir(options.runsDir ?? "Agent/Runs");
     this.debounceMs = options.debounceMs ?? 0;
     this.resolveRunContext = options.resolveRunContext;
   }
@@ -108,10 +108,12 @@ export class ObsidianProgressSink implements ProgressSink {
   }
 
   notePathForRun(runId: string): string {
-    const fileName = runId.startsWith("run_")
-      ? `${runId}.md`
-      : `run_${runId}.md`;
-    return join(this.vaultPath, this.runsDir, fileName);
+    const baseName = runId.startsWith("run_") ? runId : `run_${runId}`;
+    return resolveInsideVault(
+      this.vaultPath,
+      this.runsDir,
+      `${sanitizeFileBaseName(baseName)}.md`,
+    );
   }
 
   private enqueue(event: ProgressEvent): Promise<void> {
@@ -477,6 +479,34 @@ function sectionRange(
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function ensureRelativeRunsDir(runsDir: string): string {
+  if (isAbsolute(runsDir)) {
+    throw new Error("Obsidian runsDir must be relative to vaultPath");
+  }
+  return runsDir;
+}
+
+function resolveInsideVault(
+  vaultPath: string,
+  runsDir: string,
+  fileName: string,
+): string {
+  const resolved = resolve(vaultPath, runsDir, fileName);
+  const rel = relative(vaultPath, resolved);
+  if (rel.startsWith("..") || isAbsolute(rel)) {
+    throw new Error("Obsidian run note path escaped vaultPath");
+  }
+  return resolved;
+}
+
+function sanitizeFileBaseName(value: string): string {
+  const sanitized = value
+    .replace(/[^A-Za-z0-9_-]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[_-]+|[_-]+$/g, "");
+  return sanitized || "run";
 }
 
 async function writeFileAtomic(path: string, content: string): Promise<void> {

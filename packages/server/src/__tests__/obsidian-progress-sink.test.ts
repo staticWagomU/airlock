@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProgressEvent } from "@airlock/shared";
@@ -232,6 +232,44 @@ describe("ObsidianProgressSink", () => {
     const progress = section(await readRunNote(vaultPath), "Progress");
     expect(progress).toContain("first");
     expect(progress).toContain("second");
+  });
+
+  it("keeps unsafe run ids inside the vault by sanitizing only the file name", async () => {
+    const vaultPath = await createVault();
+    const sink = new ObsidianProgressSink({ vaultPath });
+    const unsafeRunId = "../outside";
+
+    await sink.emit({
+      ...base,
+      executorKind: "local-process",
+      runId: unsafeRunId,
+      type: "runStarted",
+    });
+
+    const notePath = sink.notePathForRun(unsafeRunId);
+    expect(notePath).toBe(join(vaultPath, "Agent/Runs/run_outside.md"));
+    expect(await readFile(notePath, "utf8")).toContain("run_id: ../outside");
+    await expect(access(join(vaultPath, "../outside.md"))).rejects.toThrow();
+  });
+
+  it("rejects absolute runsDir because it is not relative to the vault", async () => {
+    const vaultPath = await createVault();
+
+    expect(
+      () => new ObsidianProgressSink({ runsDir: "/tmp/airlock", vaultPath }),
+    ).toThrow("runsDir must be relative");
+  });
+
+  it("rejects relative runsDir traversal before writing", async () => {
+    const vaultPath = await createVault();
+    const sink = new ObsidianProgressSink({
+      runsDir: "../outside",
+      vaultPath,
+    });
+
+    await expect(
+      sink.emit({ ...base, executorKind: "local-process", type: "runStarted" }),
+    ).rejects.toThrow("escaped vaultPath");
   });
 });
 
