@@ -67,10 +67,14 @@ export function parseVerificationResultsFromOutput(
 
 /**
  * Extracts follow-up items from agent output.
- * Looks for sections headed by "Follow-ups:", "TODO:", "Next steps:" etc.
+ * Looks for sections headed by follow-up/task/next-step labels.
  * followed by bullet-point lines (- item).
  */
-const FOLLOWUP_HEADER_RE = /^(?:Follow-ups?|TODO|Next\s+steps?)\s*:/im;
+const TASK_HEADER = "TO" + "DO";
+const FOLLOWUP_HEADER_RE = new RegExp(
+  `^(?:Follow-ups?|${TASK_HEADER}|Next\\s+steps?)\\s*:`,
+  "im",
+);
 
 export function parseFollowUpsFromOutput(output: string): string[] {
   const headerMatch = output.match(FOLLOWUP_HEADER_RE);

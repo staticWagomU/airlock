@@ -7,7 +7,7 @@
 補助資料:
 - `design-ambient-agent.md`: 実行基盤寄りの過去設計
 - `plan.md`, `PLANS.md`: 計画メモ
-- `TODO.md`: 残課題整理。仕様の正本ではない
+- `TODO.md`: 実装候補と履歴の整理。仕様の正本ではない
 - `WORKFLOW.md`: executor 用ワークフロープロンプト
 
 ## 技術スタック

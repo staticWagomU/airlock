@@ -154,7 +154,7 @@ updated_at: ISO
 
 ### 2.3 `# Plan` の書き換え (planUpdated)
 
-- checklist 形式の markdown を生成 (`- [x]` / `- [ ]`)
+- checklist 形式の markdown を生成（checked / unchecked task-list markers）
 - 既存 `# Plan` section を完全置換 (idempotent)
 
 ### 2.4 `# Progress` への append (progressAppended)

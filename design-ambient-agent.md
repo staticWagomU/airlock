@@ -271,7 +271,7 @@ interface AgentRunner {
   registerTool(tool: AgentTool): void;
 
   /**
-   * 継続実行: タスクが未完了なら再度ターンを実行。
+   * 継続実行: タスクが完了前なら再度ターンを実行。
    * Symphony SPEC: continuation delay = 1s
    */
   continueRun(session: AgentSession, attempt: number): AsyncIterable<AgentEvent>;

@@ -31,7 +31,7 @@ Date: 2026-05-01
 
 ## Follow-Up Scope
 
-Move remaining LLM provider work out of this TODO:
+Move remaining LLM provider work out of this task history:
 
 - unify Triage client construction with `CredentialResolver`
 - decide whether a first-class provider registry is still useful

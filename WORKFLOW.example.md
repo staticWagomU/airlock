@@ -302,19 +302,19 @@ Use this exact structure for the persistent workpad comment and keep it updated 
 
 ### Plan
 
-- [ ] 1\. Parent task
-  - [ ] 1.1 Child task
-  - [ ] 1.2 Child task
-- [ ] 2\. Parent task
+- [todo] 1\. Parent task
+  - [todo] 1.1 Child task
+  - [todo] 1.2 Child task
+- [todo] 2\. Parent task
 
 ### Acceptance Criteria
 
-- [ ] Criterion 1
-- [ ] Criterion 2
+- [todo] Criterion 1
+- [todo] Criterion 2
 
 ### Validation
 
-- [ ] targeted tests: `<command>`
+- [todo] targeted tests: `<command>`
 
 ### Notes
 

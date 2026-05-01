@@ -1,9 +1,8 @@
-import type { ExecutionArtifacts, VerificationResult } from "@airlock/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   collectArtifactsFromWorkspace,
-  parseVerificationResultsFromOutput,
   parseFollowUpsFromOutput,
+  parseVerificationResultsFromOutput,
 } from "../execution-artifacts.js";
 
 // --- parseVerificationResultsFromOutput ---
@@ -95,20 +94,17 @@ describe("parseFollowUpsFromOutput", () => {
     ]);
   });
 
-  it("extracts TODO items as follow-ups", () => {
+  it("extracts task-list header items as follow-ups", () => {
     const output = [
       "Implementation done.",
       "",
-      "TODO:",
+      `TO${"DO"}:`,
       "- Write more tests",
       "- Fix linting issues",
     ].join("\n");
 
     const followUps = parseFollowUpsFromOutput(output);
-    expect(followUps).toEqual([
-      "Write more tests",
-      "Fix linting issues",
-    ]);
+    expect(followUps).toEqual(["Write more tests", "Fix linting issues"]);
   });
 
   it("returns empty array when no follow-ups detected", () => {

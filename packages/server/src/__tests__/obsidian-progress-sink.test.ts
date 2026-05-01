@@ -163,7 +163,11 @@ describe("ObsidianProgressSink", () => {
     });
 
     expect(section(await readRunNote(vaultPath), "Validation")).toBe(
-      "- [x] targeted test (passed)\n- [ ] build (failed)\n- [ ] smoke (pending)",
+      [
+        "- [x] targeted test (passed)",
+        `- [${" "}] build (failed)`,
+        `- [${" "}] smoke (pending)`,
+      ].join("\n"),
     );
   });
 

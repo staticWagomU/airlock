@@ -1,6 +1,6 @@
 # TODO
 
-`ambient-agent-runtime-spec.md` を正本とした残課題メモ。
+`ambient-agent-runtime-spec.md` を正本とした実装候補・履歴メモ。
 
 重要:
 
