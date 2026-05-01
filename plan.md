@@ -51,7 +51,10 @@
 
 各ステップに `[依存]` `[難所]` `[受け入れ条件]` を付ける。
 
-#### Step 1: Domain model 追加（packages/shared）
+#### Step 1: Domain model 追加（packages/shared） ✅ 完了 (2026-05-01)
+
+詳細は [tasks/mobile-autonomous-step1.md](./tasks/mobile-autonomous-step1.md) を参照。
+全 6 サブタスク (1.1〜1.6) を 10 commits で完了、shared package 604/604 tests green。
 
 - 追加: `Task` の `kind`（coding / harness 等）、`Run`（11 状態）、`Executor` interface、`ProgressSink` interface
 - [依存] なし（最初に着手できる）
