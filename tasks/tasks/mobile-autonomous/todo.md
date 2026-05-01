@@ -431,13 +431,14 @@ Sources:
 - [x] 同じ failure signature の定義を決める
 - [x] attempt count を RunStore または recovery store に保存する
 - [x] 3 回目で `blocked` に遷移する
-- [ ] `# Blockers` と UI に blocked reason を出す
+- [x] `# Blockers` と UI に blocked reason を出す
 
 メモ:
 
 - `failureSignatureForRun` を追加。数値・timestamp・commit hash などの揺れる値を正規化して同一 failure を数える。
 - `applyThreeStrikeBlockedPolicy` を追加。RunStore の `listByTask` から同一 failure signature の attempt count を算出し、3 回目の `failed` run を `blocked` に遷移させる。
-- Obsidian Run note の `# Blockers` は既存 `runFinished(finalState: "blocked", reason)` で出力済み。dedicated mobile UI の blocked reason 表示は 7.x と合わせて残す。
+- Obsidian Run note の `# Blockers` は `blockerSet` と `runFinished(finalState: "blocked", reason)` で出力済み。
+- dedicated mobile UI の Run Detail は `lastFailureReason` を `Blocker` として表示し、`blocked` run には acknowledge 操作を出す。
 
 受け入れ条件:
 
