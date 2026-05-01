@@ -259,9 +259,14 @@ Sources:
 
 ### 3.3 LocalProcessExecutor adapter を別ストリームとして設計する
 
-- [ ] Step 1.6 の 6 gaps を前提に adapter 設計を書く
-- [ ] run registry / log buffer / resume strategy を持つ adapter の責務を分ける
-- [ ] MVP に含めるか Step 9 後に送るか判断する
+- [x] Step 1.6 の 6 gaps を前提に adapter 設計を書く
+- [x] run registry / log buffer / resume strategy を持つ adapter の責務を分ける
+- [x] MVP に含めるか Step 9 後に送るか判断する
+
+メモ:
+
+- `tasks/tasks/mobile-autonomous/step-local-process-executor.md` に設計を記録。
+- MVP では実装しない。SshPcExecutor e2e / intake 配線後に再評価する。
 
 受け入れ条件:
 
