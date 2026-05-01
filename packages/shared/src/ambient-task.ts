@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { taskApprovalStatusSchema } from "./ambient-policy.js";
 import { taskMemoryRefsSchema } from "./ambient-memory.js";
+import { taskApprovalStatusSchema } from "./ambient-policy.js";
 import { boundarySchema } from "./boundary.js";
 import { connectorKindSchema } from "./connector-capability.js";
 import { taskClassificationSchema } from "./task-classification.js";
@@ -12,6 +12,7 @@ export const ambientTaskSourceKindSchema = z.enum([
   "email",
   "calendar",
   "line_works",
+  "github",
   "manual",
 ]);
 export type AmbientTaskSourceKind = z.infer<typeof ambientTaskSourceKindSchema>;
@@ -37,7 +38,9 @@ export const taskEvidenceSourceKindSchema = z.union([
   ambientTaskSourceKindSchema,
   connectorKindSchema,
 ]);
-export type TaskEvidenceSourceKind = z.infer<typeof taskEvidenceSourceKindSchema>;
+export type TaskEvidenceSourceKind = z.infer<
+  typeof taskEvidenceSourceKindSchema
+>;
 
 export const ambientTaskSourceSchema = z.object({
   kind: ambientTaskSourceKindSchema,
@@ -147,7 +150,9 @@ const DRAFT_KEYWORDS = [
   "整理",
 ];
 
-function collectTaskSignals(task: Pick<AmbientTask, "original" | "enrichment" | "evidence">) {
+function collectTaskSignals(
+  task: Pick<AmbientTask, "original" | "enrichment" | "evidence">,
+) {
   return [
     task.original.text,
     task.original.title ?? "",
@@ -204,7 +209,8 @@ export function deriveAmbientTaskDispatchPreference(
   const text = collectTaskSignals(task);
   const codeSignal = hasAnyKeyword(text, CODE_KEYWORDS);
   const draftSignal = hasAnyKeyword(text, DRAFT_KEYWORDS);
-  const isLongTask = text.length > 220 || task.enrichment.nextActions.length > 2;
+  const isLongTask =
+    text.length > 220 || task.enrichment.nextActions.length > 2;
 
   if (codeSignal) {
     return isLongTask ? "remote" : "local";

@@ -18,10 +18,16 @@ export interface LineWorksCredentials {
   tokenEndpoint?: string; // defaults to https://auth.worksmobile.com/oauth2/v2.0/token
 }
 
+export interface GitHubCredentials {
+  token: string;
+  apiBase?: string;
+}
+
 export type ConnectorCredentials =
   | { kind: "google"; credentials: GoogleOAuth2Credentials }
   | { kind: "slack"; credentials: SlackCredentials }
-  | { kind: "line_works"; credentials: LineWorksCredentials };
+  | { kind: "line_works"; credentials: LineWorksCredentials }
+  | { kind: "github"; credentials: GitHubCredentials };
 
 export interface ConnectorCredentialStore {
   get(accountId: string): ConnectorCredentials | undefined;
@@ -68,8 +74,10 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
 
     // Google — private (falls back to work credentials if not configured)
     const privateClientId = process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_ID;
-    const privateClientSecret = process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_SECRET;
-    const privateRefreshToken = process.env.AIRLOCK_GOOGLE_PRIVATE_REFRESH_TOKEN;
+    const privateClientSecret =
+      process.env.AIRLOCK_GOOGLE_PRIVATE_CLIENT_SECRET;
+    const privateRefreshToken =
+      process.env.AIRLOCK_GOOGLE_PRIVATE_REFRESH_TOKEN;
     const privateAccessToken = process.env.AIRLOCK_GOOGLE_PRIVATE_ACCESS_TOKEN;
 
     const privateCreds: GoogleOAuth2Credentials =
@@ -118,6 +126,17 @@ export function buildCredentialsFromEnv(): EnvConnectorCredentialStore {
         clientSecret: lwClientSecret,
         serviceAccountId: lwServiceAccountId,
         privateKey: lwPrivateKey,
+      },
+    });
+  }
+
+  const githubToken = process.env.AIRLOCK_GITHUB_TOKEN;
+  if (githubToken) {
+    store.register("github-primary", {
+      kind: "github",
+      credentials: {
+        token: githubToken,
+        apiBase: process.env.AIRLOCK_GITHUB_API_BASE,
       },
     });
   }

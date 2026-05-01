@@ -7,6 +7,7 @@ export const connectorKindSchema = z.enum([
   "calendar",
   "line_works",
   "todo_text",
+  "github",
   "manual",
   "system",
 ]);
@@ -88,7 +89,10 @@ export function isConnectorModePolicyAllowed(
 }
 
 export function sanitizeConnectorModes(
-  configuration: Pick<ConnectorConfiguration, "boundary" | "connector" | "modes">,
+  configuration: Pick<
+    ConnectorConfiguration,
+    "boundary" | "connector" | "modes"
+  >,
 ): ConnectorCapabilityMode[] {
   return configuration.modes.filter((mode) =>
     isConnectorModePolicyAllowed(configuration, mode),
