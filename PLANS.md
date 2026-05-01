@@ -26,7 +26,7 @@ Worker ダッシュボード UI は `ambient-agent-runtime-spec.md` の中核要
 | claimed/running 管理 | `server/src/orchestrator.ts` | Set/Map によるインメモリ管理 |
 | タスク選択 & ソート | `server/src/task-selector.ts` | 純粋関数として抽出済み |
 
-### 計画時の未実装項目（現在は実装済みまたはスコープ外）
+### 計画時の gap 項目（現在は実装済みまたはスコープ外）
 
 | 機能 | 説明 |
 |---|---|

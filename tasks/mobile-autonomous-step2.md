@@ -42,7 +42,7 @@ Step 2 の MVP 実装は完了。
 - 2.8 `runFinished` の反映
 - 2.9 Vault 書き込み競合回避の MVP 対応 (same-run queue + debounce batch + atomic write)
 
-明示的に未実装 / 後続送り:
+当時の後続送り:
 
 - 2.10 端末起動時の replay
   - event 履歴の正本 store がまだ未確定。

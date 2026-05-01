@@ -9,7 +9,7 @@ Sources:
 - `tasks/mobile-autonomous-step1.md`
 - `tasks/mobile-autonomous-step2.md`
 
-この TODO は Mobile Autonomous Work の未実装機能を、実装順に並べ直したもの。
+この TODO は Mobile Autonomous Work の実装候補を、実装順に並べ直した履歴である。
 `ambient-agent-runtime-spec.md` の Work / Private / Ambiguous 境界、元タスク文面保持、外部コミュニケーション自動送信禁止を前提にする。
 
 ## 現状
@@ -29,7 +29,7 @@ Sources:
   - path safety
   - status 巻き戻り防止
 
-未完了の中核:
+2026-05-02 時点で完了済みの中核:
 
 - 実 Executor 実装
 - run state の lifecycle 配線
@@ -37,6 +37,9 @@ Sources:
 - stall detection / resume / replay
 - harness レーンの policy enforcement
 - exe.dev / Sprites executor
+
+継続検証:
+
 - 実 vault / 実 SSH / 実スマホ操作の e2e
 
 ## P0: 作業前の環境・基盤整理
@@ -73,7 +76,7 @@ Sources:
 
 受け入れ条件:
 
-- 古い gap 表が、Step 1/2 未実装のままに見えない
+- 古い gap 表が、Step 1/2 の実装前状態に見えない
 - 次の作業者がこの TODO から着手順を判断できる
 
 ## P1: Run Store / Progress Pipeline
@@ -250,8 +253,8 @@ Sources:
 メモ:
 
 - `buildExecutorStartRequestFromTaskPacket` を追加。repo / branch は `packet.repo` だけから取得し、prompt content から推測しない。
-- `SshPcExecutor` 単体では RunStore と ProgressSink に lifecycle を反映済み。Orchestrator の切り替え条件と配線は未完了。
-- `ExecutorDispatchService` を追加。明示 `executorKind` がある task packet は新 Executor 経路へ送り、未登録 executor は blocked reason を返す。既存 worker-task-executor 経路への実接続は未着手。
+- `SshPcExecutor` 単体では RunStore と ProgressSink に lifecycle を反映済み。後続で Orchestrator の切り替え条件と配線も完了。
+- `ExecutorDispatchService` を追加。明示 `executorKind` がある task packet は新 Executor 経路へ送り、未登録 executor は blocked reason を返す。
 
 受け入れ条件:
 
@@ -303,7 +306,7 @@ Sources:
 
 - `mapGitHubIssueLabels` を追加。`agent:ready`、`agent:harness`、`agent:high-risk`、`agent:work`、`agent:private`、`agent:executor:*` を task/executor/policy mapping に正規化する。
 - boundary label がなければ `ambiguous` とし、approval は `needs_review` にする。
-- high-risk は `needs_review` と blocked reason に落とす。ここでは queue 保存前の mapping までで、ready Issue の AmbientTask 保存は未実装。
+- high-risk は `needs_review` と blocked reason に落とす。後続で ready Issue の AmbientTask 保存も実装済み。
 
 受け入れ条件:
 
@@ -742,12 +745,12 @@ Sources:
 - 現状棚卸し: `tasks/tasks/mobile-autonomous/llm-provider-abstraction-audit.md`
 - shared provider / usage 型、server `llm-auth`、usage fetcher、UsageMonitor、WebSocket `usage-summary` 配線は実装済み。
 - `CodexRunner` は DI 可能で、production 経路は `agent-runner-factory.ts` から `RealOpenAIClient` を選ぶ。API key がなければ mock fallback。
-- Triage は `AIRLOCK_TRIAGE_*` 経路が残っており、shared `CredentialResolver` への完全統一は別 TODO。
+- Triage は `AIRLOCK_TRIAGE_*` 経路が残っており、shared `CredentialResolver` への完全統一は別ストリームの設計事項。
 - Usage Monitor の server/WebSocket/config 配線は確認済み。専用 UI e2e は Mobile Autonomous Work から切り出す。
 
 受け入れ条件:
 
-- LLM provider 系が「未実装」なのか「実装済みだが検証不足」なのか区別される
+- LLM provider 系が「実装済み」か「検証不足」か区別される
 
 ## Cross-Cutting Safety Checklist
 
