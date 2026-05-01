@@ -107,6 +107,12 @@ export { validateConfig } from "./config-validator.js";
 export { ContextCompressor } from "./context-compressor.js";
 export type { DispatchTarget } from "./dispatch-strategy.js";
 export { resolveDispatchTarget } from "./dispatch-strategy.js";
+export {
+  ExecutorRegistry,
+  type ExecutorRegistration,
+  type ExecutorResolveRequest,
+  type ExecutorResolveResult,
+} from "./executor-registry.js";
 export type { ExecutorQueue } from "./executor-queue.js";
 export { InMemoryExecutorQueue } from "./executor-queue.js";
 export {
