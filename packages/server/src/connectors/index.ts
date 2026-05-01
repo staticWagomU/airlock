@@ -26,6 +26,12 @@ export { ConnectorFetchError, fetchWithRetry } from "./connector-retry.js";
 export { FileReadOnlyConnectorSource } from "./file-read-only-source.js";
 // GitHub
 export {
+  type BuildGitHubIssueIntakeOptions,
+  buildGitHubIssueIntake,
+  type GitHubIssueDispatchDefaults,
+  type GitHubIssueIntakeResult,
+} from "./github-issue-intake.js";
+export {
   type GitHubIssueLabelMapping,
   type GitHubIssueRecord,
   type GitHubIssueRef,
