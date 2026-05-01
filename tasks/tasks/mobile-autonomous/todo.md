@@ -230,9 +230,13 @@ Sources:
 ### 3.2 Orchestrator から Executor interface を使う経路を追加する
 
 - [ ] 既存 worker-task-executor 経路と新 Executor 経路の切り替え条件を決める
-- [ ] task packet から `ExecutorStartRequest` を作る mapper を追加する
+- [x] task packet から `ExecutorStartRequest` を作る mapper を追加する
 - [ ] RunStore に queued / preparing / running / terminal state を反映する
 - [ ] ProgressSink に lifecycle event を emit する
+
+メモ:
+
+- `buildExecutorStartRequestFromTaskPacket` を追加。repo / branch は `packet.repo` だけから取得し、prompt content から推測しない。
 
 受け入れ条件:
 
