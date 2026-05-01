@@ -438,6 +438,14 @@ export {
   taskStateSchema,
 } from "./task-state.js";
 export {
+  evaluateSshPcDispatchPolicy,
+  type SshPcDispatchPolicyResult,
+  type SshPcExecutorConfig,
+  sshPcExecutorConfigSchema,
+  type SshPcExecutorHostConfig,
+  sshPcExecutorHostConfigSchema,
+} from "./ssh-pc-executor.js";
+export {
   type LeaseInfo,
   leaseInfoSchema,
   type WorkerInfo,
