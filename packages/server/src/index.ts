@@ -235,6 +235,12 @@ export {
 export type { RetryManagerDeps } from "./retry-manager.js";
 export { RetryManager } from "./retry-manager.js";
 export {
+  applyThreeStrikeBlockedPolicy,
+  failureSignatureForRun,
+  type ThreeStrikePolicyOptions,
+  type ThreeStrikePolicyResult,
+} from "./run-recovery-policy.js";
+export {
   detectAndMarkStalledRuns,
   type RunActivitySnapshot,
   type RunStallDetectionOptions,
