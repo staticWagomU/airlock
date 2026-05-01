@@ -79,6 +79,12 @@ export { createApp } from "./api.js";
 // Re-export all modules
 export type { AuditLogStore } from "./audit-log-store.js";
 export { InMemoryAuditLogStore } from "./audit-log-store.js";
+export {
+  AUTO_CONTINUATION_FORBIDDEN_CATEGORIES,
+  type AutoContinuationDecision,
+  type AutoContinuationForbiddenCategory,
+  evaluateAutoContinuationPolicy,
+} from "./auto-continuation-policy.js";
 export { BaseAgentRunner } from "./base-agent-runner.js";
 export type { RunnableAgentTool } from "./built-in-tools.js";
 export { createMemoryTools, createSubAgentTools } from "./built-in-tools.js";
