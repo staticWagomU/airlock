@@ -192,6 +192,17 @@ export {
   SqliteProgressEventStore,
 } from "./sqlite-progress-event-store.js";
 export { defaultRunStorePath, SqliteRunStore } from "./sqlite-run-store.js";
+export {
+  buildSshCommandInvocation,
+  quotePosixShellArg,
+  renderRemoteCommand,
+  SshCommandRunner,
+  type SshCommandInvocation,
+  type SshCommandRequest,
+  type SshCommandResult,
+  type SshCommandRunnerOptions,
+  type SshKnownHostsPolicy,
+} from "./ssh-command-runner.js";
 export type {
   AgentExecutor,
   SubAgentManagerConfig,
