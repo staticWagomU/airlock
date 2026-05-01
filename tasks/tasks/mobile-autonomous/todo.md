@@ -43,7 +43,7 @@ Sources:
 
 ### 0.1 テスト実行環境を安定化する
 
-- [ ] `pnpm` を通常 PATH から実行できるようにする、またはリポジトリ標準の Node 実行方法を文書化する
+- [x] `pnpm` を通常 PATH から実行できるようにする、またはリポジトリ標準の Node 実行方法を文書化する
 - [x] `better-sqlite3` native binding 不在を解消する
 - [x] `pnpm -w test` または代替コマンドの baseline を取り直す
 - [x] 既存の `ambient-memory-service` 系 failure を確認し、Mobile Autonomous Work と無関係なら known failure として分離する
@@ -51,6 +51,7 @@ Sources:
 メモ:
 
 - 2026-05-01: `pnpm` は通常 PATH になし。bundled Node の `PATH=/Users/wagomu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH` と `node_modules/.bin/vitest` / `node_modules/.bin/tsc` で代替検証。
+- 2026-05-01: 標準の代替実行方法を `tasks/tasks/mobile-autonomous/development-environment.md` に文書化。
 - 2026-05-01: `better-sqlite3` は package 直下で `prebuild-install` を実行し `build/Release/better_sqlite3.node` を復旧。SQLite 追加テストは native binding 不在で落ちない状態を確認。
 - 2026-05-01 baseline: `node_modules/.bin/vitest run --project shared --project server` は 103 files 中 101 passed / 2 failed、1523 tests 中 1515 passed / 8 failed。失敗は `ambient-memory-service.test.ts` 6 件と `ambient-store.test.ts` 2 件で、Mobile Autonomous Work の追加範囲とは無関係。
 
