@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { executorKindSchema } from "./executor.js";
 import {
   isValidRunTransition,
   type RunState,
@@ -7,9 +8,6 @@ import {
 
 // 1 回の Executor 実行試行 (run) の値型。
 // AmbientTask 1 件に対して 0..N 個の Run が紐づく (resume / retry のたびに新規)。
-//
-// executorKind は 1.4 で executorKindSchema が追加されたら enum に置き換える予定。
-// それまでは Step 3 以降で型を tighten すれば足りるため opaque string。
 export const runSchema = z.object({
   runId: z.string().min(1),
   taskId: z.string().min(1),
@@ -17,7 +15,7 @@ export const runSchema = z.object({
   startedAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   lastHeartbeatAt: z.string().datetime().optional(),
-  executorKind: z.string().min(1).optional(),
+  executorKind: executorKindSchema.optional(),
   executorRunHandle: z.string().min(1).optional(),
   branch: z.string().min(1).optional(),
   lastFailureReason: z.string().min(1).optional(),

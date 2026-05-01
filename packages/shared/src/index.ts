@@ -352,6 +352,26 @@ export {
   type BuildTaskPacketOptions,
 } from "./task-packet-factory.js";
 export {
+  EXECUTOR_KINDS,
+  type Executor,
+  type ExecutorKind,
+  type ExecutorLimits,
+  type ExecutorLogChunk,
+  type ExecutorLogEntry,
+  type ExecutorRunHandle,
+  type ExecutorRunStatus,
+  type ExecutorStartRequest,
+  executorKindSchema,
+  executorLimitsSchema,
+  executorLogChunkSchema,
+  executorLogEntrySchema,
+  executorRunHandleSchema,
+  executorRunStatusSchema,
+  executorStartRequestSchema,
+  type WorkspacePolicy,
+  workspacePolicySchema,
+} from "./executor.js";
+export {
   applyRunTransition,
   type ApplyRunTransitionOptions,
   type Run,
