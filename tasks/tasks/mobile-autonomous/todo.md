@@ -490,13 +490,20 @@ Sources:
 
 ### 7.2 スマホ向け画面を実装する
 
-- [ ] 新規投入
-- [ ] task / run 一覧
-- [ ] run detail
-- [ ] progress / validation / artifacts / blockers
-- [ ] stop / resume
-- [ ] executor 変更
-- [ ] links
+- [x] 新規投入
+- [x] task / run 一覧
+- [x] run detail
+- [x] progress / validation / artifacts / blockers
+- [x] stop / resume
+- [x] executor 変更
+- [x] links
+
+メモ:
+
+- `Mobile` view を追加。スマホ幅の bottom nav から task 投入、task/run 一覧、run detail、blocker 表示、links 表示を操作できる。
+- run 操作は 7.1 の API client 経由に統一。stop / resume / executor 変更 / blocker 確認は `window.confirm` で誤タップ確認を挟む。
+- `progress / validation / artifacts` は現時点の Run model/API で取得可能な state、updatedAt、failure reason、task links として MVP 表示する。専用 event timeline / artifacts API が必要なら後続 TODO として分離する。
+- 検証: `biome check --write packages/ui/src/Layout.tsx packages/web-app/src/store.ts packages/web-app/src/api-client.ts packages/web-app/src/App.tsx`、`tsc -p packages/ui/tsconfig.json --noEmit`、`tsc -p packages/web-app/tsconfig.json --noEmit`、`vitest run packages/web-app/src packages/ui/src`。
 
 受け入れ条件:
 
