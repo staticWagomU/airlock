@@ -655,11 +655,20 @@ Sources:
 
 ### 10.2 SpritesExecutor を実装する
 
-- [ ] `Executor` interface を実装する
-- [ ] Linux 完結タスクだけを受ける
-- [ ] macOS 実機依存タスクを拒否する
-- [ ] checkpoint / restore を progress と run state に反映する
-- [ ] 課金監視を dispatch policy に入れる
+- [x] `Executor` interface を実装する
+- [x] Linux 完結タスクだけを受ける
+- [x] macOS 実機依存タスクを拒否する
+- [x] checkpoint / restore を progress と run state に反映する
+- [x] 課金監視を dispatch policy に入れる
+
+メモ:
+
+- `SpritesExecutor` を追加。`SpritesClientPort` 経由で checkpoint / restore / session start / status / logs / resume / stop を扱い、handle は `sprites://<spriteName>/<sessionId>` にする。
+- MVP は Private-only。Work boundary は client call 前に拒否する。
+- prompt guard で macOS / iOS simulator / Xcode / AppleScript / local Keychain などの実機依存 task を dispatch 前に拒否する。
+- checkpoint / restore の streaming event は `progressAppended` に反映する。Run state は start/status/stop で `preparing` / `running` / `done` / `failed` / `cancelled` に進める。
+- Sprites の machine-readable usage / concurrency endpoint は確認できないため、`maxConcurrentRuns` の config-backed guard と `getUsageSnapshot()` を課金監視の MVP とする。
+- 検証: `tsc -p packages/server/tsconfig.json --noEmit`、`vitest run packages/server/src/__tests__/sprites-executor.test.ts`。
 
 受け入れ条件:
 
