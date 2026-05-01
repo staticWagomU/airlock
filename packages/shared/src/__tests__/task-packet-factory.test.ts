@@ -5,6 +5,7 @@ import { buildTaskPacketFromAmbientTask } from "../task-packet-factory.js";
 function createAmbientTask(overrides: Partial<AmbientTask> = {}): AmbientTask {
   return {
     id: "ambient-1",
+    kind: "coding",
     boundary: "work",
     source: {
       kind: "todo_text",

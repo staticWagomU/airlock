@@ -37,8 +37,11 @@ export {
   taskMemoryRefsSchema,
 } from "./ambient-memory.js";
 export {
+  AMBIENT_TASK_KINDS,
   type AmbientTask,
   ambientTaskSchema,
+  type AmbientTaskKind,
+  ambientTaskKindSchema,
   type AmbientTaskOriginal,
   ambientTaskOriginalSchema,
   type AmbientTaskSource,

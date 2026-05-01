@@ -505,4 +505,90 @@ describe("Ambient domain schemas", () => {
     expect(result.status).toBe("succeeded");
     expect(result.approvalRequired).toBe(true);
   });
+
+  it("defaults AmbientTask.kind to 'coding' when omitted", () => {
+    const result = ambientTaskSchema.parse({
+      id: "task-ambient-kind-default",
+      boundary: "private",
+      source: {
+        kind: "manual",
+        sourceId: "manual:kind-default",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: { text: "kind を未指定" },
+      state: { kind: "new", approvalStatus: "auto" },
+      enrichment: {
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.5,
+      },
+      evidence: [],
+      memoryRefs: { shortTerm: [], longTerm: [] },
+      dispatch: { preferredExecution: "none" },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    });
+
+    expect(result.kind).toBe("coding");
+  });
+
+  it("accepts AmbientTask.kind = 'harness'", () => {
+    const result = ambientTaskSchema.parse({
+      id: "task-ambient-kind-harness",
+      kind: "harness",
+      boundary: "private",
+      source: {
+        kind: "manual",
+        sourceId: "manual:kind-harness",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: { text: "Airlock 自体の改善" },
+      state: { kind: "new", approvalStatus: "auto" },
+      enrichment: {
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.5,
+      },
+      evidence: [],
+      memoryRefs: { shortTerm: [], longTerm: [] },
+      dispatch: { preferredExecution: "none" },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    });
+
+    expect(result.kind).toBe("harness");
+  });
+
+  it("rejects unknown AmbientTask.kind", () => {
+    expect(() =>
+      ambientTaskSchema.parse({
+        id: "task-ambient-kind-bad",
+        kind: "unknown_kind",
+        boundary: "private",
+        source: {
+          kind: "manual",
+          sourceId: "manual:kind-bad",
+          capturedAt: "2026-04-03T00:00:00Z",
+        },
+        original: { text: "未知の kind" },
+        state: { kind: "new", approvalStatus: "auto" },
+        enrichment: {
+          nextActions: [],
+          relatedLinks: [],
+          confidence: 0.5,
+        },
+        evidence: [],
+        memoryRefs: { shortTerm: [], longTerm: [] },
+        dispatch: { preferredExecution: "none" },
+        audit: {
+          createdAt: "2026-04-03T00:00:00Z",
+          updatedAt: "2026-04-03T00:00:00Z",
+        },
+      }),
+    ).toThrow();
+  });
 });

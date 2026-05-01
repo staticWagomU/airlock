@@ -45,6 +45,7 @@ export function createAmbientTaskFromText(
 
   return {
     id: `ambient-${idSuffix}`,
+    kind: "coding",
     boundary: options.boundary,
     source: {
       kind: "todo_text",

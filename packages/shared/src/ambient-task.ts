@@ -16,6 +16,10 @@ export const ambientTaskSourceKindSchema = z.enum([
 ]);
 export type AmbientTaskSourceKind = z.infer<typeof ambientTaskSourceKindSchema>;
 
+export const AMBIENT_TASK_KINDS = ["coding", "harness"] as const;
+export const ambientTaskKindSchema = z.enum(AMBIENT_TASK_KINDS);
+export type AmbientTaskKind = z.infer<typeof ambientTaskKindSchema>;
+
 export const ambientTaskStateKindSchema = z.enum([
   "new",
   "enriched",
@@ -91,6 +95,7 @@ export type TaskAudit = z.infer<typeof taskAuditSchema>;
 
 export const ambientTaskSchema = z.object({
   id: z.string().min(1),
+  kind: ambientTaskKindSchema.default("coding"),
   boundary: boundarySchema,
   source: ambientTaskSourceSchema,
   original: ambientTaskOriginalSchema,

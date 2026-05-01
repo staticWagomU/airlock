@@ -90,6 +90,7 @@ export function ingestAmbientTaskFromIntakeEvent(
     routing,
     task: {
       id: taskId,
+      kind: "coding",
       boundary: routing.boundary,
       source: {
         kind: sourceKind,
