@@ -1,8 +1,12 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   markLineAsProcessed,
   parseInbox,
   parseObsidianInboxNote,
+  readObsidianInboxNotes,
 } from "../inbox-parser.js";
 
 describe("parseInbox", () => {
@@ -192,5 +196,61 @@ describe("parseObsidianInboxNote", () => {
 
     expect(result.ok).toBe(true);
     expect(result.note.hints.boundaryHint).toBe("ambiguous");
+  });
+});
+
+describe("readObsidianInboxNotes", () => {
+  it("reads markdown notes from a directory and skips processed notes by default", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "airlock-inbox-"));
+    try {
+      await writeFile(
+        join(dir, "active.md"),
+        ["---", "boundary: private", "---", "Active task"].join("\n"),
+      );
+      await writeFile(
+        join(dir, "processed.md"),
+        [
+          "---",
+          "boundary: work",
+          "airlock_processed_at: 2026-05-01T00:00:00.000Z",
+          "---",
+          "Processed task",
+        ].join("\n"),
+      );
+      await writeFile(join(dir, ".scratch.md"), "Hidden task");
+      await writeFile(join(dir, "note.txt"), "Text task");
+
+      const notes = await readObsidianInboxNotes(dir);
+
+      expect(notes).toHaveLength(1);
+      expect(notes[0].note.entry.raw).toBe("Active task");
+      expect(notes[0].note.hints.boundaryHint).toBe("private");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("can include processed notes when requested", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "airlock-inbox-"));
+    try {
+      await writeFile(
+        join(dir, "processed.md"),
+        [
+          "---",
+          "airlock_processed_at: 2026-05-01T00:00:00.000Z",
+          "---",
+          "Processed task",
+        ].join("\n"),
+      );
+
+      const notes = await readObsidianInboxNotes(dir, {
+        includeProcessed: true,
+      });
+
+      expect(notes).toHaveLength(1);
+      expect(notes[0].note.hints.processedAt).toBe("2026-05-01T00:00:00.000Z");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

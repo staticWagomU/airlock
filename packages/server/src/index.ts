@@ -167,6 +167,7 @@ export {
   type ObsidianInboxNoteParseResult,
   parseInbox,
   parseObsidianInboxNote,
+  readObsidianInboxNotes,
 } from "./inbox-parser.js";
 export { LeaseManager } from "./lease-manager.js";
 export type { LLMCredential, LLMCredentialStore } from "./llm-auth/index.js";

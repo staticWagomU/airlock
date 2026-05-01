@@ -1,3 +1,5 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   type Boundary,
   boundarySchema,
@@ -16,6 +18,7 @@ export type ObsidianInboxNoteHints = {
   repo?: string;
   branch?: string;
   title?: string;
+  processedAt?: string;
 };
 
 export type ObsidianInboxNote = {
@@ -89,6 +92,35 @@ export function parseObsidianInboxNote(
   }
 }
 
+export async function readObsidianInboxNotes(
+  inboxDir: string,
+  options: { includeProcessed?: boolean } = {},
+): Promise<ObsidianInboxNoteParseResult[]> {
+  const dirents = await readdir(inboxDir, { withFileTypes: true });
+  const files = dirents
+    .filter(
+      (dirent) =>
+        dirent.isFile() &&
+        dirent.name.endsWith(".md") &&
+        !dirent.name.startsWith("."),
+    )
+    .map((dirent) => dirent.name)
+    .sort();
+  const results: ObsidianInboxNoteParseResult[] = [];
+
+  for (const file of files) {
+    const sourcePath = join(inboxDir, file);
+    const content = await readFile(sourcePath, "utf-8");
+    const result = parseObsidianInboxNote(content, { sourcePath });
+    if (!options.includeProcessed && result.note.hints.processedAt) {
+      continue;
+    }
+    results.push(result);
+  }
+
+  return results;
+}
+
 /**
  * Mark a specific line as processed by prefixing it with a checkmark.
  */
@@ -118,6 +150,9 @@ function parseObsidianInboxHints(
     branch: optionalString(frontMatter.branch),
     executorKind: parseExecutorKind(
       frontMatter.executor_kind ?? frontMatter.executor,
+    ),
+    processedAt: optionalString(
+      frontMatter.airlock_processed_at ?? frontMatter.processed_at,
     ),
     repo: optionalString(frontMatter.repo),
     source: optionalString(frontMatter.source),
@@ -150,6 +185,7 @@ function parseExecutorKind(value: unknown): ExecutorKind | undefined {
 }
 
 function optionalString(value: unknown): string | undefined {
+  if (value instanceof Date) return value.toISOString();
   return typeof value === "string" && value.trim().length > 0
     ? value.trim()
     : undefined;
