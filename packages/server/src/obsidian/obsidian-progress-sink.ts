@@ -116,6 +116,22 @@ export class ObsidianProgressSink implements ProgressSink {
     );
   }
 
+  async rebuildRun(
+    events: ProgressEvent[],
+    context: ObsidianRunContext = {},
+  ): Promise<void> {
+    if (events.length === 0) return;
+
+    const [firstEvent] = events;
+    const notePath = this.notePathForRun(firstEvent.runId);
+    const existing = await this.readOrCreateNote(notePath, firstEvent, context);
+    let note = resetProjectionSections(existing, context.taskText);
+    for (const event of events) {
+      note = applyEventToNote(note, event, context);
+    }
+    await writeFileAtomic(notePath, renderNote(note));
+  }
+
   private enqueue(event: ProgressEvent): Promise<void> {
     const previous = this.tails.get(event.runId) ?? Promise.resolve();
     const next = previous.then(() => this.writeEvent(event));
@@ -217,6 +233,19 @@ function createSkeletonNote(
     frontMatter: frontMatterForEvent(event, context),
     body: renderSkeletonBody(context.taskText),
   };
+}
+
+function resetProjectionSections(
+  note: NoteParts,
+  taskText?: string,
+): NoteParts {
+  let body = ensureSections(note.body, taskText);
+  body = replaceSection(body, "Plan", "");
+  body = replaceSection(body, "Progress", "");
+  body = replaceSection(body, "Validation", "");
+  body = replaceSection(body, "Artifacts", "");
+  body = replaceSection(body, "Blockers", "なし");
+  return { ...note, body };
 }
 
 function frontMatterForEvent(

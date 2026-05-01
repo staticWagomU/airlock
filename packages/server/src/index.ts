@@ -117,6 +117,10 @@ export {
 } from "./obsidian/obsidian-progress-sink.js";
 export { ProgressEventStoreSink } from "./progress-event-store-sink.js";
 export {
+  rebuildActiveRunProjections,
+  type ProgressProjectionRebuildOptions,
+} from "./progress-projection-rebuilder.js";
+export {
   mapErrorToPhase,
   ReadTimeoutError,
   ReconciliationCancelError,

@@ -262,6 +262,35 @@ describe("ObsidianProgressSink", () => {
     expect(progress).toContain("second");
   });
 
+  it("rebuilds a run projection from event history without duplicating appended sections", async () => {
+    const vaultPath = await createVault();
+    const sink = new ObsidianProgressSink({
+      resolveRunContext: () => ({ taskText: "Original task text" }),
+      vaultPath,
+    });
+    await writeSeedNote(vaultPath);
+
+    const events: ProgressEvent[] = [
+      { ...base, executorKind: "ssh-pc", type: "runStarted" },
+      progressAppended("2026-05-01T03:40:00.000Z", "history entry"),
+      {
+        ...base,
+        emittedAt: "2026-05-01T03:41:00.000Z",
+        kind: "log",
+        ref: "tail.log",
+        type: "artifactAdded",
+      },
+    ];
+
+    await sink.rebuildRun(events);
+    await sink.rebuildRun(events);
+
+    const markdown = await readRunNote(vaultPath);
+    expect(markdown).toContain("# Task\n\nUSER EDITED ORIGINAL TASK");
+    expect(section(markdown, "Progress")).toBe("## 12:40\nhistory entry");
+    expect(section(markdown, "Artifacts")).toBe("- Log: tail.log");
+  });
+
   it("keeps unsafe run ids inside the vault by sanitizing only the file name", async () => {
     const vaultPath = await createVault();
     const sink = new ObsidianProgressSink({ vaultPath });
