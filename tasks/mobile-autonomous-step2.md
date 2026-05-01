@@ -10,6 +10,78 @@ Step 2 = `ObsidianProgressSink` 実装 (packages/server または専用 module)�
 
 ---
 
+## 完了メモ (2026-05-01)
+
+Step 2 の MVP 実装は完了。
+
+実装:
+
+- `packages/server/src/obsidian/obsidian-progress-sink.ts`
+  - `ObsidianProgressSink implements ProgressSink`
+  - `vaultPath` 配下の `Agent/Runs/run_<safe-run-id>.md` に Run note を生成・更新
+  - `resolveRunContext` で `repo` / `executor` / `source` / `issue` / `taskText` を projection 用に注入可能
+  - front matter の `run_id` は元値を保持し、実ファイル名だけ path-safe に sanitize
+  - absolute `runsDir` を拒否し、relative traversal は vault 外 escape として拒否
+  - 同一 run の write を queue 化
+  - `debounceMs` 指定時も append event を落とさず順序保持で flush
+  - atomic write (`tmp` file + `rename`) で中途半端な note を残しにくくする
+- `packages/server/src/index.ts`
+  - `ObsidianProgressSink` と関連型を export
+- `packages/server/src/__tests__/obsidian-progress-sink.test.ts`
+  - Run note 生成、front matter 更新、section 更新、append、path safety、debounce、status 巻き戻り防止を test
+
+対応済みサブタスク:
+
+- 2.1 Run note の生成 (`runStarted`)
+- 2.2 Front matter の差分書き換え
+- 2.3 `# Plan` の書き換え (`planUpdated`)
+- 2.4 `# Progress` への append (`progressAppended`)
+- 2.5 `# Validation` の書き換え (`validationUpdated`)
+- 2.6 `# Artifacts` への append (`artifactAdded`)
+- 2.7 `# Blockers` の書き換え (`blockerSet`)
+- 2.8 `runFinished` の反映
+- 2.9 Vault 書き込み競合回避の MVP 対応 (same-run queue + debounce batch + atomic write)
+
+明示的に未実装 / 後続送り:
+
+- 2.10 端末起動時の replay
+  - event 履歴の正本 store がまだ未確定。
+  - `audit-log` は task-level governance で、run-level progress event の履歴としては責務が違う。
+  - Step 5 (stall detection / recovery) で run event store または projection rebuild の設計と一緒に扱う。
+- 実 Obsidian vault への手動 smoke test
+  - unit test は `mkdtemp` に隔離済み。
+  - 実 vault path はユーザー環境依存なので、接続設定が入った段階で確認する。
+
+検証:
+
+- `PATH=/Users/wagomu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH node_modules/.bin/vitest run packages/server/src/__tests__/obsidian-progress-sink.test.ts`
+  - pass: 14 tests
+- `PATH=/Users/wagomu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH node_modules/.bin/tsc -p packages/server/tsconfig.json`
+  - pass
+- `PATH=/Users/wagomu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH node_modules/.bin/biome check --write packages/server/src/obsidian/obsidian-progress-sink.ts packages/server/src/__tests__/obsidian-progress-sink.test.ts`
+  - pass
+- `PATH=/Users/wagomu/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH node_modules/.bin/vitest run --project server`
+  - fail: 902 tests 中 846 passed / 56 failed
+  - 主因は既存の `better-sqlite3` native binding 不在と既存 `ambient-memory-service` 系の失敗。
+  - 新規 `obsidian-progress-sink.test.ts` はこの全体実行内でも pass。
+
+関連 commits:
+
+- `789a7f0 feat(server): Obsidian進捗Sinkを追加`
+- `dd1e130 fix(server): Obsidian進捗Sinkのパス安全性を強化`
+- `f059c12 fix(server): Obsidian進捗状態の巻き戻りを防ぐ`
+
+Definition of Done 判定:
+
+1. 新規 test は green。全体 test は既存要因で fail。
+2. `ObsidianProgressSink implements ProgressSink` は型レベルで成立。
+3. 7 種類の event variant の書き込み挙動は unit test で検証済み。
+4. `# Task` を破壊しない invariant は test 済み。
+5. test vault は `mkdtemp` で隔離済み。
+6. Step 2 関連実装は Conventional Commits 形式で commit 済み。
+
+---
+
 ## 前提と決定事項 (Step 1 完了時点)
 
 - `ProgressSink.emit(event: ProgressEvent): Promise<void>` が `packages/shared/src/progress-sink.ts` に定義済み
