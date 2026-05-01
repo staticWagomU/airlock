@@ -221,6 +221,11 @@ export {
   type RemoteWorkspacePrepareRequest,
   type RemoteWorkspacePrepareResult,
 } from "./ssh-remote-workspace-manager.js";
+export {
+  formatSshPcExecutorHandle,
+  SshPcExecutor,
+  type SshPcExecutorOptions,
+} from "./ssh-pc-executor.js";
 export type {
   AgentExecutor,
   SubAgentManagerConfig,
