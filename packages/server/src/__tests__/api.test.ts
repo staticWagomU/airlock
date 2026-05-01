@@ -4,17 +4,18 @@ import type {
   LongTermMemoryEntry,
   MemoryEntry,
   MemoryStore,
+  Run,
   RuntimeSnapshot,
   ShortTermMemoryEntry,
   SubAgentTask,
-  TaskPacket,
   TaskMarkdown,
+  TaskPacket,
 } from "@airlock/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiDeps, createApp } from "../api.js";
 import {
-  MockReadOnlyConnectorSource,
   MockConnectorRegistry,
+  MockReadOnlyConnectorSource,
 } from "../index.js";
 import type { Orchestrator } from "../orchestrator.js";
 import type { SubAgentManager } from "../sub-agent-manager.js";
@@ -136,7 +137,9 @@ describe("API", () => {
         connectorConfigStore,
       });
 
-      const res = await app.request("/api/v1/connectors/read-only?boundary=work");
+      const res = await app.request(
+        "/api/v1/connectors/read-only?boundary=work",
+      );
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.connectors.length).toBeGreaterThan(0);
@@ -144,7 +147,9 @@ describe("API", () => {
     });
 
     it("ingests records from a read-only connector source", async () => {
-      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const ambientStore = new (
+        await import("../ambient-store.js")
+      ).InMemoryAmbientStore();
       const connectorConfigStore = {
         list: vi.fn().mockReturnValue([
           {
@@ -178,11 +183,14 @@ describe("API", () => {
         ]),
       });
 
-      const res = await app.request("/api/v1/connectors/read-only/email/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId: "work-email-primary" }),
-      });
+      const res = await app.request(
+        "/api/v1/connectors/read-only/email/ingest",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accountId: "work-email-primary" }),
+        },
+      );
 
       expect(res.status).toBe(202);
       const body = await res.json();
@@ -191,7 +199,9 @@ describe("API", () => {
     });
 
     it("rejects ingest when connector configuration is disabled", async () => {
-      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const ambientStore = new (
+        await import("../ambient-store.js")
+      ).InMemoryAmbientStore();
       const connectorConfigStore = {
         list: vi.fn().mockReturnValue([
           {
@@ -216,9 +226,12 @@ describe("API", () => {
         readOnlyConnectorSource: new MockReadOnlyConnectorSource(),
       });
 
-      const res = await app.request("/api/v1/connectors/read-only/email/ingest", {
-        method: "POST",
-      });
+      const res = await app.request(
+        "/api/v1/connectors/read-only/email/ingest",
+        {
+          method: "POST",
+        },
+      );
 
       expect(res.status).toBe(400);
     });
@@ -226,7 +239,9 @@ describe("API", () => {
 
   describe("Ambient control-plane endpoint", () => {
     it("returns ambient control-plane snapshot", async () => {
-      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const ambientStore = new (
+        await import("../ambient-store.js")
+      ).InMemoryAmbientStore();
       ambientStore.saveTask({
         id: "ambient-1",
         boundary: "work",
@@ -268,7 +283,9 @@ describe("API", () => {
       };
 
       const app = createApp({ ...deps, ambientStore, connectorConfigStore });
-      const res = await app.request("/api/v1/ambient/control-plane?boundary=work");
+      const res = await app.request(
+        "/api/v1/ambient/control-plane?boundary=work",
+      );
 
       expect(res.status).toBe(200);
       const body = await res.json();
@@ -299,7 +316,9 @@ describe("API", () => {
       };
 
       const app = createApp({ ...deps, connectorConfigStore });
-      const res = await app.request("/api/v1/connectors/configurations?boundary=work");
+      const res = await app.request(
+        "/api/v1/connectors/configurations?boundary=work",
+      );
 
       expect(res.status).toBe(200);
       const body = await res.json();
@@ -429,8 +448,12 @@ describe("API", () => {
 
       expect(res.status).toBe(200);
       expect(
-        (deps.orchestrator as unknown as Record<string, ReturnType<typeof vi.fn>>)
-          .reassignTask,
+        (
+          deps.orchestrator as unknown as Record<
+            string,
+            ReturnType<typeof vi.fn>
+          >
+        ).reassignTask,
       ).toHaveBeenCalledWith("task-001", "ai");
     });
 
@@ -1043,11 +1066,14 @@ describe("API", () => {
       };
 
       const app = createApp({ ...deps, ambientStore });
-      const res = await app.request("/api/v1/ambient/tasks/ambient-approve-1/approve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ boundary: "work" }),
-      });
+      const res = await app.request(
+        "/api/v1/ambient/tasks/ambient-approve-1/approve",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ boundary: "work" }),
+        },
+      );
 
       expect(res.status).toBe(200);
       const body = await res.json();
@@ -1093,15 +1119,20 @@ describe("API", () => {
       };
 
       const app = createApp({ ...deps, ambientStore });
-      const res = await app.request("/api/v1/ambient/tasks/ambient-approve-2/approve", {
-        method: "POST",
-      });
+      const res = await app.request(
+        "/api/v1/ambient/tasks/ambient-approve-2/approve",
+        {
+          method: "POST",
+        },
+      );
 
       expect(res.status).toBe(400);
     });
 
     it("should route ingest using metadata signals", async () => {
-      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const ambientStore = new (
+        await import("../ambient-store.js")
+      ).InMemoryAmbientStore();
       const app = createApp({ ...deps, ambientStore });
 
       const res = await app.request("/api/v1/ambient/tasks/ingest", {
@@ -1121,7 +1152,9 @@ describe("API", () => {
     });
 
     it("should dispatch an ambient task through executor queue", async () => {
-      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const ambientStore = new (
+        await import("../ambient-store.js")
+      ).InMemoryAmbientStore();
       ambientStore.saveTask({
         id: "ambient-dispatch-1",
         boundary: "work",
@@ -1178,7 +1211,9 @@ describe("API", () => {
     });
 
     it("rejects ambient dispatch when runtime runner is not allowed", async () => {
-      const ambientStore = new (await import("../ambient-store.js")).InMemoryAmbientStore();
+      const ambientStore = new (
+        await import("../ambient-store.js")
+      ).InMemoryAmbientStore();
       ambientStore.saveTask({
         id: "ambient-dispatch-2",
         boundary: "work",
@@ -1229,6 +1264,77 @@ describe("API", () => {
       );
 
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe("GET /api/v1/ambient/runs", () => {
+    const sampleRun: Run = {
+      runId: "run-1",
+      startedAt: "2026-05-01T00:00:00.000Z",
+      state: "running",
+      taskId: "ambient-1",
+      updatedAt: "2026-05-01T00:01:00.000Z",
+    };
+
+    it("returns active ambient runs", async () => {
+      const runStore = {
+        listActive: vi.fn().mockResolvedValue([sampleRun]),
+        listByTask: vi.fn(),
+        get: vi.fn(),
+      };
+      const app = createApp({ ...deps, runStore });
+
+      const res = await app.request("/api/v1/ambient/runs?boundary=work");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.runs).toHaveLength(1);
+      expect(runStore.listActive).toHaveBeenCalledWith("work");
+    });
+
+    it("returns runs for a task when taskId is provided", async () => {
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn().mockResolvedValue([sampleRun]),
+        get: vi.fn(),
+      };
+      const app = createApp({ ...deps, runStore });
+
+      const res = await app.request(
+        "/api/v1/ambient/runs?boundary=work&taskId=ambient-1",
+      );
+
+      expect(res.status).toBe(200);
+      expect(runStore.listByTask).toHaveBeenCalledWith("work", "ambient-1");
+    });
+
+    it("returns ambient run detail", async () => {
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(sampleRun),
+      };
+      const app = createApp({ ...deps, runStore });
+
+      const res = await app.request("/api/v1/ambient/runs/run-1?boundary=work");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.run.runId).toBe("run-1");
+      expect(runStore.get).toHaveBeenCalledWith("work", "run-1");
+    });
+
+    it("returns 404 for missing run detail", async () => {
+      const runStore = {
+        listActive: vi.fn(),
+        listByTask: vi.fn(),
+        get: vi.fn().mockResolvedValue(undefined),
+      };
+      const app = createApp({ ...deps, runStore });
+
+      const res = await app.request("/api/v1/ambient/runs/run-missing");
+
+      expect(res.status).toBe(404);
     });
   });
 
@@ -1431,12 +1537,15 @@ describe("API", () => {
       });
       expect(postRes.status).toBe(202);
       expect(executorQueue.enqueue).toHaveBeenCalledWith(packet);
-      expect(
-        deps.taskManager.createTaskFromTaskPacket,
-      ).toHaveBeenCalledWith(packet, "/tmp/tasks");
+      expect(deps.taskManager.createTaskFromTaskPacket).toHaveBeenCalledWith(
+        packet,
+        "/tmp/tasks",
+      );
       expect(deps.orchestrator.refresh).toHaveBeenCalled();
 
-      const listRes = await app.request("/api/v1/executor/packets?boundary=work");
+      const listRes = await app.request(
+        "/api/v1/executor/packets?boundary=work",
+      );
       expect(listRes.status).toBe(200);
       const listBody = await listRes.json();
       expect(listBody.packets).toHaveLength(1);
@@ -1532,7 +1641,9 @@ describe("API", () => {
       expect(postRes.status).toBe(202);
       expect(executorQueue.saveResult).toHaveBeenCalledWith(result);
 
-      const listRes = await app.request("/api/v1/executor/results?boundary=work");
+      const listRes = await app.request(
+        "/api/v1/executor/results?boundary=work",
+      );
       expect(listRes.status).toBe(200);
       const listBody = await listRes.json();
       expect(listBody.results).toHaveLength(1);

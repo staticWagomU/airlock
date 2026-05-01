@@ -1,3 +1,4 @@
+import type { RunStore } from "@airlock/shared";
 import {
   ambientCreateShortTermMemoryRequestSchema,
   ambientDispatchRequestSchema,
@@ -16,8 +17,30 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import type { AmbientStore } from "./ambient-store.js";
 import { ingestConnectorRecords } from "./ambient-connector-ingest-service.js";
+import { AmbientCrewRegistry } from "./ambient-crew.js";
+import { dispatchAmbientTask } from "./ambient-dispatch-service.js";
+import {
+  createShortTermMemoryEntry,
+  promoteShortTermMemory,
+  saveTaskWithInitialMemory,
+} from "./ambient-memory-service.js";
+import {
+  approveAmbientTask,
+  holdAmbientTask,
+  rejectAmbientTask,
+} from "./ambient-review-service.js";
+import { ingestAmbientTasksFromText } from "./ambient-router.js";
+import type { AmbientStore } from "./ambient-store.js";
+import {
+  CapabilityAwareConnectorSource,
+  type ConnectorOperation,
+  ConnectorOperationError,
+  type ConnectorRegistry,
+  READ_ONLY_CONNECTOR_KINDS,
+  type ReadOnlyConnectorKind,
+  type ReadOnlyConnectorSource,
+} from "./connectors/index.js";
 import type { ExecutorQueue } from "./executor-queue.js";
 import type { LeaseManager } from "./lease-manager.js";
 import type { Orchestrator } from "./orchestrator.js";
@@ -25,30 +48,8 @@ import type { ConnectorConfigStore } from "./sqlite-connector-config-store.js";
 import type { SubAgentManager } from "./sub-agent-manager.js";
 import type { TaskMarkdownManager } from "./task-markdown-manager.js";
 import type { RuntimeAgentRunner } from "./task-packet-runtime-policy.js";
-import type { WorkerRegistry } from "./worker-registry.js";
-import { AmbientCrewRegistry } from "./ambient-crew.js";
-import {
-  type ReadOnlyConnectorSource,
-  READ_ONLY_CONNECTOR_KINDS,
-  type ConnectorRegistry,
-  type ConnectorOperation,
-  type ReadOnlyConnectorKind,
-  CapabilityAwareConnectorSource,
-  ConnectorOperationError,
-} from "./connectors/index.js";
-import {
-  createShortTermMemoryEntry,
-  promoteShortTermMemory,
-  saveTaskWithInitialMemory,
-} from "./ambient-memory-service.js";
-import { ingestAmbientTasksFromText } from "./ambient-router.js";
-import {
-  approveAmbientTask,
-  holdAmbientTask,
-  rejectAmbientTask,
-} from "./ambient-review-service.js";
-import { dispatchAmbientTask } from "./ambient-dispatch-service.js";
 import { validateTaskPacketAgainstRuntime } from "./task-packet-runtime-policy.js";
+import type { WorkerRegistry } from "./worker-registry.js";
 
 export interface ApiDeps {
   orchestrator: Orchestrator;
@@ -57,6 +58,7 @@ export interface ApiDeps {
   subAgentManager?: SubAgentManager;
   memoryStore?: MemoryStore;
   ambientStore?: AmbientStore;
+  runStore?: RunStore;
   executorQueue?: ExecutorQueue;
   connectorRegistry?: ConnectorRegistry;
   connectorConfigStore?: ConnectorConfigStore;
@@ -94,7 +96,8 @@ export function createApp(deps: ApiDeps): Hono {
     boundary: "work" | "private" | "ambiguous",
   ) => {
     const ambientTasks = deps.ambientStore?.listTasks(boundary) ?? [];
-    const connectorConfigurations = deps.connectorConfigStore?.list(boundary) ?? [];
+    const connectorConfigurations =
+      deps.connectorConfigStore?.list(boundary) ?? [];
     const shortTermMemoryEntries =
       deps.ambientStore?.listShortTermMemory(boundary) ?? [];
     const longTermMemoryEntries =
@@ -303,7 +306,10 @@ export function createApp(deps: ApiDeps): Hono {
 
   app.get("/api/v1/connectors/read-only", (c) => {
     if (!deps.connectorRegistry) {
-      return c.json({ error: "ConnectorRegistry not configured", status: 404 }, 404);
+      return c.json(
+        { error: "ConnectorRegistry not configured", status: 404 },
+        404,
+      );
     }
     const boundaryResult = getBoundaryQuery(c);
     if (!boundaryResult.ok) {
@@ -316,13 +322,16 @@ export function createApp(deps: ApiDeps): Hono {
             .list(boundaryResult.value)
             .filter(
               (configuration) =>
-                configuration.connector === connector.kind && configuration.enabled,
+                configuration.connector === connector.kind &&
+                configuration.enabled,
             )
         : [];
       return {
         kind: connector.kind,
         accessProfile: connector.accessProfile,
-        accountIds: matchingConfigs.map((configuration) => configuration.accountId),
+        accountIds: matchingConfigs.map(
+          (configuration) => configuration.accountId,
+        ),
       };
     });
 
@@ -444,7 +453,10 @@ export function createApp(deps: ApiDeps): Hono {
         );
       if (matchingConfigurations.length === 0) {
         return c.json(
-          { error: "No enabled connector configuration for ingest", status: 400 },
+          {
+            error: "No enabled connector configuration for ingest",
+            status: 400,
+          },
           400,
         );
       }
@@ -452,8 +464,8 @@ export function createApp(deps: ApiDeps): Hono {
       const connector = deps.connectorRegistry.get(kind);
       const requiredOperation: ConnectorOperation =
         connector?.accessProfile === "draft-only" ? "draft" : "read";
-      const selectedConfiguration = matchingConfigurations.find((configuration) =>
-        configuration.modes.includes(requiredOperation),
+      const selectedConfiguration = matchingConfigurations.find(
+        (configuration) => configuration.modes.includes(requiredOperation),
       );
       if (!selectedConfiguration) {
         return c.json(
@@ -489,7 +501,10 @@ export function createApp(deps: ApiDeps): Hono {
       if (err instanceof ConnectorOperationError) {
         return c.json({ error: err.message, status: 403 }, 403);
       }
-      return c.json({ error: "Failed to ingest connector records", status: 500 }, 500);
+      return c.json(
+        { error: "Failed to ingest connector records", status: 500 },
+        500,
+      );
     }
   });
 
@@ -507,7 +522,54 @@ export function createApp(deps: ApiDeps): Hono {
       const tasks = deps.ambientStore.listTasks(boundaryResult.value);
       return c.json({ tasks });
     } catch (_err) {
-      return c.json({ error: "Failed to list ambient tasks", status: 500 }, 500);
+      return c.json(
+        { error: "Failed to list ambient tasks", status: 500 },
+        500,
+      );
+    }
+  });
+
+  app.get("/api/v1/ambient/runs", async (c) => {
+    if (!deps.runStore) {
+      return c.json({ error: "RunStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+    const boundary = boundaryResult.value ?? "work";
+
+    try {
+      const taskId = c.req.query("taskId");
+      const runs = taskId
+        ? await deps.runStore.listByTask(boundary, taskId)
+        : await deps.runStore.listActive(boundary);
+      return c.json({ runs });
+    } catch {
+      return c.json({ error: "Failed to list ambient runs", status: 500 }, 500);
+    }
+  });
+
+  app.get("/api/v1/ambient/runs/:id", async (c) => {
+    if (!deps.runStore) {
+      return c.json({ error: "RunStore not configured", status: 404 }, 404);
+    }
+
+    const boundaryResult = getBoundaryQuery(c);
+    if (!boundaryResult.ok) {
+      return boundaryResult.response;
+    }
+    const boundary = boundaryResult.value ?? "work";
+
+    try {
+      const run = await deps.runStore.get(boundary, c.req.param("id"));
+      if (!run) {
+        return c.json({ error: "Ambient run not found", status: 404 }, 404);
+      }
+      return c.json({ run });
+    } catch {
+      return c.json({ error: "Failed to get ambient run", status: 500 }, 500);
     }
   });
 
@@ -520,7 +582,10 @@ export function createApp(deps: ApiDeps): Hono {
       const body = await c.req.json();
       const parsed = ambientIngestRequestSchema.safeParse(body);
       if (!parsed.success) {
-        return c.json({ error: "Invalid ambient ingest request", status: 400 }, 400);
+        return c.json(
+          { error: "Invalid ambient ingest request", status: 400 },
+          400,
+        );
       }
 
       const ingested = ingestAmbientTasksFromText(parsed.data.input, {
@@ -531,11 +596,14 @@ export function createApp(deps: ApiDeps): Hono {
         sourceIdPrefix: "api-ingest",
       });
 
-      const savedTasks = ingested.map((result) =>
-        saveTaskWithInitialMemory(
-          deps.ambientStore!,
-          ambientCrews.forBoundary(result.task.boundary).prepareTask(result.task),
-        ).task,
+      const savedTasks = ingested.map(
+        (result) =>
+          saveTaskWithInitialMemory(
+            deps.ambientStore!,
+            ambientCrews
+              .forBoundary(result.task.boundary)
+              .prepareTask(result.task),
+          ).task,
       );
 
       return c.json({
@@ -543,7 +611,10 @@ export function createApp(deps: ApiDeps): Hono {
         tasks: savedTasks,
       });
     } catch (_err) {
-      return c.json({ error: "Failed to ingest ambient tasks", status: 500 }, 500);
+      return c.json(
+        { error: "Failed to ingest ambient tasks", status: 500 },
+        500,
+      );
     }
   });
 
@@ -558,7 +629,10 @@ export function createApp(deps: ApiDeps): Hono {
         bodyText.trim().length > 0 ? (JSON.parse(bodyText) as unknown) : {};
       const parsed = ambientTaskReviewRequestSchema.safeParse(body);
       if (!parsed.success) {
-        return c.json({ error: "Invalid ambient review request", status: 400 }, 400);
+        return c.json(
+          { error: "Invalid ambient review request", status: 400 },
+          400,
+        );
       }
 
       const task = approveAmbientTask({
@@ -576,7 +650,9 @@ export function createApp(deps: ApiDeps): Hono {
           action: "approve",
           boundary: task.boundary,
         });
-      } catch { /* audit is best-effort */ }
+      } catch {
+        /* audit is best-effort */
+      }
       return c.json({ ok: true, task });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
@@ -602,7 +678,9 @@ export function createApp(deps: ApiDeps): Hono {
         action: "reject",
         boundary: task.boundary,
       });
-    } catch { /* audit is best-effort */ }
+    } catch {
+      /* audit is best-effort */
+    }
     return c.json({ ok: true, task });
   });
 
@@ -624,7 +702,9 @@ export function createApp(deps: ApiDeps): Hono {
         action: "hold",
         boundary: task.boundary,
       });
-    } catch { /* audit is best-effort */ }
+    } catch {
+      /* audit is best-effort */
+    }
     return c.json({ ok: true, task });
   });
 
@@ -640,7 +720,10 @@ export function createApp(deps: ApiDeps): Hono {
       const body = await c.req.json();
       const parsed = ambientDispatchRequestSchema.safeParse(body);
       if (!parsed.success) {
-        return c.json({ error: "Invalid ambient dispatch request", status: 400 }, 400);
+        return c.json(
+          { error: "Invalid ambient dispatch request", status: 400 },
+          400,
+        );
       }
 
       const result = await dispatchAmbientTask({
@@ -666,7 +749,9 @@ export function createApp(deps: ApiDeps): Hono {
           boundary: result.ambientTask.boundary,
           packetId: result.packet.packetId,
         });
-      } catch { /* audit is best-effort */ }
+      } catch {
+        /* audit is best-effort */
+      }
 
       return c.json(
         {
@@ -694,7 +779,9 @@ export function createApp(deps: ApiDeps): Hono {
     }
 
     try {
-      const entries = deps.ambientStore.listShortTermMemory(boundaryResult.value);
+      const entries = deps.ambientStore.listShortTermMemory(
+        boundaryResult.value,
+      );
       return c.json({ entries });
     } catch (_err) {
       return c.json(
@@ -741,7 +828,9 @@ export function createApp(deps: ApiDeps): Hono {
     }
 
     try {
-      const entries = deps.ambientStore.listLongTermMemory(boundaryResult.value);
+      const entries = deps.ambientStore.listLongTermMemory(
+        boundaryResult.value,
+      );
       return c.json({ entries });
     } catch (_err) {
       return c.json(
@@ -762,8 +851,12 @@ export function createApp(deps: ApiDeps): Hono {
     }
 
     try {
-      const all = deps.ambientStore.listPromotionCandidates(boundaryResult.value);
-      const candidates = all.filter((candidate) => candidate.status === "pending");
+      const all = deps.ambientStore.listPromotionCandidates(
+        boundaryResult.value,
+      );
+      const candidates = all.filter(
+        (candidate) => candidate.status === "pending",
+      );
       return c.json({ ok: true, candidates });
     } catch (_err) {
       return c.json(
@@ -850,7 +943,9 @@ export function createApp(deps: ApiDeps): Hono {
         return c.json(
           {
             error: "Task packet policy validation failed",
-            details: issues.map((issue) => `${issue.field}: ${issue.message}`).join("; "),
+            details: issues
+              .map((issue) => `${issue.field}: ${issue.message}`)
+              .join("; "),
             status: 400,
           },
           400,
@@ -882,7 +977,10 @@ export function createApp(deps: ApiDeps): Hono {
         202,
       );
     } catch (_err) {
-      return c.json({ error: "Failed to enqueue task packet", status: 500 }, 500);
+      return c.json(
+        { error: "Failed to enqueue task packet", status: 500 },
+        500,
+      );
     }
   });
 
