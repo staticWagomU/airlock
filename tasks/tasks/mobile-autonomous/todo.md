@@ -241,7 +241,7 @@ Sources:
 
 ### 3.2 Orchestrator から Executor interface を使う経路を追加する
 
-- [ ] 既存 worker-task-executor 経路と新 Executor 経路の切り替え条件を決める
+- [x] 既存 worker-task-executor 経路と新 Executor 経路の切り替え条件を決める
 - [x] task packet から `ExecutorStartRequest` を作る mapper を追加する
 - [x] RunStore に queued / preparing / running / terminal state を反映する
 - [x] ProgressSink に lifecycle event を emit する
@@ -250,6 +250,7 @@ Sources:
 
 - `buildExecutorStartRequestFromTaskPacket` を追加。repo / branch は `packet.repo` だけから取得し、prompt content から推測しない。
 - `SshPcExecutor` 単体では RunStore と ProgressSink に lifecycle を反映済み。Orchestrator の切り替え条件と配線は未完了。
+- `ExecutorDispatchService` を追加。明示 `executorKind` がある task packet は新 Executor 経路へ送り、未登録 executor は blocked reason を返す。既存 worker-task-executor 経路への実接続は未着手。
 
 受け入れ条件:
 
