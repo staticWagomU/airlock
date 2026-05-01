@@ -367,8 +367,14 @@ Sources:
 ### 5.2 Inbox watcher / polling を追加する
 
 - [ ] local file sync 前提で watcher または polling を実装する
-- [ ] processed marker をどう持つか決める
+- [x] processed marker をどう持つか決める
 - [ ] 人間が note を編集している途中の partial read を避ける
+
+メモ:
+
+- `readObsidianInboxNotes` を追加。`Agent/Inbox` 相当の directory から `.md` のみを読み、隠しファイルと非 Markdown を除外する。
+- processed marker は front matter の `airlock_processed_at` / `processed_at` とする。既定では processed note を reader から除外し、必要時のみ `includeProcessed` で含める。
+- watcher / polling loop、処理後の marker 書き込み、partial read 回避は未実装。
 
 受け入れ条件:
 
