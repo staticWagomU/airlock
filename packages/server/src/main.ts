@@ -24,6 +24,7 @@ try {
       "ambient-store": { type: "string" },
       "connector-config-store": { type: "string" },
       "read-only-connector-data": { type: "string" },
+      host: { type: "string" },
       port: { type: "string", short: "p" },
       "agent-runner": { type: "string" },
     },
@@ -50,6 +51,7 @@ Options:
   --ambient-store <path> Path to ambient store sqlite (env: AIRLOCK_AMBIENT_STORE_PATH)
   --connector-config-store <path> Path to connector config sqlite (env: AIRLOCK_CONNECTOR_CONFIG_STORE_PATH)
   --read-only-connector-data <dir> Path to directory of <connector>.json files (env: AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR)
+  --host <host>        Server bind host (env: AIRLOCK_HOST, default: 127.0.0.1)
   -p, --port <number>  Server port (env: AIRLOCK_PORT, default: 3000)
   --agent-runner <type> Agent runner: mock|claude-code|codex (env: AIRLOCK_AGENT_RUNNER)
 
@@ -72,9 +74,13 @@ try {
     tasksDir: values["tasks-dir"] as string | undefined,
     workflowPath: values.workflow as string | undefined,
     ambientStorePath: values["ambient-store"] as string | undefined,
-    connectorConfigStorePath: values["connector-config-store"] as string | undefined,
-    readOnlyConnectorDataDir:
-      values["read-only-connector-data"] as string | undefined,
+    connectorConfigStorePath: values["connector-config-store"] as
+      | string
+      | undefined,
+    readOnlyConnectorDataDir: values["read-only-connector-data"] as
+      | string
+      | undefined,
+    host: values.host as string | undefined,
     port: values.port ? Number(values.port as string) : undefined,
     agentRunner: values["agent-runner"] as string | undefined,
   });
@@ -107,7 +113,9 @@ process.on("SIGTERM", shutdown);
 server
   .start()
   .then(() => {
-    console.log(`Airlock server started on port ${config.port ?? 3000}`);
+    console.log(
+      `Airlock server started on ${config.host ?? "127.0.0.1"}:${config.port ?? 3000}`,
+    );
     console.log(`  Agent Runner: ${config.agentRunner ?? "mock"}`);
     console.log(
       `  Triage LLM: ${config.triage?.openaiApiKey ? "OpenAI" : "rule-based"}`,

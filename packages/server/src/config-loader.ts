@@ -8,6 +8,7 @@ export interface CliOverrides {
   ambientStorePath?: string;
   connectorConfigStorePath?: string;
   readOnlyConnectorDataDir?: string;
+  host?: string;
   port?: number;
   agentRunner?: string;
 }
@@ -29,7 +30,9 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
       workflowPath: process.env.AIRLOCK_WORKFLOW_PATH ?? "./WORKFLOW.md",
       ambientStorePath: process.env.AIRLOCK_AMBIENT_STORE_PATH,
       connectorConfigStorePath: process.env.AIRLOCK_CONNECTOR_CONFIG_STORE_PATH,
-      readOnlyConnectorDataDir: process.env.AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR,
+      readOnlyConnectorDataDir:
+        process.env.AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR,
+      host: process.env.AIRLOCK_HOST,
       port: process.env.AIRLOCK_PORT
         ? Number(process.env.AIRLOCK_PORT)
         : undefined,
@@ -66,6 +69,7 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
     ...(overrides.readOnlyConnectorDataDir && {
       readOnlyConnectorDataDir: overrides.readOnlyConnectorDataDir,
     }),
+    ...(overrides.host && { host: overrides.host }),
     ...(overrides.port !== undefined && { port: overrides.port }),
     ...(overrides.agentRunner && {
       agentRunner: overrides.agentRunner as ServerConfig["agentRunner"],
@@ -111,6 +115,7 @@ export function loadConfigFromEnv(
   }
 
   const workflowPath = env.AIRLOCK_WORKFLOW_PATH ?? "./WORKFLOW.md";
+  const host = env.AIRLOCK_HOST;
   const port = env.AIRLOCK_PORT ? Number(env.AIRLOCK_PORT) : undefined;
   if (port !== undefined && Number.isNaN(port)) {
     throw new Error("AIRLOCK_PORT must be a valid number");
@@ -134,6 +139,7 @@ export function loadConfigFromEnv(
     ambientStorePath: env.AIRLOCK_AMBIENT_STORE_PATH,
     connectorConfigStorePath: env.AIRLOCK_CONNECTOR_CONFIG_STORE_PATH,
     readOnlyConnectorDataDir: env.AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR,
+    host,
     port,
     agentRunner,
   };
@@ -164,8 +170,7 @@ export function loadConfigFromEnv(
   // Unified OpenAI API key (backward-compatible fallback to codex + triage)
   if (env.AIRLOCK_OPENAI_API_KEY) {
     if (!config.codex) config.codex = {};
-    if (!config.codex.apiKey)
-      config.codex.apiKey = env.AIRLOCK_OPENAI_API_KEY;
+    if (!config.codex.apiKey) config.codex.apiKey = env.AIRLOCK_OPENAI_API_KEY;
 
     if (!config.triage) config.triage = {};
     if (!config.triage.openaiApiKey)

@@ -25,6 +25,10 @@ sudo chmod 600 /etc/airlock/.env
 sudo vim /etc/airlock/.env   # Fill in required values
 ```
 
+Keep `AIRLOCK_HOST` unset or set to `127.0.0.1` for the default deployment.
+This keeps the control plane off the LAN and lets Tailscale Serve or an
+authenticated tunnel terminate remote access.
+
 ## 3. Install systemd service
 
 ```bash
@@ -40,9 +44,27 @@ sudo systemctl enable airlock
 sudo systemctl start airlock
 ```
 
-## 5. Tailscale Serve (optional)
+## 5. Mobile Access Policy
 
-Tailscale の HTTPS で外部アクセスを有効にする場合:
+Recommended access paths:
+
+- Same-machine access: `http://127.0.0.1:3000`
+- Smartphone access: Tailscale / VPN to the always-on control-plane host
+- Remote browser access: authenticated tunnel terminating to `127.0.0.1:3000`
+
+Allowed but stricter:
+
+- Trusted LAN binding with `AIRLOCK_HOST=0.0.0.0`, only behind a host firewall
+  or VPN-only network.
+
+Forbidden:
+
+- Direct public internet exposure of the Airlock UI or API.
+- Public tunnel without authentication.
+- Passing Work / Private connector credentials to a public proxy or remote
+  executor.
+
+Tailscale HTTPS example:
 
 ```bash
 # Port 3000 を Tailscale HTTPS で公開

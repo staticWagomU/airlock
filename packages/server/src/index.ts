@@ -335,6 +335,7 @@ export interface ServerConfig {
   ambientStorePath?: string;
   connectorConfigStorePath?: string;
   readOnlyConnectorDataDir?: string;
+  host?: string;
   port?: number;
 
   /** Which AgentRunner implementation to use (default: "mock") */
@@ -399,6 +400,7 @@ function createTriageEngine(config: ServerConfig): TriageEngine {
  * Create and start the Airlock server.
  */
 export function createServer(config: ServerConfig): ServerHandle {
+  const host = config.host ?? "127.0.0.1";
   const port = config.port ?? 3000;
 
   let orchestrator: Orchestrator;
@@ -678,7 +680,7 @@ export function createServer(config: ServerConfig): ServerHandle {
       });
 
       await new Promise<void>((resolve) => {
-        httpServer.listen(port, () => {
+        httpServer.listen(port, host, () => {
           resolve();
         });
       });

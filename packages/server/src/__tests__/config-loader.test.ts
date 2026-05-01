@@ -25,8 +25,17 @@ describe("loadConfigFromEnv", () => {
     expect(config.tasksDir).toBe("/tmp/tasks");
     expect(config.workflowPath).toBe("./WORKFLOW.md");
     expect(config.ambientStorePath).toBeUndefined();
+    expect(config.host).toBeUndefined();
     expect(config.port).toBeUndefined();
     expect(config.agentRunner).toBeUndefined();
+  });
+
+  it("parses host", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      AIRLOCK_HOST: "127.0.0.1",
+    });
+    expect(config.host).toBe("127.0.0.1");
   });
 
   it("parses port as number", () => {
@@ -223,6 +232,7 @@ describe("loadConfig", () => {
     "AIRLOCK_AMBIENT_STORE_PATH",
     "AIRLOCK_CONNECTOR_CONFIG_STORE_PATH",
     "AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR",
+    "AIRLOCK_HOST",
     "AIRLOCK_PORT",
     "AIRLOCK_AGENT_RUNNER",
     "AIRLOCK_CLAUDE_CLI_PATH",
@@ -262,6 +272,7 @@ describe("loadConfig", () => {
       ambientStorePath: "/tmp/ambient.sqlite",
       connectorConfigStorePath: "/tmp/connectors.sqlite",
       readOnlyConnectorDataDir: "/tmp/connector-data",
+      host: "127.0.0.1",
     });
 
     expect(config.inboxPath).toBe("/tmp/inbox.txt");
@@ -270,19 +281,26 @@ describe("loadConfig", () => {
     expect(config.ambientStorePath).toBe("/tmp/ambient.sqlite");
     expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
     expect(config.readOnlyConnectorDataDir).toBe("/tmp/connector-data");
+    expect(config.host).toBe("127.0.0.1");
   });
 
   it("CLI overrides take precedence over environment variables", () => {
     vi.stubEnv("AIRLOCK_INBOX_PATH", "/env/inbox.txt");
     vi.stubEnv("AIRLOCK_TASKS_DIR", "/env/tasks");
     vi.stubEnv("AIRLOCK_WORKFLOW_PATH", "/env/workflow.md");
+    vi.stubEnv("AIRLOCK_HOST", "0.0.0.0");
     vi.stubEnv("AIRLOCK_PORT", "3000");
     vi.stubEnv("AIRLOCK_AGENT_RUNNER", "mock");
 
-    const config = loadConfig({ port: 9999, agentRunner: "claude-code" });
+    const config = loadConfig({
+      host: "127.0.0.1",
+      port: 9999,
+      agentRunner: "claude-code",
+    });
 
     // CLI overrides win
     expect(config.port).toBe(9999);
+    expect(config.host).toBe("127.0.0.1");
     expect(config.agentRunner).toBe("claude-code");
 
     // Non-overridden values still come from env vars
