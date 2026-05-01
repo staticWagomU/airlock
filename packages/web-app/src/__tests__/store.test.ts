@@ -76,6 +76,7 @@ function createTriageResult(
 function createAmbientTask(overrides: Partial<AmbientTask> = {}): AmbientTask {
   return {
     id: "ambient-task-1",
+    kind: "coding",
     boundary: "work",
     source: {
       kind: "todo_text",

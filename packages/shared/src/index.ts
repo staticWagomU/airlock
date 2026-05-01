@@ -66,6 +66,7 @@ export {
   taskEvidenceSourceKindSchema,
   deriveAmbientTaskDispatchPreference,
   deriveAmbientTaskExecutionTarget,
+  normalizeAmbientTask,
 } from "./ambient-task.js";
 export {
   type AmbientIntakeEvent,

@@ -5,6 +5,7 @@ import {
   ambientTaskSchema,
   deriveAmbientTaskDispatchPreference,
   deriveAmbientTaskExecutionTarget,
+  normalizeAmbientTask,
 } from "../ambient-task.js";
 import { boundarySchema } from "../boundary.js";
 import { connectorCapabilitySchema } from "../connector-capability.js";
@@ -561,6 +562,63 @@ describe("Ambient domain schemas", () => {
     });
 
     expect(result.kind).toBe("harness");
+  });
+
+  it("normalizeAmbientTask backfills missing kind to 'coding'", () => {
+    const legacy = {
+      id: "legacy-task",
+      boundary: "private" as const,
+      source: {
+        kind: "manual" as const,
+        sourceId: "manual:legacy",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: { text: "legacy" },
+      state: { kind: "new" as const, approvalStatus: "auto" as const },
+      enrichment: {
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.5,
+      },
+      evidence: [],
+      memoryRefs: { shortTerm: [], longTerm: [] },
+      dispatch: { preferredExecution: "none" as const },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    };
+
+    expect(normalizeAmbientTask(legacy).kind).toBe("coding");
+  });
+
+  it("normalizeAmbientTask preserves explicit kind", () => {
+    const harness = {
+      id: "harness-task",
+      kind: "harness" as const,
+      boundary: "private" as const,
+      source: {
+        kind: "manual" as const,
+        sourceId: "manual:harness",
+        capturedAt: "2026-04-03T00:00:00Z",
+      },
+      original: { text: "harness" },
+      state: { kind: "new" as const, approvalStatus: "auto" as const },
+      enrichment: {
+        nextActions: [],
+        relatedLinks: [],
+        confidence: 0.5,
+      },
+      evidence: [],
+      memoryRefs: { shortTerm: [], longTerm: [] },
+      dispatch: { preferredExecution: "none" as const },
+      audit: {
+        createdAt: "2026-04-03T00:00:00Z",
+        updatedAt: "2026-04-03T00:00:00Z",
+      },
+    };
+
+    expect(normalizeAmbientTask(harness).kind).toBe("harness");
   });
 
   it("rejects unknown AmbientTask.kind", () => {

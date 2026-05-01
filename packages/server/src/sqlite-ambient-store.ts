@@ -1,11 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type {
-  AmbientTask,
-  Boundary,
-  LongTermMemoryEntry,
-  PromotionCandidate,
-  ShortTermMemoryEntry,
+import {
+  type AmbientTask,
+  type Boundary,
+  type LongTermMemoryEntry,
+  normalizeAmbientTask,
+  type PromotionCandidate,
+  type ShortTermMemoryEntry,
 } from "@airlock/shared";
 import type BetterSqlite3 from "better-sqlite3";
 import Database from "better-sqlite3";
@@ -66,14 +67,14 @@ export class SqliteAmbientStore implements AmbientStore {
     const rows = (boundary ? stmt.all(boundary) : stmt.all()) as Array<{
       payload: string;
     }>;
-    return rows.map((row) => JSON.parse(row.payload) as AmbientTask);
+    return rows.map((row) => normalizeAmbientTask(JSON.parse(row.payload)));
   }
 
   getTask(taskId: string): AmbientTask | undefined {
     const row = this.db
       .prepare("SELECT payload FROM ambient_tasks WHERE id = ?")
       .get(taskId) as { payload: string } | undefined;
-    return row ? (JSON.parse(row.payload) as AmbientTask) : undefined;
+    return row ? normalizeAmbientTask(JSON.parse(row.payload)) : undefined;
   }
 
   saveTask(task: AmbientTask): void {

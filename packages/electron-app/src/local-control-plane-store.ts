@@ -7,12 +7,13 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type {
-  AmbientTask,
-  Boundary,
-  ConnectorConfiguration,
-  LongTermMemoryEntry,
-  ShortTermMemoryEntry,
+import {
+  type AmbientTask,
+  type Boundary,
+  type ConnectorConfiguration,
+  type LongTermMemoryEntry,
+  normalizeAmbientTask,
+  type ShortTermMemoryEntry,
 } from "@airlock/shared";
 
 const AMBIENT_TASK_BOUNDARIES: Boundary[] = ["work", "private", "ambiguous"];
@@ -149,10 +150,13 @@ export class SqliteLocalControlPlaneStore implements LocalControlPlaneStore {
     );
 
     if (partitionedTasks.some((tasks) => tasks !== null)) {
-      return partitionedTasks.flatMap((tasks) => tasks ?? []);
+      return partitionedTasks.flatMap((tasks) =>
+        (tasks ?? []).map(normalizeAmbientTask),
+      );
     }
 
-    return this.readJsonArray<AmbientTask>(db, "ambient_tasks");
+    const legacy = this.readJsonArray<AmbientTask>(db, "ambient_tasks");
+    return legacy ? legacy.map(normalizeAmbientTask) : null;
   }
 
   private readConnectorConfigurations(
@@ -333,10 +337,13 @@ export class FileLocalControlPlaneStore implements LocalControlPlaneStore {
     );
 
     if (partitionedTasks.some((tasks) => tasks !== null)) {
-      return partitionedTasks.flatMap((tasks) => tasks ?? []);
+      return partitionedTasks.flatMap((tasks) =>
+        (tasks ?? []).map(normalizeAmbientTask),
+      );
     }
 
-    return this.readJson<AmbientTask[]>("ambient-tasks.json");
+    const legacy = this.readJson<AmbientTask[]>("ambient-tasks.json");
+    return legacy ? legacy.map(normalizeAmbientTask) : null;
   }
 
   private readConnectorConfigurations(): ConnectorConfiguration[] | null {

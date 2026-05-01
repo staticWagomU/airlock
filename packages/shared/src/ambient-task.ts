@@ -180,6 +180,16 @@ function isTaskReadyForDispatch(task: AmbientTask): boolean {
   );
 }
 
+// 永続化された task は `JSON.parse(...) as AmbientTask` で読まれるため、
+// schema の `.default("coding")` が適用されない。kind の canonical 化を
+// 守るため、read 経路で undefined を埋める。legacy data の互換のために
+// kind は optional 入力として受ける。
+export function normalizeAmbientTask(
+  raw: Omit<AmbientTask, "kind"> & { kind?: AmbientTaskKind },
+): AmbientTask {
+  return raw.kind ? (raw as AmbientTask) : { ...raw, kind: "coding" };
+}
+
 export function deriveAmbientTaskDispatchPreference(
   task: AmbientTask,
 ): DispatchPreference {
