@@ -200,6 +200,34 @@ describe("ObsidianProgressSink", () => {
     expect(markdown).toContain("# Task\n\nOriginal task text");
   });
 
+  it("does not reset terminal or blocked status from content-only events", async () => {
+    const { sink, vaultPath } = await createStartedSink();
+
+    await sink.emit({
+      ...base,
+      blockers: ["人間の確認が必要"],
+      emittedAt: "2026-05-01T04:00:00.000Z",
+      type: "blockerSet",
+    });
+    await sink.emit(progressAppended("2026-05-01T04:01:00.000Z", "追記のみ"));
+    expect(await readRunNote(vaultPath)).toContain("status: blocked");
+
+    await sink.emit({
+      ...base,
+      emittedAt: "2026-05-01T04:10:00.000Z",
+      finalState: "done",
+      type: "runFinished",
+    });
+    await sink.emit({
+      ...base,
+      emittedAt: "2026-05-01T04:11:00.000Z",
+      kind: "log",
+      ref: "tail.log",
+      type: "artifactAdded",
+    });
+    expect(await readRunNote(vaultPath)).toContain("status: done");
+  });
+
   it("serializes writes for the same run", async () => {
     const { sink, vaultPath } = await createStartedSink();
 

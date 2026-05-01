@@ -223,11 +223,12 @@ function frontMatterForEvent(
   event: ProgressEvent,
   context: ObsidianRunContext,
 ): Record<string, string> {
+  const status = statusForEvent(event);
   const values: Record<string, string | number | undefined> = {
     run_id: event.runId,
     task_id: event.taskId,
     repo: context.repo,
-    status: statusForEvent(event),
+    status,
     executor: executorForEvent(event, context),
     source: context.source,
     issue: context.issue,
@@ -243,11 +244,13 @@ function frontMatterForEvent(
   );
 }
 
-function statusForEvent(event: ProgressEvent): string {
+function statusForEvent(event: ProgressEvent): string | undefined {
+  if (event.type === "runStarted") return "running";
   if (event.type === "runFinished") return event.finalState;
   if (event.type === "blockerSet" && event.blockers.length > 0)
     return "blocked";
-  return "running";
+  if (event.type === "blockerSet") return "running";
+  return undefined;
 }
 
 function executorForEvent(
