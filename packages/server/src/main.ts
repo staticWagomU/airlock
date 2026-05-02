@@ -27,6 +27,7 @@ try {
       host: { type: "string" },
       port: { type: "string", short: "p" },
       "agent-runner": { type: "string" },
+      "codex-cli-path": { type: "string" },
     },
     strict: true,
   }));
@@ -53,7 +54,8 @@ Options:
   --read-only-connector-data <dir> Path to directory of <connector>.json files (env: AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR)
   --host <host>        Server bind host (env: AIRLOCK_HOST, default: 127.0.0.1)
   -p, --port <number>  Server port (env: AIRLOCK_PORT, default: 3000)
-  --agent-runner <type> Agent runner: mock|claude-code|codex (env: AIRLOCK_AGENT_RUNNER)
+  --agent-runner <type> Agent runner: mock|claude-code|codex|codex-cli (env: AIRLOCK_AGENT_RUNNER)
+  --codex-cli-path <path> Path to codex CLI for codex-cli runner (env: AIRLOCK_CODEX_CLI_PATH)
 
 Environment variables override defaults. CLI arguments override environment variables.
   `.trim(),
@@ -83,6 +85,7 @@ try {
     host: values.host as string | undefined,
     port: values.port ? Number(values.port as string) : undefined,
     agentRunner: values["agent-runner"] as string | undefined,
+    codexCliPath: values["codex-cli-path"] as string | undefined,
   });
 } catch (err) {
   console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);

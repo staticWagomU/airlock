@@ -1,6 +1,6 @@
 import type { ExecutionProfile, TaskPacket } from "@airlock/shared";
 
-export type RuntimeAgentRunner = "mock" | "claude-code" | "codex";
+export type RuntimeAgentRunner = "mock" | "claude-code" | "codex" | "codex-cli";
 
 // Permission hierarchy rankings (lower index = more restrictive)
 const NETWORK_ORDER = ["none", "limited", "normal"] as const;
@@ -14,7 +14,8 @@ export function validateTaskPacketAgainstRuntime(args: {
   const runner = args.agentRunnerType ?? "mock";
   if (runner === "mock") return [];
 
-  const requiredTool = runner === "codex" ? "codex" : "claude_code";
+  const requiredTool =
+    runner === "codex" || runner === "codex-cli" ? "codex" : "claude_code";
   if (!args.packet.tools.allow.includes(requiredTool)) {
     return [
       `Configured agent runner "${runner}" requires "${requiredTool}" in tools.allow`,
@@ -71,7 +72,9 @@ export function validateTaskPacketAgainstProfile(
   const runnerTool =
     profile.runnerAdapter === "claude-code"
       ? "claude_code"
-      : profile.runnerAdapter;
+      : profile.runnerAdapter === "codex-cli"
+        ? "codex"
+        : profile.runnerAdapter;
   if (
     packet.tools.allow.length > 0 &&
     !packet.tools.allow.includes(

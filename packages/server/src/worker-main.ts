@@ -10,6 +10,7 @@ import { parseArgs } from "node:util";
 import type { AgentRunner } from "@airlock/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
+import { CodexCliRunner } from "./codex-cli-runner.js";
 import { WorkerClient } from "./worker-client.js";
 
 // Read version from package.json
@@ -28,7 +29,7 @@ Usage: airlock-worker [options]
 Options:
   --server <url>          Orchestrator WebSocket URL (env: AIRLOCK_SERVER_URL)
   --hostname <name>       Worker hostname (env: AIRLOCK_HOSTNAME)
-  --agent-runner <type>   Agent runner type: mock|claude-code (env: AIRLOCK_AGENT_RUNNER, default: mock)
+  --agent-runner <type>   Agent runner type: mock|claude-code|codex-cli (env: AIRLOCK_AGENT_RUNNER, default: mock)
   --network <mode>        Worker network capability: none|limited|normal (env: AIRLOCK_WORKER_NETWORK, default: normal)
   --git <mode>            Worker git capability: read_only|branch_write (env: AIRLOCK_WORKER_GIT, default: branch_write)
   --filesystem <mode>     Worker filesystem capability: read_only|workspace_write (env: AIRLOCK_WORKER_FILESYSTEM, default: workspace_write)
@@ -58,6 +59,18 @@ function createWorkerAgentRunner(type: string): AgentRunner {
       }
       return new ClaudeCodeRunner({
         cliPath: process.env.AIRLOCK_CLAUDE_CLI_PATH,
+        env,
+      });
+    }
+    case "codex-cli": {
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined) {
+          env[key] = value;
+        }
+      }
+      return new CodexCliRunner({
+        cliPath: process.env.AIRLOCK_CODEX_CLI_PATH,
         env,
       });
     }

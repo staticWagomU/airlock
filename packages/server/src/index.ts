@@ -99,6 +99,8 @@ export type {
   SpawnFn,
 } from "./cli-process.js";
 export { spawnCliProcess } from "./cli-process.js";
+export type { CodexCliRunnerOptions } from "./codex-cli-runner.js";
+export { CodexCliRunner } from "./codex-cli-runner.js";
 export type { OpenAIClient, OpenAIStreamEvent } from "./codex-runner.js";
 export { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 export type { CliOverrides } from "./config-loader.js";
@@ -375,6 +377,12 @@ export interface ServerConfig {
     apiKey?: string;
     model?: string;
     baseUrl?: string;
+  };
+  /** Configuration for CodexCliRunner (when agentRunner is "codex-cli") */
+  codexCli?: {
+    cliPath?: string;
+    extraArgs?: string[];
+    env?: Record<string, string>;
   };
 
   /** Configuration for LLM-based triage */

@@ -31,7 +31,7 @@ describe("ExecutionProfile", () => {
   });
 
   it("should accept all runner adapter values", () => {
-    for (const adapter of ["mock", "claude-code", "codex"] as const) {
+    for (const adapter of ["mock", "claude-code", "codex", "codex-cli"] as const) {
       const result = executionProfileSchema.parse({
         ...validProfile,
         runnerAdapter: adapter,

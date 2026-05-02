@@ -120,6 +120,9 @@ Supported agent runners:
 - `mock`
 - `claude-code`
 - `codex`
+- `codex-cli`
+
+Use `codex-cli` when you want Airlock to run through the local Codex CLI and reuse the existing Codex login in `~/.codex`. Keep `codex` for the direct OpenAI-compatible API runner that needs an API key.
 
 Optional model and usage environment variables:
 
@@ -129,6 +132,8 @@ Optional model and usage environment variables:
 | `AIRLOCK_CODEX_API_KEY` | Codex runner API key |
 | `AIRLOCK_CODEX_MODEL` | Codex runner model |
 | `AIRLOCK_CODEX_BASE_URL` | Custom Codex/OpenAI-compatible base URL |
+| `AIRLOCK_CODEX_CLI_PATH` | Path to Codex CLI for `codex-cli` runner |
+| `AIRLOCK_CODEX_CLI_ARGS` | Extra `codex exec --json` args for `codex-cli` runner |
 | `AIRLOCK_TRIAGE_API_KEY` | Triage OpenAI key |
 | `AIRLOCK_TRIAGE_MODEL` | Triage model |
 | `AIRLOCK_TRIAGE_BASE_URL` | Custom triage base URL |

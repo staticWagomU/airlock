@@ -11,6 +11,7 @@ export interface CliOverrides {
   host?: string;
   port?: number;
   agentRunner?: string;
+  codexCliPath?: string;
 }
 
 /**
@@ -39,6 +40,21 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
       agentRunner: process.env.AIRLOCK_AGENT_RUNNER as
         | ServerConfig["agentRunner"]
         | undefined,
+      codexCli:
+        process.env.AIRLOCK_CODEX_CLI_PATH || process.env.AIRLOCK_CODEX_CLI_ARGS
+          ? {
+              ...(process.env.AIRLOCK_CODEX_CLI_PATH
+                ? { cliPath: process.env.AIRLOCK_CODEX_CLI_PATH }
+                : {}),
+              ...(process.env.AIRLOCK_CODEX_CLI_ARGS
+                ? {
+                    extraArgs: parseCodexCliArgs(
+                      process.env.AIRLOCK_CODEX_CLI_ARGS,
+                    ),
+                  }
+                : {}),
+            }
+          : undefined,
     };
   }
 
@@ -73,6 +89,12 @@ export function loadConfig(overrides?: CliOverrides): ServerConfig {
     ...(overrides.port !== undefined && { port: overrides.port }),
     ...(overrides.agentRunner && {
       agentRunner: overrides.agentRunner as ServerConfig["agentRunner"],
+    }),
+    ...(overrides.codexCliPath && {
+      codexCli: {
+        ...(envConfig.codexCli ?? {}),
+        cliPath: overrides.codexCliPath,
+      },
     }),
   };
 
@@ -149,6 +171,17 @@ export function loadConfigFromEnv(
     config.claudeCode = { cliPath: env.AIRLOCK_CLAUDE_CLI_PATH };
   }
 
+  if (env.AIRLOCK_CODEX_CLI_PATH || env.AIRLOCK_CODEX_CLI_ARGS) {
+    config.codexCli = {
+      ...(env.AIRLOCK_CODEX_CLI_PATH
+        ? { cliPath: env.AIRLOCK_CODEX_CLI_PATH }
+        : {}),
+      ...(env.AIRLOCK_CODEX_CLI_ARGS
+        ? { extraArgs: parseCodexCliArgs(env.AIRLOCK_CODEX_CLI_ARGS) }
+        : {}),
+    };
+  }
+
   // Codex options
   if (env.AIRLOCK_CODEX_API_KEY) {
     config.codex = {
@@ -208,4 +241,21 @@ export function loadConfigFromEnv(
   }
 
   return config;
+}
+
+function parseCodexCliArgs(value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (
+      Array.isArray(parsed) &&
+      parsed.every((item): item is string => typeof item === "string")
+    ) {
+      return parsed;
+    }
+  } catch {
+    // Fall through to a conservative whitespace split for simple flags.
+  }
+  return trimmed.split(/\s+/);
 }

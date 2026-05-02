@@ -227,4 +227,24 @@ describe("validateTaskPacketAgainstProfile", () => {
     const issues = validateTaskPacketAgainstProfile(packet, profile);
     expect(issues).toEqual([]);
   });
+
+  it("codex-cli runner maps to 'codex' tool name", () => {
+    const packet = createPacket({
+      tools: { allow: ["codex"] },
+      permissions: {
+        network: "none",
+        filesystem: "read_only",
+        git: "read_only",
+        externalComms: "forbidden",
+      },
+    });
+    const profile = createProfile({
+      runnerAdapter: "codex-cli",
+      maxNetworkPermission: "normal",
+      maxFilesystemPermission: "workspace_write",
+      maxGitPermission: "branch_write",
+    });
+    const issues = validateTaskPacketAgainstProfile(packet, profile);
+    expect(issues).toEqual([]);
+  });
 });

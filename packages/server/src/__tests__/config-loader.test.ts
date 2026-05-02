@@ -73,6 +73,29 @@ describe("loadConfigFromEnv", () => {
     });
   });
 
+  it("builds codexCli options from env", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      AIRLOCK_CODEX_CLI_PATH: "/usr/local/bin/codex",
+      AIRLOCK_CODEX_CLI_ARGS: '["--sandbox","workspace-write"]',
+    });
+    expect(config.codexCli).toEqual({
+      cliPath: "/usr/local/bin/codex",
+      extraArgs: ["--sandbox", "workspace-write"],
+    });
+  });
+
+  it("parses simple AIRLOCK_CODEX_CLI_ARGS as whitespace-separated flags", () => {
+    const config = loadConfigFromEnv({
+      ...requiredEnv,
+      AIRLOCK_CODEX_CLI_ARGS: "--sandbox workspace-write",
+    });
+    expect(config.codexCli?.extraArgs).toEqual([
+      "--sandbox",
+      "workspace-write",
+    ]);
+  });
+
   it("builds triage options from env", () => {
     const config = loadConfigFromEnv({
       ...requiredEnv,
@@ -138,7 +161,7 @@ describe("loadConfigFromEnv", () => {
   });
 
   it("accepts all valid agent runner values", () => {
-    for (const runner of ["mock", "claude-code", "codex"]) {
+    for (const runner of ["mock", "claude-code", "codex", "codex-cli"]) {
       const config = loadConfigFromEnv({
         ...requiredEnv,
         AIRLOCK_AGENT_RUNNER: runner,
@@ -236,6 +259,8 @@ describe("loadConfig", () => {
     "AIRLOCK_PORT",
     "AIRLOCK_AGENT_RUNNER",
     "AIRLOCK_CLAUDE_CLI_PATH",
+    "AIRLOCK_CODEX_CLI_PATH",
+    "AIRLOCK_CODEX_CLI_ARGS",
     "AIRLOCK_CODEX_API_KEY",
     "AIRLOCK_CODEX_MODEL",
     "AIRLOCK_CODEX_BASE_URL",
@@ -273,6 +298,7 @@ describe("loadConfig", () => {
       connectorConfigStorePath: "/tmp/connectors.sqlite",
       readOnlyConnectorDataDir: "/tmp/connector-data",
       host: "127.0.0.1",
+      codexCliPath: "/opt/codex",
     });
 
     expect(config.inboxPath).toBe("/tmp/inbox.txt");
@@ -282,6 +308,7 @@ describe("loadConfig", () => {
     expect(config.connectorConfigStorePath).toBe("/tmp/connectors.sqlite");
     expect(config.readOnlyConnectorDataDir).toBe("/tmp/connector-data");
     expect(config.host).toBe("127.0.0.1");
+    expect(config.codexCli?.cliPath).toBe("/opt/codex");
   });
 
   it("CLI overrides take precedence over environment variables", () => {

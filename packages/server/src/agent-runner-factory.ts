@@ -9,13 +9,19 @@
 import type { AgentRunner, ExecutionProfile } from "@airlock/shared";
 import { MockAgentRunner } from "./agent-runner-mock.js";
 import { ClaudeCodeRunner } from "./claude-code-runner.js";
+import { CodexCliRunner } from "./codex-cli-runner.js";
 import type { OpenAIClient } from "./codex-runner.js";
 import { CodexRunner, MockOpenAIClient } from "./codex-runner.js";
 import type { CredentialResolver } from "./llm-auth/credential-resolver.js";
 import { buildDefaultCredentialResolver } from "./llm-auth/index.js";
 import { RealOpenAIClient } from "./openai-client.js";
 
-export const AGENT_RUNNER_TYPES = ["mock", "claude-code", "codex"] as const;
+export const AGENT_RUNNER_TYPES = [
+  "mock",
+  "claude-code",
+  "codex",
+  "codex-cli",
+] as const;
 export type AgentRunnerType = (typeof AGENT_RUNNER_TYPES)[number];
 
 export interface AgentRunnerFactoryDeps {
@@ -36,6 +42,11 @@ export interface AgentRunnerConfig {
     apiKey?: string;
     model?: string;
     baseUrl?: string;
+  };
+  codexCli?: {
+    cliPath?: string;
+    extraArgs?: string[];
+    env?: Record<string, string>;
   };
 }
 
@@ -68,6 +79,8 @@ function createAgentRunnerInternal(
   switch (config.agentRunner) {
     case "claude-code":
       return new ClaudeCodeRunner(config.claudeCode);
+    case "codex-cli":
+      return new CodexCliRunner(config.codexCli);
     case "codex": {
       // CredentialResolver で API Key を解決
       const cred = credentialResolver.resolve("openai");
@@ -134,6 +147,7 @@ export function createAgentRunnerFromProfile(
   const profileConfig: AgentRunnerConfig = {
     agentRunner: profile.runnerAdapter,
     claudeCode: config.claudeCode,
+    codexCli: config.codexCli,
     codex: {
       ...config.codex,
       ...(profileModel ? { model: profileModel } : {}),

@@ -54,6 +54,9 @@ export interface CliProcess {
   /** Send data to the process's stdin */
   write(data: string): void;
 
+  /** Close the process's stdin */
+  endInput(): void;
+
   /** Kill the process with the given signal (default: SIGTERM) */
   kill(signal?: string): void;
 
@@ -241,6 +244,12 @@ export function spawnCliProcess(
       }
       if (child.stdin) {
         child.stdin.write(data);
+      }
+    },
+
+    endInput(): void {
+      if (child.stdin) {
+        child.stdin.end();
       }
     },
 

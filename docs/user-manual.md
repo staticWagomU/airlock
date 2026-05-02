@@ -38,7 +38,7 @@ pnpm --filter @airlock/server start \
   --agent-runner mock
 ```
 
-Use `--agent-runner mock` for a safe local smoke test. Use `claude-code` or `codex` only after credentials and execution policy are configured. Port `3001` matches the Vite development proxy; packaged or deployed setups commonly use port `3000`.
+Use `--agent-runner mock` for a safe local smoke test. Use `codex-cli` when you want to reuse the local Codex CLI login in `~/.codex`; use `codex` only when you have configured an OpenAI-compatible API key. Port `3001` matches the Vite development proxy; packaged or deployed setups commonly use port `3000`.
 
 ### Web UI
 
@@ -185,7 +185,7 @@ Expected file names are connector specific JSON files in that directory.
 | `AIRLOCK_WORKFLOW_PATH` | Workflow prompt path | `./WORKFLOW.md` |
 | `AIRLOCK_HOST` | Bind host | `127.0.0.1` |
 | `AIRLOCK_PORT` | Bind port | `3000` |
-| `AIRLOCK_AGENT_RUNNER` | `mock`, `claude-code`, or `codex` | `mock` |
+| `AIRLOCK_AGENT_RUNNER` | `mock`, `claude-code`, `codex`, or `codex-cli` | `mock` |
 | `AIRLOCK_AMBIENT_STORE_PATH` | SQLite ambient store path | derived from task directory |
 | `AIRLOCK_CONNECTOR_CONFIG_STORE_PATH` | SQLite connector config path | derived from task directory |
 | `AIRLOCK_READ_ONLY_CONNECTOR_DATA_DIR` | File connector data directory | mock source |
@@ -198,6 +198,8 @@ Expected file names are connector specific JSON files in that directory.
 | `AIRLOCK_CODEX_API_KEY` | Codex runner key |
 | `AIRLOCK_CODEX_MODEL` | Codex model |
 | `AIRLOCK_CODEX_BASE_URL` | OpenAI-compatible base URL for Codex |
+| `AIRLOCK_CODEX_CLI_PATH` | Codex CLI path for `codex-cli` |
+| `AIRLOCK_CODEX_CLI_ARGS` | Extra `codex exec --json` args for `codex-cli` |
 | `AIRLOCK_TRIAGE_API_KEY` | Triage key |
 | `AIRLOCK_TRIAGE_MODEL` | Triage model |
 | `AIRLOCK_TRIAGE_BASE_URL` | Triage base URL |
@@ -217,7 +219,7 @@ export AIRLOCK_EXECUTION_PROFILES='[
   {
     "profileId": "private-codex",
     "displayName": "Private Codex",
-    "runnerAdapter": "codex",
+    "runnerAdapter": "codex-cli",
     "defaultModelRef": "openai/gpt-4o-mini",
     "sandboxPolicy": "standard",
     "approvalPolicy": "unsafe_only",
@@ -299,6 +301,7 @@ Reinstall dependencies with lifecycle scripts enabled for `better-sqlite3`, or r
 Confirm `AIRLOCK_AGENT_RUNNER` is not `mock`, then verify the matching credentials:
 
 - `codex`: `AIRLOCK_CODEX_API_KEY` or `AIRLOCK_OPENAI_API_KEY`
+- `codex-cli`: a working `codex` command on `PATH`, or `AIRLOCK_CODEX_CLI_PATH`
 - `claude-code`: `AIRLOCK_CLAUDE_CLI_PATH` if the binary is not on `PATH`
 
 ## 8. Operator Checklist
