@@ -395,7 +395,7 @@ export function App() {
     boundary?: "work" | "private",
   ) {
     await apiClient.approveAmbientTask(taskId, boundary ? { boundary } : {});
-    await refreshAmbientTasks(selectedBoundary);
+    await refreshAmbientTasks(boundary ?? selectedBoundary);
   }
 
   async function handleRejectAmbientTask(taskId: string) {
@@ -653,6 +653,19 @@ export function App() {
   const selectedRunTask = selectedRun
     ? ambientTasks.find((task) => task.id === selectedRun.taskId)
     : undefined;
+  const reviewCount = approvalQueue.length + ambiguousQueue.length;
+  const executableTaskCount = ambientTasks.filter(
+    (task) => task.boundary !== "ambiguous",
+  ).length;
+  const selectedDispatchTask = ambientTasks.find(
+    (task) => task.id === selectedDispatchTaskId,
+  );
+  const tasksPrimaryAction =
+    reviewCount > 0
+      ? "review"
+      : executableTaskCount > 0
+        ? "dispatch"
+        : "capture";
 
   return (
     <Layout currentView={currentView} onNavigate={setView}>
@@ -725,63 +738,84 @@ export function App() {
       )}
       {currentView === "tasks" && (
         <div className="space-y-6">
-          <AmbientCaptureForm
-            defaultBoundary={selectedBoundary}
-            enabled={Boolean(getAirlockBridge()?.ingestTextCapture)}
-            onSubmit={handleQuickCapture}
-          />
-          <AmbientTaskList
-            tasks={ambientTasks}
-            selectedBoundary={selectedBoundary}
-            onBoundaryChange={(boundary) => {
-              void handleBoundaryChange(boundary);
-            }}
-            onSelectTask={setSelectedAmbientTaskId}
-          />
-          {selectedAmbientTaskId && (
-            <TaskDetailPanel
-              task={(() => {
-                const t = ambientTasks.find(
-                  (t) => t.id === selectedAmbientTaskId,
-                );
-                if (!t) return null;
-                return {
-                  id: t.id,
-                  boundary: t.boundary,
-                  original: { text: t.original.text, title: t.original.title },
-                  enrichment: t.enrichment,
-                  evidence: t.evidence,
-                  state: { kind: t.state.kind },
-                };
-              })()}
-              onClose={() => setSelectedAmbientTaskId("")}
-              onReassign={(taskId, mode) => {
-                void handleReassignTask(taskId, mode);
-              }}
-            />
-          )}
-          <AmbientDispatchPanel
-            tasks={ambientTasks}
-            selectedTaskId={selectedDispatchTaskId}
+          <TaskFlowGuide
+            activeStep={tasksPrimaryAction}
+            reviewCount={reviewCount}
+            executableTaskCount={executableTaskCount}
+            selectedTaskBoundary={selectedDispatchTask?.boundary}
             repoPath={dispatchRepoPath}
-            branch={dispatchBranch}
-            title={dispatchTitle}
-            description={dispatchDescription}
-            successCriteria={dispatchSuccessCriteria}
-            relevantFacts={dispatchRelevantFacts}
-            relatedLinks={dispatchRelatedLinks}
-            executionTarget={dispatchTarget}
-            onSelectTask={setSelectedDispatchTaskId}
-            onRepoPathChange={setDispatchRepoPath}
-            onBranchChange={setDispatchBranch}
-            onTitleChange={setDispatchTitle}
-            onDescriptionChange={setDispatchDescription}
-            onSuccessCriteriaChange={setDispatchSuccessCriteria}
-            onRelevantFactsChange={setDispatchRelevantFacts}
-            onRelatedLinksChange={setDispatchRelatedLinks}
-            onExecutionTargetChange={setDispatchTarget}
-            onDispatch={handleDispatchTask}
+            onOpenReview={() => setView("triage")}
           />
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(360px,1.05fr)]">
+            <div className="space-y-6">
+              <AmbientCaptureForm
+                defaultBoundary={selectedBoundary}
+                enabled
+                onSubmit={handleQuickCapture}
+              />
+              <AmbientTaskList
+                tasks={ambientTasks}
+                selectedBoundary={selectedBoundary}
+                selectedTaskId={selectedAmbientTaskId || selectedDispatchTaskId}
+                onBoundaryChange={(boundary) => {
+                  void handleBoundaryChange(boundary);
+                }}
+                onSelectTask={(taskId) => {
+                  setSelectedAmbientTaskId(taskId);
+                  setSelectedDispatchTaskId(taskId);
+                }}
+              />
+              {selectedAmbientTaskId && (
+                <TaskDetailPanel
+                  task={(() => {
+                    const t = ambientTasks.find(
+                      (t) => t.id === selectedAmbientTaskId,
+                    );
+                    if (!t) return null;
+                    return {
+                      id: t.id,
+                      boundary: t.boundary,
+                      original: {
+                        text: t.original.text,
+                        title: t.original.title,
+                      },
+                      enrichment: t.enrichment,
+                      evidence: t.evidence,
+                      state: { kind: t.state.kind },
+                    };
+                  })()}
+                  onClose={() => setSelectedAmbientTaskId("")}
+                  onReassign={(taskId, mode) => {
+                    void handleReassignTask(taskId, mode);
+                  }}
+                />
+              )}
+            </div>
+            <div className="space-y-6">
+              <AmbientDispatchPanel
+                tasks={ambientTasks}
+                selectedTaskId={selectedDispatchTaskId}
+                repoPath={dispatchRepoPath}
+                branch={dispatchBranch}
+                title={dispatchTitle}
+                description={dispatchDescription}
+                successCriteria={dispatchSuccessCriteria}
+                relevantFacts={dispatchRelevantFacts}
+                relatedLinks={dispatchRelatedLinks}
+                executionTarget={dispatchTarget}
+                onSelectTask={setSelectedDispatchTaskId}
+                onRepoPathChange={setDispatchRepoPath}
+                onBranchChange={setDispatchBranch}
+                onTitleChange={setDispatchTitle}
+                onDescriptionChange={setDispatchDescription}
+                onSuccessCriteriaChange={setDispatchSuccessCriteria}
+                onRelevantFactsChange={setDispatchRelevantFacts}
+                onRelatedLinksChange={setDispatchRelatedLinks}
+                onExecutionTargetChange={setDispatchTarget}
+                onDispatch={handleDispatchTask}
+              />
+            </div>
+          </div>
           <ExecutorQueuePanel
             packets={executorPackets}
             results={executorResults}
@@ -1072,5 +1106,99 @@ export function App() {
         </div>
       )}
     </Layout>
+  );
+}
+
+function TaskFlowGuide({
+  activeStep,
+  reviewCount,
+  executableTaskCount,
+  selectedTaskBoundary,
+  repoPath,
+  onOpenReview,
+}: {
+  activeStep: "capture" | "review" | "dispatch";
+  reviewCount: number;
+  executableTaskCount: number;
+  selectedTaskBoundary?: Boundary;
+  repoPath: string;
+  onOpenReview: () => void;
+}) {
+  const dispatchBlocked =
+    selectedTaskBoundary === "ambiguous" || repoPath.trim().length === 0;
+  const steps = [
+    {
+      id: "capture" as const,
+      label: "1. 依頼を書く",
+      detail: "Work / Private を選ぶと実行候補になります",
+      value: `${executableTaskCount} executable`,
+    },
+    {
+      id: "review" as const,
+      label: "2. 境界を確認",
+      detail: "Ambiguous はここで止まります",
+      value: `${reviewCount} waiting`,
+    },
+    {
+      id: "dispatch" as const,
+      label: "3. 実行へ送る",
+      detail: dispatchBlocked
+        ? "repo path と境界が揃うと送れます"
+        : "実行キューへ送信できます",
+      value: dispatchBlocked ? "not ready" : "ready",
+    },
+  ];
+
+  return (
+    <section className="rounded-2xl border border-[#E5E7EB] bg-[#FAFBFC] p-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-[#374151]">AI依頼の流れ</h2>
+          <p className="mt-1 text-xs text-[#9CA3AF]">
+            迷ったら左から順に確認してください
+          </p>
+        </div>
+        {reviewCount > 0 ? (
+          <button
+            type="button"
+            className="rounded-full border border-[#FFD6A5] bg-[#FFF8EE] px-3 py-1 text-xs font-medium text-[#9A5C00] transition-colors hover:bg-[#FFEFD8]"
+            onClick={onOpenReview}
+          >
+            Reviewへ移動
+          </button>
+        ) : null}
+      </div>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {steps.map((step) => {
+          const isActive = activeStep === step.id;
+          return (
+            <div
+              key={step.id}
+              className={`rounded-xl border p-3 ${
+                isActive
+                  ? "border-[#93B5E1] bg-white shadow-[0_1px_8px_rgba(147,181,225,0.24)]"
+                  : "border-[#E5E7EB] bg-white/70"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-semibold text-[#374151]">
+                  {step.label}
+                </p>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    isActive
+                      ? "bg-[#F0F6FF] text-[#4B7DB8]"
+                      : "bg-[#F5F5F5] text-[#9CA3AF]"
+                  }`}
+                >
+                  {step.value}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-[#9CA3AF]">{step.detail}</p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

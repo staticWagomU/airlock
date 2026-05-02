@@ -62,7 +62,7 @@ export function Layout({ children, currentView, onNavigate }: LayoutProps) {
           <h1 className="text-base font-semibold text-[#374151]">Airlock</h1>
         </header>
 
-        <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">{children}</div>
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</div>
 
         {/* Mobile bottom nav */}
         <nav className="fixed inset-x-0 bottom-0 flex border-t border-[#E5E7EB] bg-white md:hidden">

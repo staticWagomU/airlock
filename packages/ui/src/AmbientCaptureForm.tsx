@@ -34,11 +34,10 @@ export function AmbientCaptureForm({
     <Card className="p-4">
       <div className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-[#374151]">
-            Quick Capture
-          </h2>
+          <h2 className="text-sm font-semibold text-[#374151]">AIに依頼</h2>
           <p className="mt-1 text-xs text-[#9CA3AF]">
-            軽量テキストを ambient task として取り込みます
+            Work / Private は実行候補になります。Ambiguous
+            は確認待ちに入ります。
           </p>
         </div>
 
@@ -62,22 +61,22 @@ export function AmbientCaptureForm({
         <textarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="例: 返信が必要そうなSlackを確認する"
+          placeholder="例: このリポジトリのREADMEに起動手順を追記する"
           className="min-h-24 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-[#374151] outline-none transition-colors focus:border-[#93B5E1]"
         />
 
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-[#9CA3AF]">
-            {enabled
-              ? "Electron では Local Control Plane に保存されます"
-              : "ブラウザ単体では取り込みは無効です"}
+            {boundary === "ambiguous"
+              ? "Ambiguous は自動実行されません。ReviewでWork/Privateを選びます。"
+              : "追加後、必要に応じてDispatchで実行します。"}
           </p>
           <Button
             variant="cta"
             onClick={() => void handleSubmit()}
-            disabled={!enabled}
+            disabled={!enabled || input.trim().length === 0}
           >
-            取り込む
+            {boundary === "ambiguous" ? "確認待ちに入れる" : "AI依頼として追加"}
           </Button>
         </div>
       </div>

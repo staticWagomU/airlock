@@ -57,11 +57,9 @@ export function AmbientDispatchPanel({
     <Card className="p-4">
       <div className="space-y-4">
         <div>
-          <h2 className="text-sm font-semibold text-[#374151]">
-            Dispatch To Executor
-          </h2>
+          <h2 className="text-sm font-semibold text-[#374151]">実行設定</h2>
           <p className="mt-1 text-xs text-[#9CA3AF]">
-            ambient task から Shared Coding Executor 向け task packet を作成します
+            Work / Private のタスクに repo path を指定して executor に渡します
           </p>
         </div>
 
@@ -139,7 +137,9 @@ export function AmbientDispatchPanel({
               </span>
               <textarea
                 value={successCriteria}
-                onChange={(event) => onSuccessCriteriaChange(event.target.value)}
+                onChange={(event) =>
+                  onSuccessCriteriaChange(event.target.value)
+                }
                 placeholder={"1 行 1 criteria\n例: 設定ファイルを特定する"}
                 className="min-h-20 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-[#374151] outline-none focus:border-[#93B5E1]"
               />
@@ -202,12 +202,18 @@ export function AmbientDispatchPanel({
                 <p className="mt-1">
                   summary:{" "}
                   <span className="text-[#374151]">
-                    {selectedTask.enrichment.summary ?? selectedTask.original.text}
+                    {selectedTask.enrichment.summary ??
+                      selectedTask.original.text}
                   </span>
                 </p>
                 {!isDispatchable ? (
                   <p className="mt-2 text-[#DC2626]">
-                    ambiguous task は packet 化できません
+                    先にReviewでWorkまたはPrivateへ割り当ててください
+                  </p>
+                ) : null}
+                {isDispatchable && repoPath.trim().length === 0 ? (
+                  <p className="mt-2 text-[#9A5C00]">
+                    実行するリポジトリの絶対パスが必要です
                   </p>
                 ) : null}
               </div>
@@ -219,7 +225,7 @@ export function AmbientDispatchPanel({
                 onClick={() => void onDispatch()}
                 disabled={!isReady}
               >
-                Queue Packet
+                実行キューに送る
               </Button>
             </div>
           </>

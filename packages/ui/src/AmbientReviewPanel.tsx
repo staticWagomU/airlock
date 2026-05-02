@@ -29,17 +29,17 @@ function TaskSummary({
         <p className="text-sm font-medium text-[#374151]">
           {task.original.title ?? task.original.text}
         </p>
-        <BoundaryBadge
-          boundary={task.boundary}
-          confidence={confidence}
-        />
+        <BoundaryBadge boundary={task.boundary} confidence={confidence} />
       </div>
       <p className="mt-1 text-xs text-[#9CA3AF]">
         {task.enrichment.summary ?? task.original.text}
       </p>
       {task.classification && (
         <p className="mt-1 text-[10px] text-[#9CA3AF]">
-          分類: {task.classification.boundary} ({task.classification.boundaryConfidence}) / 実行: {task.classification.executionMode} ({task.classification.modeConfidence})
+          分類: {task.classification.boundary} (
+          {task.classification.boundaryConfidence}) / 実行:{" "}
+          {task.classification.executionMode} (
+          {task.classification.modeConfidence})
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -114,11 +114,9 @@ export function AmbientReviewPanel({
       <Card className="p-4">
         <div className="space-y-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#374151]">
-              Approval Queue
-            </h2>
+            <h2 className="text-sm font-semibold text-[#374151]">Review</h2>
             <p className="mt-1 text-xs text-[#9CA3AF]">
-              人間確認が必要な ambient task
+              実行前に確認が必要なタスク
             </p>
           </div>
           {approvalQueue.length === 0 ? (
@@ -142,11 +140,9 @@ export function AmbientReviewPanel({
       <Card className="p-4">
         <div className="space-y-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#374151]">
-              Ambiguous Queue
-            </h2>
+            <h2 className="text-sm font-semibold text-[#374151]">Ambiguous</h2>
             <p className="mt-1 text-xs text-[#9CA3AF]">
-              境界判断を保留した ambient task
+              Work / Private を選ぶまで自動実行されません
             </p>
           </div>
           {ambiguousQueue.length === 0 ? (

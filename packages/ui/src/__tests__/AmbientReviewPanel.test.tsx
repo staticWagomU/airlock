@@ -60,8 +60,8 @@ describe("AmbientReviewPanel", () => {
       />,
     );
 
-    expect(screen.getByText("Approval Queue")).toBeDefined();
-    expect(screen.getByText("Ambiguous Queue")).toBeDefined();
+    expect(screen.getByText("Review")).toBeDefined();
+    expect(screen.getAllByText("Ambiguous").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Reply draft")).toHaveLength(2);
   });
 
@@ -93,8 +93,13 @@ describe("AmbientReviewPanel", () => {
 
     fireEvent.click(screen.getByText("Approve"));
     fireEvent.click(screen.getByText("仕事 Work"));
-    fireEvent.click(screen.getAllByText("Hold")[0]!);
-    fireEvent.click(screen.getAllByText("Reject")[0]!);
+    const holdButton = screen.getAllByText("Hold")[0];
+    const rejectButton = screen.getAllByText("Reject")[0];
+    if (!holdButton || !rejectButton) {
+      throw new Error("Expected review action buttons to be rendered");
+    }
+    fireEvent.click(holdButton);
+    fireEvent.click(rejectButton);
 
     expect(onApproveTask).toHaveBeenCalledWith("approval-1");
     expect(onApproveTask).toHaveBeenCalledWith("ambiguous-1", "work");

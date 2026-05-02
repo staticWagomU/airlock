@@ -73,7 +73,7 @@ describe("AmbientDispatchPanel", () => {
       />,
     );
 
-    fireEvent.click(screen.getByText("Queue Packet"));
+    fireEvent.click(screen.getByText("実行キューに送る"));
     expect(onDispatch).toHaveBeenCalled();
   });
 
@@ -104,7 +104,7 @@ describe("AmbientDispatchPanel", () => {
     );
 
     expect(
-      screen.getByText("ambiguous task は packet 化できません"),
+      screen.getByText("先にReviewでWorkまたはPrivateへ割り当ててください"),
     ).toBeDefined();
   });
 });
